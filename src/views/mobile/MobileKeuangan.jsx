@@ -73,8 +73,40 @@ export default function MobileKeuangan({ initialSubTab = 'kasir', onBackToHome }
   const [isMetodeModalOpen, setIsMetodeModalOpen] = useState(false);
 
   // Filter List SPP & Transaksi & Laporan
-  const [sppFilter, setSppFilter] = useState('semua'); // 'semua' | 'nunggak' | 'lunas'
+  const [sppFilter, setSppFilter] = useState('semua'); // 'semua' | 'sudah_bayar' | 'belum_bayar'
   const [sppSearch, setSppSearch] = useState('');
+  const [sppBulan, setSppBulan] = useState(String(new Date().getMonth() + 1));
+  const [sppTahun, setSppTahun] = useState('2026');
+  const [sppStatusRows, setSppStatusRows] = useState([]);
+  const [sppStatusSummary, setSppStatusSummary] = useState({ totalSantri: 0, sudahBayar: 0, belumBayar: 0, sebagian: 0 });
+  const [loadingSppStatus, setLoadingSppStatus] = useState(false);
+
+  const fetchMobileSppStatus = async () => {
+    try {
+      setLoadingSppStatus(true);
+      const params = new URLSearchParams({
+        status: sppFilter,
+        kategori: 'Bulanan',
+        bulan: sppBulan,
+        tahun: sppTahun,
+        limit: '100'
+      });
+      if (sppSearch.trim()) params.append('search', sppSearch.trim());
+      const res = await axios.get(`/api/keuangan/admin/status-pembayaran?${params.toString()}`);
+      if (res.data?.success && res.data.data) {
+        setSppStatusRows(res.data.data.rows || []);
+        setSppStatusSummary(res.data.data.summary || { totalSantri: 0, sudahBayar: 0, belumBayar: 0, sebagian: 0 });
+      }
+    } catch (_) {} finally {
+      setLoadingSppStatus(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'spp') {
+      fetchMobileSppStatus();
+    }
+  }, [activeTab, sppFilter, sppBulan, sppTahun]);
   const [filterTrxTab, setFilterTrxTab] = useState('Berhasil'); // 'Berhasil' | 'Pending'
   const [midtransFilter, setMidtransFilter] = useState('semua'); // 'semua' | 'Berhasil' | 'Pending' | 'Batal'
   const [checkingMidtransId, setCheckingMidtransId] = useState(null);
@@ -1988,7 +2020,54 @@ export default function MobileKeuangan({ initialSubTab = 'kasir', onBackToHome }
       ========================================================================= */}
       {activeTab === 'spp' && (
         <div style={{ padding: '0 14px', marginTop: '-24px', position: 'relative', zIndex: 10 }}>
-          {/* Filter Bar */}
+          {/* Status Filter Pills */}
+          <div style={{ display: 'flex', gap: '6px', marginBottom: '8px', overflowX: 'auto' }}>
+            {[
+              { key: 'semua', label: `Semua (${sppStatusSummary.totalSantri || 0})` },
+              { key: 'sudah_bayar', label: `Sudah Bayar (${sppStatusSummary.sudahBayar || 0})` },
+              { key: 'belum_bayar', label: `Belum Bayar (${(sppStatusSummary.belumBayar || 0) + (sppStatusSummary.sebagian || 0)})` }
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setSppFilter(tab.key)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '99px',
+                  border: sppFilter === tab.key ? 'none' : '1px solid #cbd5e1',
+                  background: sppFilter === tab.key ? '#059669' : '#ffffff',
+                  color: sppFilter === tab.key ? '#ffffff' : '#475569',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer'
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Filter Periode + Search Bar */}
+          <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+            <select
+              value={sppBulan}
+              onChange={(e) => setSppBulan(e.target.value)}
+              style={{ flex: 1, padding: '7px 8px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.75rem', fontWeight: 600 }}
+            >
+              {['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'].map((b, i) => (
+                <option key={b} value={String(i + 1)}>{b}</option>
+              ))}
+            </select>
+            <select
+              value={sppTahun}
+              onChange={(e) => setSppTahun(e.target.value)}
+              style={{ width: '90px', padding: '7px 8px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.75rem', fontWeight: 600 }}
+            >
+              {['2025', '2026', '2027'].map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+
           <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
             <div style={{
               flex: 1,
@@ -2006,6 +2085,7 @@ export default function MobileKeuangan({ initialSubTab = 'kasir', onBackToHome }
                 placeholder="Cari santri..."
                 value={sppSearch}
                 onChange={(e) => setSppSearch(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') fetchMobileSppStatus(); }}
                 style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '0.8rem' }}
               />
             </div>
@@ -2013,60 +2093,78 @@ export default function MobileKeuangan({ initialSubTab = 'kasir', onBackToHome }
 
           {/* List Santri SPP */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {(santriList || [])
+            {loadingSppStatus ? (
+              <div style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontSize: '0.78rem' }}>Memuat status pembayaran...</div>
+            ) : (sppStatusRows || [])
               .filter((s) => {
                 if (!sppSearch.trim()) return true;
                 const q = sppSearch.toLowerCase();
                 return (s.nama_santri || '').toLowerCase().includes(q) || (s.nis || '').includes(q);
               })
-              .slice(0, 30)
-              .map((s) => (
-                <div
-                  key={s.id}
-                  style={{
-                    background: '#ffffff',
-                    borderRadius: '14px',
-                    padding: '12px 14px',
-                    border: '1px solid #e2e8f0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#0f172a' }}>
-                      {s.nama_santri}
-                    </div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '2px' }}>
-                      NIS: {s.nis || '-'} • Asrama: {s.nama_asrama || '-'}
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      handleSelectSantri(s);
-                      setActiveTab('kasir');
-                    }}
+              .map((s) => {
+                const isLunas = s.status_bayar === 'sudah_bayar';
+                const isExempt = s.status_bayar === 'dikecualikan';
+                return (
+                  <div
+                    key={s.santri_id}
                     style={{
-                      background: '#ecfdf5',
-                      border: '1px solid #a7f3d0',
-                      color: '#065f46',
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
+                      background: '#ffffff',
+                      borderRadius: '14px',
+                      padding: '12px 14px',
+                      border: '1px solid #e2e8f0',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '4px',
-                      cursor: 'pointer'
+                      justifyContent: 'space-between',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
                     }}
                   >
-                    <span>Bayar</span>
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              ))}
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#0f172a' }}>
+                        {s.nama_santri}
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '2px' }}>
+                        NIS: {s.nis || '-'} • {s.nama_asrama || '-'}
+                      </div>
+                      <div style={{ marginTop: '4px' }}>
+                        <span style={{
+                          fontSize: '0.66rem',
+                          fontWeight: 800,
+                          padding: '2px 7px',
+                          borderRadius: '99px',
+                          background: isLunas ? '#dcfce7' : isExempt ? '#f3e8ff' : '#fee2e2',
+                          color: isLunas ? '#15803d' : isExempt ? '#7e22ce' : '#b91c1c'
+                        }}>
+                          {isLunas ? 'Sudah Membayar' : isExempt ? 'Dikecualikan' : 'Belum Membayar'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        const matched = (santriList || []).find(item => String(item.id) === String(s.santri_id)) || { id: s.santri_id, nama_santri: s.nama_santri, nis: s.nis };
+                        handleSelectSantri(matched);
+                        setActiveTab('kasir');
+                      }}
+                      style={{
+                        background: '#ecfdf5',
+                        border: '1px solid #a7f3d0',
+                        color: '#065f46',
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span>{isLunas ? 'Detail' : 'Bayar'}</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                );
+              })}
           </div>
         </div>
       )}

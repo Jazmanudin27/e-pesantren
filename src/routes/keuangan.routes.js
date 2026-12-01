@@ -34,6 +34,17 @@ import {
   batalTransaksiTunaiBukuKas,
   updateTransaksiTunaiBukuKas
 } from '../controllers/keuangan.controller.js';
+import {
+  getPengecualianTagihanList,
+  createPengecualianTagihan,
+  updatePengecualianTagihan,
+  deletePengecualianTagihan,
+  getKomponenAlokasiList,
+  saveKomponenAlokasi,
+  deleteKomponenAlokasi,
+  getRekapPemasukanKategori,
+  getStatusPembayaranSantri
+} from '../controllers/keuanganAdvanced.controller.js';
 
 const router = express.Router();
 
@@ -103,6 +114,23 @@ router.put('/transaksi-tunai/:id', updateTransaksiTunaiBukuKas);
 router.put('/admin/transaksi-tunai/:id', updateTransaksiTunaiBukuKas);
 router.delete('/transaksi-tunai/:id', batalTransaksiTunaiBukuKas);
 router.delete('/admin/transaksi-tunai/:id', batalTransaksiTunaiBukuKas);
+
+// Endpoint Poin 6: Rekapitulasi Pemasukan Berdasarkan Kategori & Alokasi Sub-Komponen
+router.get('/admin/rekap-kategori', getRekapPemasukanKategori);
+router.get('/rekap-kategori', getRekapPemasukanKategori);
+router.get('/admin/komponen-alokasi', getKomponenAlokasiList);
+router.post('/admin/komponen-alokasi', saveKomponenAlokasi);
+router.delete('/admin/komponen-alokasi/:id', deleteKomponenAlokasi);
+
+// Endpoint Poin 7: Filter Status Pembayaran Santri (Sudah Membayar vs Belum Membayar)
+router.get('/admin/status-pembayaran', getStatusPembayaranSantri);
+router.get('/status-pembayaran', getStatusPembayaranSantri);
+
+// Endpoint Poin 8: Fitur Pengecualian Tagihan Santri (Yatim / Beasiswa / Pembebasan)
+router.get('/admin/pengecualian', getPengecualianTagihanList);
+router.post('/admin/pengecualian', createPengecualianTagihan);
+router.put('/admin/pengecualian/:id', updatePengecualianTagihan);
+router.delete('/admin/pengecualian/:id', deletePengecualianTagihan);
 
 export default router;
 

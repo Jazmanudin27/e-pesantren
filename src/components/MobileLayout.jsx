@@ -63,6 +63,15 @@ const MobileSyahriah = lazySafe(() => import("../views/mobile/MobileSyahriah"));
 const KeuanganAdminView = lazySafe(
   () => import("../views/keuangan/KeuanganAdminView"),
 );
+const RekapKategoriKeuanganView = lazySafe(
+  () => import("../views/keuangan/RekapKategoriKeuanganView"),
+);
+const StatusPembayaranSantriView = lazySafe(
+  () => import("../views/keuangan/StatusPembayaranSantriView"),
+);
+const PengecualianTagihanView = lazySafe(
+  () => import("../views/keuangan/PengecualianTagihanView"),
+);
 const MobileKeuangan = lazySafe(() => import("../views/mobile/MobileKeuangan"));
 const MobileIzin = lazySafe(() => import("../views/mobile/MobileIzin"));
 const MobileDashboard = lazySafe(() => import("../views/mobile/MobileDashboard"));
@@ -484,6 +493,12 @@ export default function MobileLayout() {
       case "keuangan-tunggakan":
       case "tunggakan":
         return "Daftar Tunggakan SPP";
+      case "rekap-kategori":
+        return "Rekap Pemasukan Kategori";
+      case "status-pembayaran":
+        return "Status Pembayaran Santri";
+      case "pengecualian-tagihan":
+        return "Pengecualian Tagihan Santri";
       case "keuangan-komponen":
         return "Tarif Komponen Biaya";
       case "keuangan-generate":
@@ -749,6 +764,27 @@ export default function MobileLayout() {
       case "kantong-saldo":
         if (!canAccessKeuangan(session)) return renderAksesDibatasi();
         return <BukuKasView onBackToHome={() => handleSelectTab("home")} />;
+      case "rekap-kategori":
+        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
+        return (
+          <div style={{ padding: "0 12px 24px" }}>
+            <RekapKategoriKeuanganView />
+          </div>
+        );
+      case "status-pembayaran":
+        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
+        return (
+          <div style={{ padding: "0 12px 24px" }}>
+            <StatusPembayaranSantriView />
+          </div>
+        );
+      case "pengecualian-tagihan":
+        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
+        return (
+          <div style={{ padding: "0 12px 24px" }}>
+            <PengecualianTagihanView />
+          </div>
+        );
       case "laporan-infak":
       case "infak":
         return <LaporanInfakAdminView />;
@@ -1148,6 +1184,78 @@ export default function MobileLayout() {
                       >
                         <ShieldAlert size={16} color="#e11d48" /> Rekap
                         Tunggakan
+                      </button>
+                      <button
+                        onClick={() => handleSelectTab("rekap-kategori")}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          padding: "10px",
+                          background:
+                            mobileTab === "rekap-kategori"
+                              ? "#dcfce7"
+                              : "#f8fafc",
+                          border:
+                            mobileTab === "rekap-kategori"
+                              ? "1px solid #059669"
+                              : "1px solid #e2e8f0",
+                          borderRadius: "10px",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#1e293b",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <BarChart3 size={16} color="#059669" /> Rekap Kategori
+                      </button>
+                      <button
+                        onClick={() => handleSelectTab("status-pembayaran")}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          padding: "10px",
+                          background:
+                            mobileTab === "status-pembayaran"
+                              ? "#e0f2fe"
+                              : "#f8fafc",
+                          border:
+                            mobileTab === "status-pembayaran"
+                              ? "1px solid #0284c7"
+                              : "1px solid #e2e8f0",
+                          borderRadius: "10px",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#1e293b",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Users size={16} color="#0284c7" /> Status Bayar
+                      </button>
+                      <button
+                        onClick={() => handleSelectTab("pengecualian-tagihan")}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          padding: "10px",
+                          background:
+                            mobileTab === "pengecualian-tagihan"
+                              ? "#f3e8ff"
+                              : "#f8fafc",
+                          border:
+                            mobileTab === "pengecualian-tagihan"
+                              ? "1px solid #7c3aed"
+                              : "1px solid #e2e8f0",
+                          borderRadius: "10px",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#1e293b",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Award size={16} color="#7c3aed" /> Pengecualian
                       </button>
                       <button
                         onClick={() => handleSelectTab("keuangan-komponen")}

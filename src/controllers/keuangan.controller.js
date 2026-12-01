@@ -8,6 +8,7 @@ import { createWaliNotification } from './notifikasi.controller.js';
 import { ensureSekolahTablesAndMapping, RINCIAN_AWAL_MASUK_MASTER } from './sekolah.controller.js';
 import { ensureTabunganTables } from './tabungan.controller.js';
 import { ensureInfakTables } from './infak.controller.js';
+import { ensureKeuanganAdvancedTables, getActiveExemptions, checkIsSantriExempt } from './keuanganAdvanced.controller.js';
 
 let isSiklusSppTableInitialized = false;
 
@@ -67,6 +68,7 @@ export const ensureSiklusSppTable = async () => {
 
     isSiklusSppTableInitialized = true;
     await ensureSekolahTablesAndMapping();
+    await ensureKeuanganAdvancedTables();
     ensureKeuanganIndexes();
   } catch (err) {
     console.warn('[SIKLUS SPP DB INIT NOTICE]', err.message);
@@ -797,11 +799,23 @@ const ensureAutoTagihanForSantri = async (santriId, connectionOrPool = pool) => 
     [santriId]
   );
 
+  // Ambil daftar pengecualian aktif santri
+  const santriExemptions = await getActiveExemptions(santriId, connectionOrPool);
+
   let insertedCount = 0;
 
   // 1. Generate 9 Bulan SPP Rutin (Oktober 2026 - Juni 2027) Sesuai Tarif Sekolah
   for (let i = 0; i < periodeBulananList.length; i++) {
     const p = periodeBulananList[i];
+    const isExempt = checkIsSantriExempt(santriExemptions, {
+      santriId,
+      komponenId: bulananId,
+      kategori: 'Bulanan',
+      periodeBulan: p.bulan,
+      jatuhTempo: p.jatuhTempo
+    });
+    if (isExempt) continue;
+
     const alreadyExists = (existingRows || []).some(
       r => r.kategori === 'Bulanan' && String(r.periode_bulan || '').toLowerCase() === p.bulan.toLowerCase()
     );
@@ -817,8 +831,15 @@ const ensureAutoTagihanForSantri = async (santriId, connectionOrPool = pool) => 
   }
 
   // 2. Generate Tagihan Biaya Masuk Awal Sesuai Jenjang Sekolah
+  const isExemptBiayaMasuk = checkIsSantriExempt(santriExemptions, {
+    santriId,
+    komponenId: bebasId,
+    kategori: 'Biaya Masuk',
+    periodeBulan: 'TA 2026/2027 (Awal Masuk)',
+    jatuhTempo: '2027-06-30'
+  });
   const bebasExists = (existingRows || []).some(r => r.kategori !== 'Bulanan');
-  if (!bebasExists) {
+  if (!bebasExists && !isExemptBiayaMasuk) {
     const invBebas = `INV-2699${String(santriId).padStart(3, '0')}`;
     await connectionOrPool.query(`
       INSERT INTO keuangan_tagihan
@@ -959,7 +980,7 @@ export const getDashboardKeuanganWali = async (req, res) => {
       `);
     }
 
-    // 1. Ambil Seluruh Tagihan Santri
+    // 1. Ambil Seluruh Tagihan Santri & Pengecualian Aktif
     const [rawTagihanRows] = await pool.query(`
       SELECT 
         t.*,
@@ -971,11 +992,27 @@ export const getDashboardKeuanganWali = async (req, res) => {
       ORDER BY t.jatuh_tempo ASC, t.id ASC
     `, [santriId]);
 
-    const tagihanRows = (rawTagihanRows || []).map(t => ({
-      ...t,
-      judul_tagihan: t.judul_tagihan ? t.judul_tagihan.replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan') : t.judul_tagihan,
-      nama_komponen: t.nama_komponen ? t.nama_komponen.replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan') : t.nama_komponen
-    }));
+    const activeExemptions = await getActiveExemptions(santriId, pool);
+
+    // Filter keluar tagihan yang belum dibayar & masuk daftar pengecualian aktif
+    // (Tagihan yang sudah pernah dibayar / riwayat tetap dipertahankan)
+    const tagihanRows = (rawTagihanRows || [])
+      .filter(t => {
+        if (parseFloat(t.sudah_dibayar || 0) > 0 || t.status === 'Lunas') return true;
+        const isExempt = checkIsSantriExempt(activeExemptions, {
+          santriId,
+          komponenId: t.komponen_id,
+          kategori: t.kategori,
+          periodeBulan: t.periode_bulan,
+          jatuhTempo: t.jatuh_tempo
+        });
+        return !isExempt;
+      })
+      .map(t => ({
+        ...t,
+        judul_tagihan: t.judul_tagihan ? t.judul_tagihan.replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan') : t.judul_tagihan,
+        nama_komponen: t.nama_komponen ? t.nama_komponen.replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan') : t.nama_komponen
+      }));
 
     // Rincian per Kategori
     const tagihanBulanan = tagihanRows.filter(t => t.kategori === 'Bulanan');
@@ -2538,9 +2575,11 @@ export const generateAutoTagihanAdmin = async (req, res) => {
       return sendError(res, 'Tidak ada santri aktif yang sesuai dengan filter tersebut', 404);
     }
 
-    // 4. Loop setiap santri & setiap periode bulan -> lewati yang sudah ada (anti duplikat)
+    // 4. Loop setiap santri & setiap periode bulan -> lewati yang sudah ada (anti duplikat) & yang masuk pengecualian
     let totalGenerated = 0;
     let totalSkipped = 0;
+    let totalExempted = 0;
+    const allActiveExemptions = await getActiveExemptions(null, connection);
 
     for (const s of targetSantri) {
       const [existingRows] = await connection.query(
@@ -2550,6 +2589,18 @@ export const generateAutoTagihanAdmin = async (req, res) => {
 
       for (let i = 0; i < daftarPeriode.length; i++) {
         const p = daftarPeriode[i];
+        const isExempt = checkIsSantriExempt(allActiveExemptions, {
+          santriId: s.id,
+          komponenId: komp.id,
+          kategori: komp.kategori || 'Bulanan',
+          periodeBulan: p.periode_bulan,
+          jatuhTempo: p.jatuh_tempo
+        });
+        if (isExempt) {
+          totalExempted++;
+          continue;
+        }
+
         const isDuplicate = (existingRows || []).some(
           (r) =>
             (String(r.komponen_id) === String(komp.id) ||
@@ -2567,10 +2618,10 @@ export const generateAutoTagihanAdmin = async (req, res) => {
 
         let targetNominal = nominal;
         let targetJudul = komp.nama_komponen;
-        if (komp.kategori === 'Bulanan' && String(komp.nama_komponen).toLowerCase().includes('spp')) {
+        if (komp.kategori === 'Bulanan' && (String(komp.nama_komponen).toLowerCase().includes('spp') || String(komp.nama_komponen).toLowerCase().includes('biaya makan'))) {
           const isSmp = s.jenjang === 'SMP' || String(s.nama_sekolah || '').toUpperCase().includes('SMP');
           targetNominal = isSmp ? 505000 : 565000;
-          targetJudul = isSmp ? 'SPP Bulanan SMP' : (s.jenjang === 'SMK' ? 'SPP Bulanan SMK' : 'SPP Bulanan SMA');
+          targetJudul = isSmp ? 'Biaya Makan Bulanan SMP' : (s.jenjang === 'SMK' ? 'Biaya Makan Bulanan SMK' : 'Biaya Makan Bulanan SMA');
         }
 
         await connection.query(
@@ -2596,10 +2647,11 @@ export const generateAutoTagihanAdmin = async (req, res) => {
     await connection.commit();
     return sendSuccess(
       res,
-      `Berhasil menerbitkan ${totalGenerated} tagihan baru untuk ${targetSantri.length} santri (${totalSkipped} duplikat dilewati).`,
+      `Berhasil menerbitkan ${totalGenerated} tagihan baru untuk ${targetSantri.length} santri (${totalSkipped} duplikat dilewati${totalExempted > 0 ? `, ${totalExempted} dikecualikan` : ''}).`,
       {
         total_generated: totalGenerated,
         total_skipped: totalSkipped,
+        total_exempted: totalExempted,
         total_santri: targetSantri.length,
         periode_count: daftarPeriode.length
       }

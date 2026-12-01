@@ -7,7 +7,10 @@ import {
   AlertTriangle,
   RotateCw,
   Sparkles,
-  Landmark
+  Landmark,
+  PieChart,
+  CheckCircle2,
+  ShieldCheck
 } from 'lucide-react';
 
 const squircleIconStyle = {
@@ -92,6 +95,27 @@ export default function MenuLayananKeuangan({
       gradient: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
       shadow: '0 6px 16px -2px rgba(239, 68, 68, 0.38)',
       icon: <AlertTriangle size={22} strokeWidth={2.3} color="#ffffff" />
+    },
+    {
+      id: 'rekap-kategori',
+      name: 'Rekap Kategori',
+      gradient: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+      shadow: '0 6px 16px -2px rgba(5, 150, 105, 0.38)',
+      icon: <PieChart size={22} strokeWidth={2.3} color="#ffffff" />
+    },
+    {
+      id: 'status-pembayaran',
+      name: 'Status Bayar',
+      gradient: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+      shadow: '0 6px 16px -2px rgba(2, 132, 199, 0.38)',
+      icon: <CheckCircle2 size={22} strokeWidth={2.3} color="#ffffff" />
+    },
+    {
+      id: 'pengecualian-tagihan',
+      name: 'Pengecualian',
+      gradient: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
+      shadow: '0 6px 16px -2px rgba(139, 92, 246, 0.38)',
+      icon: <ShieldCheck size={22} strokeWidth={2.3} color="#ffffff" />
     }
   ];
 

@@ -39,7 +39,10 @@ import {
   Smartphone,
   Send,
   Search,
-  Wrench
+  Wrench,
+  PieChart,
+  ShieldCheck,
+  CheckCircle2
 } from 'lucide-react';
 import DashboardAdmin from '../views/admin/DashboardAdmin';
 import SantriView from '../views/admin/SantriView';
@@ -59,6 +62,9 @@ import KeuanganAdminView from '../views/keuangan/KeuanganAdminView';
 import BukuKasView from '../views/keuangan/BukuKasView';
 import TabunganSantriAdminView from '../views/keuangan/TabunganSantriAdminView';
 import LaporanInfakAdminView from '../views/keuangan/LaporanInfakAdminView';
+import RekapKategoriKeuanganView from '../views/keuangan/RekapKategoriKeuanganView';
+import StatusPembayaranSantriView from '../views/keuangan/StatusPembayaranSantriView';
+import PengecualianTagihanView from '../views/keuangan/PengecualianTagihanView';
 import PesanKomunikasiAdminView from '../views/admin/PesanKomunikasiAdminView';
 import KurikulumPengajianView from '../views/admin/KurikulumPengajianView';
 import LaporanPerkembanganAdminView from '../views/admin/LaporanPerkembanganAdminView';
@@ -81,7 +87,7 @@ export default function AdminLayout() {
   const isMasterTab = (tab) => ['master-santri', 'master-asrama', 'master-kelas', 'master-asatidz', 'master-materi', 'setting-shalat', 'setting-kegiatan', 'master-kegiatan'].includes(tab);
   const isSettingsTab = (tab) => ['master-device', 'manajemen-user', 'users', 'whatsapp-gateway', 'whatsapp', 'wa-broadcast', 'maintenance-setting', 'setting-maintenance', 'maintenance'].includes(tab);
   const isLaporanTab = (tab) => ['laporan-presensi'].includes(tab);
-  const isKeuanganTab = (tab) => ['keuangan-admin', 'keuangan', 'keuangan-kasir', 'keuangan-rekap', 'keuangan-spp', 'tagihan', 'buku-kas', 'kantong-kas', 'kantong-saldo', 'tabungan-santri', 'tabungan', 'laporan-infak', 'infak'].includes(tab);
+  const isKeuanganTab = (tab) => ['keuangan-admin', 'keuangan', 'keuangan-kasir', 'keuangan-rekap', 'keuangan-spp', 'tagihan', 'buku-kas', 'kantong-kas', 'kantong-saldo', 'tabungan-santri', 'tabungan', 'laporan-infak', 'infak', 'rekap-kategori', 'status-pembayaran', 'pengecualian-tagihan'].includes(tab);
 
   // Get initial tab from URL hash
   const getInitialTab = () => {
@@ -521,6 +527,21 @@ export default function AdminLayout() {
           return null;
         }
         return <LaporanInfakAdminView />;
+      case 'rekap-kategori':
+        if (!canAccessKeuangan(currentUser)) {
+          return null;
+        }
+        return <RekapKategoriKeuanganView />;
+      case 'status-pembayaran':
+        if (!canAccessKeuangan(currentUser)) {
+          return null;
+        }
+        return <StatusPembayaranSantriView />;
+      case 'pengecualian-tagihan':
+        if (!canAccessKeuangan(currentUser)) {
+          return null;
+        }
+        return <PengecualianTagihanView />;
       case 'pesan-komunikasi':
       case 'pesan-admin':
       case 'pesan':
@@ -609,6 +630,9 @@ export default function AdminLayout() {
         { tab: 'master-device', label: 'Mesin Fingerprint (ADMS)', cat: 'Settings', icon: <HardDrive size={14} style={{ color: '#a855f7' }} /> },
         { tab: 'laporan-perkembangan', label: 'Laporan Perkembangan', cat: 'Laporan', icon: <FileText size={14} style={{ color: '#0284c7' }} /> },
         { tab: 'keuangan-admin', label: 'Keuangan & Kasir SPP', cat: 'Keuangan', icon: <CreditCard size={14} style={{ color: '#10b981' }} /> },
+        { tab: 'rekap-kategori', label: 'Rekap Pemasukan Kategori', cat: 'Keuangan', icon: <PieChart size={14} style={{ color: '#059669' }} /> },
+        { tab: 'status-pembayaran', label: 'Status Pembayaran Santri', cat: 'Keuangan', icon: <CheckCircle2 size={14} style={{ color: '#0284c7' }} /> },
+        { tab: 'pengecualian-tagihan', label: 'Pengecualian Tagihan Santri', cat: 'Keuangan', icon: <ShieldCheck size={14} style={{ color: '#7c3aed' }} /> },
         { tab: 'keuangan-rekap', label: 'Rekap & Laporan Keuangan', cat: 'Keuangan', icon: <BarChart3 size={14} style={{ color: '#059669' }} /> },
         { tab: 'buku-kas', label: 'Buku Kas & Kantong Saldo', cat: 'Keuangan', icon: <Wallet size={14} style={{ color: '#0284c7' }} /> },
         { tab: 'tabungan-santri', label: 'Tabungan Santri', cat: 'Keuangan', icon: <HeartHandshake size={14} style={{ color: '#065f46' }} /> },
@@ -842,6 +866,30 @@ export default function AdminLayout() {
                 >
                   <CreditCard size={13} style={{ marginRight: '6px', color: '#10b981' }} />
                   <span>Kasir &amp; SPP Santri</span>
+                </button>
+
+                <button 
+                  className={`nav-sublink ${activeTab === 'rekap-kategori' ? 'active' : ''}`}
+                  onClick={() => handleTabClick('rekap-kategori')}
+                >
+                  <PieChart size={13} style={{ marginRight: '6px', color: '#059669' }} />
+                  <span>Rekap Pemasukan Kategori</span>
+                </button>
+
+                <button 
+                  className={`nav-sublink ${activeTab === 'status-pembayaran' ? 'active' : ''}`}
+                  onClick={() => handleTabClick('status-pembayaran')}
+                >
+                  <CheckCircle2 size={13} style={{ marginRight: '6px', color: '#0284c7' }} />
+                  <span>Status Pembayaran Santri</span>
+                </button>
+
+                <button 
+                  className={`nav-sublink ${activeTab === 'pengecualian-tagihan' ? 'active' : ''}`}
+                  onClick={() => handleTabClick('pengecualian-tagihan')}
+                >
+                  <ShieldCheck size={13} style={{ marginRight: '6px', color: '#a855f7' }} />
+                  <span>Pengecualian Tagihan</span>
                 </button>
 
                 <button 
