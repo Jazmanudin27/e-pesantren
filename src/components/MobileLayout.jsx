@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { canAccessKeuangan } from "../utils/authRole.util";
 import { stopAllActiveCameraStreams } from "../utils/cameraCleanup.util";
+import { useMidtransEnabled } from "../utils/paymentConfig.util";
 
 // Safe Lazy Wrapper: Cegah Chunk Load Error saat ada rilis/build baru atau saat jaringan baru bangun dari background (WA)
 const lazySafe = (importer) =>
@@ -71,6 +72,9 @@ const StatusPembayaranSantriView = lazySafe(
 );
 const PengecualianTagihanView = lazySafe(
   () => import("../views/keuangan/PengecualianTagihanView"),
+);
+const TransferManualAdminView = lazySafe(
+  () => import("../views/keuangan/TransferManualAdminView"),
 );
 const MobileKeuangan = lazySafe(() => import("../views/mobile/MobileKeuangan"));
 const MobileIzin = lazySafe(() => import("../views/mobile/MobileIzin"));
@@ -176,6 +180,7 @@ const MobileLoadingFallback = () => (
 );
 
 export default function MobileLayout() {
+  const midtransEnabled = useMidtransEnabled();
   const [session, setSession] = useState(() => {
     try {
       const saved = localStorage.getItem("mobile_session");
@@ -499,6 +504,9 @@ export default function MobileLayout() {
         return "Status Pembayaran Santri";
       case "pengecualian-tagihan":
         return "Pengecualian Tagihan Santri";
+      case "transfer-manual":
+      case "approval-transfer":
+        return "Approval Transfer Manual";
       case "keuangan-komponen":
         return "Tarif Komponen Biaya";
       case "keuangan-generate":
@@ -783,6 +791,14 @@ export default function MobileLayout() {
         return (
           <div style={{ padding: "0 12px 24px" }}>
             <PengecualianTagihanView />
+          </div>
+        );
+      case "transfer-manual":
+      case "approval-transfer":
+        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
+        return (
+          <div style={{ padding: "0 12px 24px" }}>
+            <TransferManualAdminView />
           </div>
         );
       case "laporan-infak":
@@ -1136,6 +1152,7 @@ export default function MobileLayout() {
                       >
                         <Building size={16} color="#d97706" /> Biaya Masuk
                       </button>
+                      {midtransEnabled && (
                       <button
                         onClick={() => handleSelectTab("keuangan-transaksi")}
                         style={{
@@ -1160,6 +1177,7 @@ export default function MobileLayout() {
                       >
                         <Zap size={16} color="#0891b2" /> QRIS & VA Midtrans
                       </button>
+                      )}
                       <button
                         onClick={() => handleSelectTab("keuangan-tunggakan")}
                         style={{
@@ -1256,6 +1274,30 @@ export default function MobileLayout() {
                         }}
                       >
                         <Award size={16} color="#7c3aed" /> Pengecualian
+                      </button>
+                      <button
+                        onClick={() => handleSelectTab("transfer-manual")}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          padding: "10px",
+                          background:
+                            mobileTab === "transfer-manual"
+                              ? "#e0f2fe"
+                              : "#f8fafc",
+                          border:
+                            mobileTab === "transfer-manual"
+                              ? "1px solid #0284c7"
+                              : "1px solid #e2e8f0",
+                          borderRadius: "10px",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#1e293b",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <CreditCard size={16} color="#0284c7" /> Transfer Manual
                       </button>
                       <button
                         onClick={() => handleSelectTab("keuangan-komponen")}

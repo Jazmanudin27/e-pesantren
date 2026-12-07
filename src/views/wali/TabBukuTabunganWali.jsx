@@ -7,6 +7,7 @@ import {
   Plus, 
   CheckCircle2 
 } from 'lucide-react';
+import { useMidtransEnabled } from '../../utils/paymentConfig.util';
 
 const TabBukuTabunganWali = ({
   tabunganData = {},
@@ -17,6 +18,7 @@ const TabBukuTabunganWali = ({
   onOpenTopUp,
   onBack
 }) => {
+  const midtransEnabled = useMidtransEnabled();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', paddingBottom: '85px' }}>
       {/* Top Header Bar Terpadu Emerald Green - Compact */}
@@ -182,7 +184,8 @@ const TabBukuTabunganWali = ({
           </div>
         </div>
 
-        {/* ACTION BUTTON: ISI SALDO TABUNGAN (TOP UP) - COMPACT */}
+        {/* ACTION BUTTON: ISI SALDO TABUNGAN (TOP UP) - COMPACT (HANYA SAAT MIDTRANS AKTIF) */}
+        {midtransEnabled && (
         <button
           type="button"
           onClick={onOpenTopUp}
@@ -208,6 +211,7 @@ const TabBukuTabunganWali = ({
           <Plus size={15} strokeWidth={2.8} />
           <span>Isi Saldo Tabungan (Top Up)</span>
         </button>
+        )}
 
         {/* Petunjuk Pengiriman Uang Saku - Compact */}
         <div style={{

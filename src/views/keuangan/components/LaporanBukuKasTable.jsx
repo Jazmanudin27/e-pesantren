@@ -10,6 +10,7 @@ import {
   ArrowDownRight,
   X,
 } from "lucide-react";
+import { useMidtransEnabled } from "../../../utils/paymentConfig.util";
 
 const formatAngkaTitik = (val) => {
   const num = Math.round(Number(val) || 0);
@@ -165,6 +166,7 @@ export default function LaporanBukuKasTable({
   defaultKantong = "tunai",
   onSelectRow = null,
 }) {
+  const midtransEnabled = useMidtransEnabled();
   const todayYmd = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const firstDayOfMonthYmd = useMemo(() => {
     const now = new Date();
@@ -189,6 +191,12 @@ export default function LaporanBukuKasTable({
       setKantongFilter(defaultKantong);
     }
   }, [defaultKantong]);
+
+  useEffect(() => {
+    if (!midtransEnabled && kantongFilter === "midtrans") {
+      setKantongFilter("semua");
+    }
+  }, [midtransEnabled, kantongFilter]);
 
   const fetchFullBukuKas = useCallback(async () => {
     if (Array.isArray(externalBukuKas)) return;
@@ -673,7 +681,9 @@ export default function LaporanBukuKasTable({
           >
             <option value="tunai">Kas Tunai (Cash)</option>
             <option value="bank">Rekening Bank</option>
-            <option value="midtrans">Midtrans (QRIS/VA)</option>
+            {midtransEnabled && (
+              <option value="midtrans">Midtrans (QRIS/VA)</option>
+            )}
             <option value="semua">Semua (Kas Tunai + Rek. Bank)</option>
           </select>
         </div>

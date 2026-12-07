@@ -24,6 +24,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toastSuccess, toastError, showConfirm } from "../../../utils/alert.util";
+import { useMidtransEnabled } from "../../../utils/paymentConfig.util";
 import LaporanBukuKasTable from "./LaporanBukuKasTable";
 
 const DEFAULT_KATEGORI_PENGELUARAN = [
@@ -128,6 +129,13 @@ export default function PanelKantongDanBukuKas({
 
   // Tab Aktif: 'tunai' | 'bank' | 'midtrans'
   const [activeTab, setActiveTab] = useState("tunai");
+  const midtransEnabled = useMidtransEnabled();
+
+  useEffect(() => {
+    if (!midtransEnabled && activeTab === "midtrans") {
+      setActiveTab("semua");
+    }
+  }, [midtransEnabled, activeTab]);
   // Mode Tampilan: 'mutasi' (Kartu) | 'laporan' (Tabel Laporan Buku Kas)
   const [viewMode, setViewMode] = useState("mutasi");
 
@@ -1081,9 +1089,11 @@ export default function PanelKantongDanBukuKas({
           <option value="bank" style={{ textAlign: "left" }}>
             Rek. Bank
           </option>
-          <option value="midtrans" style={{ textAlign: "left" }}>
-            Midtrans
-          </option>
+          {midtransEnabled && (
+            <option value="midtrans" style={{ textAlign: "left" }}>
+              Midtrans
+            </option>
+          )}
           <option value="semua" style={{ textAlign: "left" }}>
             Semua (Kas + Bank)
           </option>

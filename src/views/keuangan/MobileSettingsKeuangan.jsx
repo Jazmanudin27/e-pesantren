@@ -16,6 +16,7 @@ import {
 import ModalSiklusSpp from "./components/ModalSiklusSpp";
 import ModalGenerateTagihan from "./components/ModalGenerateTagihan";
 import { toastSuccess, toastError, showConfirm } from "../../utils/alert.util";
+import { useMidtransEnabled, notifyPaymentConfigChanged } from "../../utils/paymentConfig.util";
 
 export default function MobileSettingsKeuangan({ onLogout }) {
   const getSession = () => {
@@ -114,6 +115,32 @@ export default function MobileSettingsKeuangan({ onLogout }) {
       );
     } finally {
       setSavingSiklus(false);
+    }
+  };
+
+  const midtransEnabled = useMidtransEnabled();
+  const [togglingMidtrans, setTogglingMidtrans] = useState(false);
+
+  const handleToggleMidtransFeature = async () => {
+    const nextVal = !midtransEnabled;
+    try {
+      setTogglingMidtrans(true);
+      const res = await axios.post("/api/keuangan/admin/transfer-manual/config", {
+        midtrans_enabled: nextVal ? 1 : 0,
+      });
+      if (res.data?.success) {
+        notifyPaymentConfigChanged(nextVal);
+        toastSuccess(
+          nextVal ? "Fitur Midtrans Diaktifkan" : "Fitur Midtrans Disembunyikan",
+          nextVal
+            ? "Opsi QRIS & VA Midtrans kini ditampilkan kembali."
+            : "Semua menu & opsi Midtrans kini disembunyikan."
+        );
+      }
+    } catch (err) {
+      toastError(err.response?.data?.message || "Gagal mengubah status fitur Midtrans");
+    } finally {
+      setTogglingMidtrans(false);
     }
   };
 
@@ -464,7 +491,157 @@ export default function MobileSettingsKeuangan({ onLogout }) {
           <ChevronRight size={17} color="#94a3b8" />
         </button>
 
+        {/* Tombol Buka Setting Transfer Manual & Rekening Bank */}
+        <button
+          type="button"
+          onClick={() => { window.location.hash = '#transfer-manual'; }}
+          style={{
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "10px 0 12px",
+            border: "none",
+            borderBottom: "1px solid #f1f5f9",
+            background: "transparent",
+            cursor: "pointer",
+            textAlign: "left",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div
+              style={{
+                width: "40px",
+                height: "40px",
+                borderRadius: "11px",
+                background: "#eff6ff",
+                color: "#0284c7",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1px solid #bfdbfe",
+                flexShrink: 0,
+                fontSize: "0.95rem",
+                fontWeight: 900,
+              }}
+            >
+              💳
+            </div>
+            <div>
+              <div
+                style={{
+                  fontSize: "0.86rem",
+                  fontWeight: 800,
+                  color: "#1e293b",
+                }}
+              >
+                Transfer Manual &amp; Rekening Bank
+              </div>
+              <div
+                style={{
+                  fontSize: "0.72rem",
+                  color: "#64748b",
+                  marginTop: "2px",
+                  fontWeight: 600,
+                }}
+              >
+                Atur Mode Bayar, Multi-Rekening &amp; Approval Bukti
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={17} color="#94a3b8" />
+        </button>
+
+        {/* Saklar Tampilkan / Sembunyikan Fitur Midtrans */}
+        <button
+          type="button"
+          onClick={handleToggleMidtransFeature}
+          disabled={togglingMidtrans}
+          style={{
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "10px 0 12px",
+            border: "none",
+            borderBottom: midtransEnabled ? "1px solid #f1f5f9" : "none",
+            background: "transparent",
+            cursor: togglingMidtrans ? "not-allowed" : "pointer",
+            textAlign: "left",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div
+              style={{
+                width: "40px",
+                height: "40px",
+                borderRadius: "11px",
+                background: midtransEnabled ? "#ecfdf5" : "#f1f5f9",
+                color: midtransEnabled ? "#059669" : "#64748b",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: midtransEnabled ? "1px solid #a7f3d0" : "1px solid #cbd5e1",
+                flexShrink: 0,
+                fontSize: "0.95rem",
+                fontWeight: 900,
+              }}
+            >
+              ⚡
+            </div>
+            <div>
+              <div
+                style={{
+                  fontSize: "0.86rem",
+                  fontWeight: 800,
+                  color: "#1e293b",
+                }}
+              >
+                Fitur Midtrans (QRIS / VA)
+              </div>
+              <div
+                style={{
+                  fontSize: "0.72rem",
+                  color: midtransEnabled ? "#059669" : "#64748b",
+                  marginTop: "2px",
+                  fontWeight: 700,
+                }}
+              >
+                {midtransEnabled
+                  ? "Aktif Ditampilkan • Ketuk untuk sembunyikan"
+                  : "Sedang Disembunyikan (Hidden) • Ketuk untuk aktifkan"}
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              width: "46px",
+              height: "26px",
+              borderRadius: "99px",
+              background: midtransEnabled ? "#10b981" : "#cbd5e1",
+              padding: "3px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: midtransEnabled ? "flex-end" : "flex-start",
+              transition: "all 0.2s ease",
+              flexShrink: 0,
+            }}
+          >
+            <div
+              style={{
+                width: "20px",
+                height: "20px",
+                borderRadius: "50%",
+                background: "#ffffff",
+                boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
+              }}
+            />
+          </div>
+        </button>
+
         {/* Tombol Buka Modal Pencairan Otomatis Midtrans ke Bank */}
+        {midtransEnabled && (
         <button
           type="button"
           onClick={() => setIsMidtransModalOpen(true)}
@@ -529,6 +706,7 @@ export default function MobileSettingsKeuangan({ onLogout }) {
           </div>
           <ChevronRight size={17} color="#94a3b8" />
         </button>
+        )}
       </div>
 
       {/* 2. Ubah Password Akun */}

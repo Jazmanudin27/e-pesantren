@@ -15,6 +15,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { toastSuccess, showError, showSuccess } from '../../utils/alert.util';
+import { useMidtransEnabled } from '../../utils/paymentConfig.util';
 
 const PRESET_NOMINAL = [25000, 50000, 100000, 250000, 500000, 1000000];
 
@@ -25,6 +26,7 @@ export default function TabInfakSedekahWali({
   formatRp = (n) => `Rp ${(n || 0).toLocaleString('id-ID')}`,
   onBack
 }) {
+  const midtransEnabled = useMidtransEnabled();
   const [loading, setLoading] = useState(true);
   const [programs, setPrograms] = useState([]);
   const [riwayat, setRiwayat] = useState([]);
@@ -410,102 +412,113 @@ export default function TabInfakSedekahWali({
             </div>
           </div>
 
-          {/* 3. Pilih Metode Pembayaran (QRIS / Virtual Account) */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
-              3. Metode Pembayaran (QRIS / Virtual Account)
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              {[
-                { id: 'QRIS', label: 'QRIS Instan', sub: 'Gopay, OVO, Dana, M-Banking', icon: QrCode },
-                { id: 'Virtual Account BNI', label: 'Virtual Account BNI', sub: 'Cek Otomatis 24 Jam', icon: CreditCard },
-                { id: 'Virtual Account BSI', label: 'Virtual Account BSI', sub: 'Bank Syariah Indonesia', icon: CreditCard },
-                { id: 'Virtual Account BRI', label: 'Virtual Account BRI', sub: 'BRIVA Otomatis', icon: CreditCard }
-              ].map((m) => {
-                const IconComp = m.icon;
-                const isSel = metodeBayar === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setMetodeBayar(m.id)}
-                    style={{
-                      padding: '9px 10px',
-                      borderRadius: '12px',
-                      border: isSel ? '1.5px solid #0d766e' : '1px solid #e2e8f0',
-                      background: isSel ? '#f0fdfa' : '#ffffff',
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '2px'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.73rem', fontWeight: 800, color: isSel ? '#0d766e' : '#1e293b' }}>
-                      <IconComp size={14} />
-                      <span>{m.label}</span>
-                    </div>
-                    <div style={{ fontSize: '0.6rem', color: '#64748b' }}>{m.sub}</div>
-                  </button>
-                );
-              })}
+          {/* 3. Pilih Metode Pembayaran (QRIS / Virtual Account - hanya saat Midtrans aktif) */}
+          {midtransEnabled ? (
+            <>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
+                  3. Metode Pembayaran (QRIS / Virtual Account)
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  {[
+                    { id: 'QRIS', label: 'QRIS Instan', sub: 'Gopay, OVO, Dana, M-Banking', icon: QrCode },
+                    { id: 'Virtual Account BNI', label: 'Virtual Account BNI', sub: 'Cek Otomatis 24 Jam', icon: CreditCard },
+                    { id: 'Virtual Account BSI', label: 'Virtual Account BSI', sub: 'Bank Syariah Indonesia', icon: CreditCard },
+                    { id: 'Virtual Account BRI', label: 'Virtual Account BRI', sub: 'BRIVA Otomatis', icon: CreditCard }
+                  ].map((m) => {
+                    const IconComp = m.icon;
+                    const isSel = metodeBayar === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMetodeBayar(m.id)}
+                        style={{
+                          padding: '9px 10px',
+                          borderRadius: '12px',
+                          border: isSel ? '1.5px solid #0d766e' : '1px solid #e2e8f0',
+                          background: isSel ? '#f0fdfa' : '#ffffff',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '2px'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.73rem', fontWeight: 800, color: isSel ? '#0d766e' : '#1e293b' }}>
+                          <IconComp size={14} />
+                          <span>{m.label}</span>
+                        </div>
+                        <div style={{ fontSize: '0.6rem', color: '#64748b' }}>{m.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Doa / Pesan & Anonim */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+                  Doa / Hajat Keluarga (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Semoga menjadi amal jariyah dan keberkahan ilmu bagi ananda..."
+                  value={doaPesan}
+                  onChange={(e) => setDoaPesan(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.78rem',
+                    fontFamily: 'inherit',
+                    resize: 'none'
+                  }}
+                />
+              </div>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.74rem', fontWeight: 600, color: '#475569', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={isAnonim}
+                  onChange={(e) => setIsAnonim(e.target.checked)}
+                />
+                Sembunyikan nama saya (Tampilkan sebagai <strong>Hamba Allah</strong>)
+              </label>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                style={{
+                  width: '100%',
+                  background: 'linear-gradient(135deg, #059669 0%, #0d766e 100%)',
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '13px',
+                  borderRadius: '14px',
+                  fontSize: '0.84rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  boxShadow: '0 8px 20px -4px rgba(5, 150, 105, 0.45)'
+                }}
+              >
+                {submitting ? <Loader2 size={17} className="animate-spin" /> : <Heart size={17} />}
+                <span>Tunaikan Infak &amp; Sedekah Sekarang</span>
+              </button>
+            </>
+          ) : (
+            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '14px', fontSize: '0.76rem', color: '#475569', lineHeight: 1.5 }}>
+              <strong style={{ color: '#0f172a', display: 'block', marginBottom: '4px' }}>
+                Pembayaran Otomatis Sedang Dinonaktifkan
+              </strong>
+              Untuk penyaluran infak &amp; sedekah sementara dapat dilakukan langsung melalui bendahara pesantren atau transfer manual ke rekening resmi pondok pesantren.
             </div>
-          </div>
-
-          {/* Doa / Pesan & Anonim */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
-              Doa / Hajat Keluarga (Opsional)
-            </label>
-            <textarea
-              rows={2}
-              placeholder="Semoga menjadi amal jariyah dan keberkahan ilmu bagi ananda..."
-              value={doaPesan}
-              onChange={(e) => setDoaPesan(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '9px 12px',
-                borderRadius: '10px',
-                border: '1px solid #cbd5e1',
-                fontSize: '0.78rem',
-                fontFamily: 'inherit',
-                resize: 'none'
-              }}
-            />
-          </div>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.74rem', fontWeight: 600, color: '#475569', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={isAnonim}
-              onChange={(e) => setIsAnonim(e.target.checked)}
-            />
-            Sembunyikan nama saya (Tampilkan sebagai <strong>Hamba Allah</strong>)
-          </label>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            style={{
-              width: '100%',
-              background: 'linear-gradient(135deg, #059669 0%, #0d766e 100%)',
-              color: '#ffffff',
-              border: 'none',
-              padding: '13px',
-              borderRadius: '14px',
-              fontSize: '0.84rem',
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              boxShadow: '0 8px 20px -4px rgba(5, 150, 105, 0.45)'
-            }}
-          >
-            {submitting ? <Loader2 size={17} className="animate-spin" /> : <Heart size={17} />}
-            <span>Tunaikan Infak &amp; Sedekah Sekarang</span>
-          </button>
+          )}
         </form>
 
         {/* 4. RIWAYAT INFAK & SEDEKAH KELUARGA */}

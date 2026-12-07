@@ -45,6 +45,17 @@ import {
   getRekapPemasukanKategori,
   getStatusPembayaranSantri
 } from '../controllers/keuanganAdvanced.controller.js';
+import {
+  getTransferManualConfig,
+  updateTransferManualConfig,
+  createRekeningTransfer,
+  updateRekeningTransfer,
+  deleteRekeningTransfer,
+  buatTransaksiTransferManual,
+  getTransferManualListAdmin,
+  approveTransferManualAdmin,
+  rejectTransferManualAdmin
+} from '../controllers/keuanganManual.controller.js';
 
 const router = express.Router();
 
@@ -131,6 +142,19 @@ router.get('/admin/pengecualian', getPengecualianTagihanList);
 router.post('/admin/pengecualian', createPengecualianTagihan);
 router.put('/admin/pengecualian/:id', updatePengecualianTagihan);
 router.delete('/admin/pengecualian/:id', deletePengecualianTagihan);
+
+// Endpoint Transfer Bank Manual (Multi-Rekening + Upload Bukti + Approval Admin)
+router.get('/transfer-manual/config', getTransferManualConfig);
+router.get('/admin/transfer-manual/config', getTransferManualConfig);
+router.post('/admin/transfer-manual/config', updateTransferManualConfig);
+router.post('/admin/rekening', createRekeningTransfer);
+router.put('/admin/rekening/:id', updateRekeningTransfer);
+router.delete('/admin/rekening/:id', deleteRekeningTransfer);
+router.post('/wali/bayar-manual', buatTransaksiTransferManual);
+router.get('/admin/transfer-manual/list', getTransferManualListAdmin);
+router.get('/transfer-manual/list', getTransferManualListAdmin);
+router.post('/admin/transfer-manual/:id/approve', approveTransferManualAdmin);
+router.post('/admin/transfer-manual/:id/reject', rejectTransferManualAdmin);
 
 export default router;
 

@@ -116,6 +116,13 @@ export default function MenuLayananKeuangan({
       gradient: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
       shadow: '0 6px 16px -2px rgba(139, 92, 246, 0.38)',
       icon: <ShieldCheck size={22} strokeWidth={2.3} color="#ffffff" />
+    },
+    {
+      id: 'transfer-manual',
+      name: 'Transfer Manual',
+      gradient: 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)',
+      shadow: '0 6px 16px -2px rgba(14, 165, 233, 0.38)',
+      icon: <Landmark size={22} strokeWidth={2.3} color="#ffffff" />
     }
   ];
 

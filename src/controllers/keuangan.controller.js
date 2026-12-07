@@ -9,6 +9,7 @@ import { ensureSekolahTablesAndMapping, RINCIAN_AWAL_MASUK_MASTER } from './seko
 import { ensureTabunganTables } from './tabungan.controller.js';
 import { ensureInfakTables } from './infak.controller.js';
 import { ensureKeuanganAdvancedTables, getActiveExemptions, checkIsSantriExempt } from './keuanganAdvanced.controller.js';
+import { ensureTransferManualTables, getTransferManualConfigData } from './keuanganManual.controller.js';
 
 let isSiklusSppTableInitialized = false;
 
@@ -69,6 +70,7 @@ export const ensureSiklusSppTable = async () => {
     isSiklusSppTableInitialized = true;
     await ensureSekolahTablesAndMapping();
     await ensureKeuanganAdvancedTables();
+    await ensureTransferManualTables();
     ensureKeuanganIndexes();
   } catch (err) {
     console.warn('[SIKLUS SPP DB INIT NOTICE]', err.message);
@@ -1054,7 +1056,7 @@ export const getDashboardKeuanganWali = async (req, res) => {
       LIMIT 20
     `, [santriId]);
 
-    // 3. Ambil Transaksi Aktif yang Masih Pending (Menunggu Pembayaran dalam 24 jam terakhir)
+    // 3. Ambil Transaksi Aktif yang Masih Pending (Menunggu Pembayaran dalam 24 jam terakhir, atau Transfer Manual menunggu verifikasi admin)
     const [pendingTrxRows] = await pool.query(`
       SELECT 
         p.*,
@@ -1066,11 +1068,12 @@ export const getDashboardKeuanganWali = async (req, res) => {
       FROM keuangan_transaksi_pembayaran p
       WHERE p.santri_id = ? 
         AND p.status_pembayaran = 'Pending'
-        AND p.created_at >= NOW() - INTERVAL 1 DAY
+        AND (p.created_at >= NOW() - INTERVAL 1 DAY OR p.metode_pembayaran = 'Transfer')
       ORDER BY p.id DESC LIMIT 1
     `, [santriId]);
 
     const transaksiPending = pendingTrxRows && pendingTrxRows.length > 0 ? pendingTrxRows[0] : null;
+    const transferManualConfig = await getTransferManualConfigData(true);
 
     return sendSuccess(res, 'Dashboard keuangan wali berhasil dimuat', {
       santri,
@@ -1089,6 +1092,7 @@ export const getDashboardKeuanganWali = async (req, res) => {
       biayaAwalMasuk,
       tagihanLainnya,
       transaksiPending,
+      transferManualConfig,
       riwayatTransaksi: riwayatRows || []
     });
   } catch (err) {

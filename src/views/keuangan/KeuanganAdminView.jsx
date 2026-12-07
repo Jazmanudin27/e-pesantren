@@ -25,8 +25,10 @@ import {
 } from 'lucide-react';
 import { toastSuccess, showError, showConfirm } from '../../utils/alert.util';
 import SearchableSelect from '../../components/SearchableSelect';
+import { useMidtransEnabled } from '../../utils/paymentConfig.util';
 
 export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapTab = 'semua' }) {
+  const midtransEnabled = useMidtransEnabled();
   // Mode Utama: 'kasir' (Tampilan Input Pembayaran per Santri seperti Artanita) | 'rekap' (Tabel Rekap Semua Santri & Master Pos Biaya)
   const [viewMode, setViewMode] = useState(initialMode);
   const [santriSubTab, setSantriSubTab] = useState('tagihan'); // 'tagihan' | 'riwayat'
@@ -1916,7 +1918,9 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   <option value="Tunai / Kasir" style={{ color: '#0f172a' }}>Cash / Tunai (Langsung Sah)</option>
                   <option value="Transfer Bank (Pending)" style={{ color: '#0f172a' }}>Transfer Bank (Belum Masuk / Pending)</option>
                   <option value="Transfer Bank (Sah)" style={{ color: '#0f172a' }}>Transfer Bank (Sudah Masuk Rekening)</option>
-                  <option value="QRIS Pesantren" style={{ color: '#0f172a' }}>QRIS Pesantren (Langsung Sah)</option>
+                  {midtransEnabled && (
+                    <option value="QRIS Pesantren" style={{ color: '#0f172a' }}>QRIS Pesantren (Langsung Sah)</option>
+                  )}
                 </select>
 
                 <button

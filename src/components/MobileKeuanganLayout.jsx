@@ -33,6 +33,7 @@ import TunggakanSppView from '../views/keuangan/TunggakanSppView';
 import RekapKategoriKeuanganView from '../views/keuangan/RekapKategoriKeuanganView';
 import StatusPembayaranSantriView from '../views/keuangan/StatusPembayaranSantriView';
 import PengecualianTagihanView from '../views/keuangan/PengecualianTagihanView';
+import TransferManualAdminView from '../views/keuangan/TransferManualAdminView';
 import WhatsAppGatewayView from '../views/admin/WhatsAppGatewayView';
 
 export default function MobileKeuanganLayout() {
@@ -157,6 +158,13 @@ export default function MobileKeuanganLayout() {
             <PengecualianTagihanView />
           </div>
         );
+      case 'transfer-manual':
+      case 'approval-transfer':
+        return (
+          <div style={{ padding: '0 12px 24px' }}>
+            <TransferManualAdminView />
+          </div>
+        );
       case 'keuangan-transaksi':
       case 'transaksi':
         return <MobileKeuangan initialSubTab="transaksi" onBackToHome={() => handleSelectTab('home')} />;
@@ -210,6 +218,9 @@ export default function MobileKeuanganLayout() {
         return 'Status Pembayaran Santri';
       case 'pengecualian-tagihan':
         return 'Pengecualian Tagihan Santri';
+      case 'transfer-manual':
+      case 'approval-transfer':
+        return 'Approval Transfer Manual';
       case 'keuangan-masuk':
       case 'biaya-masuk':
         return 'Biaya Awal Masuk';

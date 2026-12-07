@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { ArrowLeft, Wallet, RotateCw } from "lucide-react";
 import PanelKantongDanBukuKas from "./components/PanelKantongDanBukuKas";
+import { useMidtransEnabled } from "../../utils/paymentConfig.util";
 
 export default function BukuKasView({ onBackToHome }) {
   const [refreshTick, setRefreshTick] = useState(0);
+  const midtransEnabled = useMidtransEnabled();
 
   return (
     <div
@@ -57,7 +59,7 @@ export default function BukuKasView({ onBackToHome }) {
                 Buku Kas &amp; Kantong Saldo
               </h2>
               <div style={{ fontSize: "0.68rem", color: "#64748b", fontWeight: 600 }}>
-                Kas Tunai • Rekening Bank • Midtrans
+                {midtransEnabled ? "Kas Tunai • Rekening Bank • Midtrans" : "Kas Tunai • Rekening Bank"}
               </div>
             </div>
           </div>

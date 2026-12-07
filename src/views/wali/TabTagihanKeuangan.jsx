@@ -19,7 +19,13 @@ import {
   Building,
   ShieldCheck,
   Sparkles,
-  Info
+  Info,
+  UploadCloud,
+  Landmark,
+  X,
+  ZoomIn,
+  Image as ImageIcon,
+  Send
 } from 'lucide-react';
 import { toastSuccess, showError, showSuccess } from '../../utils/alert.util';
 
@@ -41,6 +47,65 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
   const [isKuitansiOpen, setIsKuitansiOpen] = useState(false);
   const [kuitansiData, setKuitansiData] = useState(null);
   const [loadingKuitansi, setLoadingKuitansi] = useState(false);
+
+  // Transfer Manual (Multi-Rekening + Upload Bukti) State
+  const [isMethodPickerOpen, setIsMethodPickerOpen] = useState(false);
+  const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+  const [selectedRekeningId, setSelectedRekeningId] = useState('');
+  const [namaPengirim, setNamaPengirim] = useState('');
+  const [catatanWali, setCatatanWali] = useState('');
+  const [buktiPreview, setBuktiPreview] = useState('');
+  const [compressingImage, setCompressingImage] = useState(false);
+  const [zoomImageUrl, setZoomImageUrl] = useState('');
+
+  const compressImageToDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+    reader.onload = (ev) => {
+      const img = new window.Image();
+      img.onerror = () => reject(new Error('Format gambar tidak valid'));
+      img.onload = () => {
+        const maxDim = 1000;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  const handleSelectBuktiFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showError('Format Salah', 'Silakan pilih file foto/gambar bukti transfer (JPG/PNG).');
+      return;
+    }
+    try {
+      setCompressingImage(true);
+      const dataUrl = await compressImageToDataUrl(file);
+      setBuktiPreview(dataUrl);
+    } catch (err) {
+      showError('Gagal Memproses Foto', err.message);
+    } finally {
+      setCompressingImage(false);
+    }
+  };
 
   const cleanJudul = (str = '') => {
     return String(str || '').replace(/\s*\([^)]*\)/g, '').trim();
@@ -122,13 +187,17 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
   const totalSelectedBayar = Object.values(selectedItems).reduce((acc, curr) => acc + (curr.nominal || 0), 0);
   const countSelected = Object.keys(selectedItems).length;
 
-  // Start Checkout Process
-  const handleMulaiCheckout = async () => {
-    if (countSelected === 0 || totalSelectedBayar <= 0) {
-      showError('Pilih Tagihan', 'Silakan centang minimal satu tagihan atau komponen biaya yang ingin dibayar.');
-      return;
-    }
+  const transferManualConfig = data?.transferManualConfig || {
+    mode_pembayaran_wali: 'manual',
+    instruksi_transfer_manual: '',
+    rekening_list: []
+  };
+  const rekeningAktifList = transferManualConfig.rekening_list || [];
+  const midtransEnabled = Boolean(transferManualConfig.midtrans_enabled);
+  const modePembayaranWali = midtransEnabled ? (transferManualConfig.mode_pembayaran_wali || 'manual') : 'manual';
 
+  // Jalankan Midtrans Snap Checkout
+  const executeMidtransCheckout = async () => {
     try {
       setProcessing(true);
       const itemsPayload = Object.entries(selectedItems).map(([tId, val]) => ({
@@ -174,6 +243,81 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
       }
     } catch (err) {
       showError('Gagal Membuat Transaksi', err.response?.data?.message || err.message);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const openTransferManualModal = () => {
+    if (rekeningAktifList.length > 0 && !selectedRekeningId) {
+      setSelectedRekeningId(String(rekeningAktifList[0].id));
+    }
+    if (!namaPengirim && data?.santri?.nama_wali) {
+      setNamaPengirim(data.santri.nama_wali);
+    }
+    setIsManualModalOpen(true);
+  };
+
+  // Start Checkout Process
+  const handleMulaiCheckout = async () => {
+    if (countSelected === 0 || totalSelectedBayar <= 0) {
+      showError('Pilih Tagihan', 'Silakan centang minimal satu tagihan atau komponen biaya yang ingin dibayar.');
+      return;
+    }
+
+    if (modePembayaranWali === 'manual') {
+      openTransferManualModal();
+      return;
+    }
+
+    if (modePembayaranWali === 'keduanya') {
+      setIsMethodPickerOpen(true);
+      return;
+    }
+
+    await executeMidtransCheckout();
+  };
+
+  // Submit Transfer Manual + Bukti Transfer
+  const handleSubmitTransferManual = async (e) => {
+    if (e) e.preventDefault();
+    if (!selectedRekeningId) {
+      showError('Pilih Rekening Tujuan', 'Silakan pilih rekening bank tujuan transfer terlebih dahulu.');
+      return;
+    }
+    if (!buktiPreview) {
+      showError('Upload Bukti Transfer', 'Foto atau screenshot bukti transfer wajib dilampirkan.');
+      return;
+    }
+
+    try {
+      setProcessing(true);
+      const itemsPayload = Object.entries(selectedItems).map(([tId, val]) => ({
+        tagihan_id: parseInt(tId),
+        nominal: val.nominal
+      }));
+
+      const res = await axios.post('/api/keuangan/wali/bayar-manual', {
+        santri_id: santriId || data?.santri?.id,
+        items: itemsPayload,
+        rekening_tujuan_id: parseInt(selectedRekeningId, 10),
+        nama_pengirim: namaPengirim.trim(),
+        catatan_wali: catatanWali.trim(),
+        bukti_transfer_base64: buktiPreview
+      });
+
+      if (res.data?.success) {
+        toastSuccess('Bukti Transfer Terkirim!', 'Pembayaran menunggu verifikasi & persetujuan bendahara.');
+        setSelectedItems({});
+        setBuktiPreview('');
+        setCatatanWali('');
+        setIsManualModalOpen(false);
+        fetchKeuangan();
+      } else {
+        showError('Gagal', res.data?.message || 'Gagal mengirim bukti transfer');
+      }
+    } catch (err) {
+      showError('Gagal Mengirim Transfer', err.response?.data?.message || err.message);
     } finally {
       setProcessing(false);
     }
@@ -267,9 +411,9 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
     }
   };
 
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text);
-    toastSuccess('Disalin!', 'Nomor Virtual Account berhasil disalin ke clipboard.');
+  const copyToClipboard = (text, label = 'Teks') => {
+    navigator.clipboard.writeText(String(text));
+    toastSuccess('Disalin!', `${label} berhasil disalin ke clipboard.`);
   };
 
   const formatRp = (val) => `Rp ${parseFloat(val || 0).toLocaleString('id-ID')}`;
@@ -511,170 +655,225 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
         <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
           
           {/* REMINDER PILL JIKA POPUP DITUTUP SEMENTARA */}
-          {data?.transaksiPending && !isPendingModalOpen && (
-            <button
-              onClick={() => setIsPendingModalOpen(true)}
-              style={{
-                width: '100%',
-                background: '#fef3c7',
-                border: '1px solid #fcd34d',
-                color: '#b45309',
-                borderRadius: '14px',
-                padding: '10px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-                fontWeight: 700,
-                fontSize: '0.78rem'
-              }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Clock size={14} /> 1 Transaksi Menunggu Pembayaran
-              </span>
-              <span style={{ fontWeight: 800, color: '#92400e' }}>Buka Pop-up &gt;</span>
-            </button>
-          )}
-
-          {/* POPUP MODAL TRANSAKSI PENDING */}
-          {isPendingModalOpen && data?.transaksiPending && (
-            <div style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              background: 'rgba(15, 23, 42, 0.72)',
-              backdropFilter: 'blur(5px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 99999,
-              padding: '16px'
-            }}>
-              <div style={{
-                background: '#ffffff',
-                borderRadius: '24px',
-                width: '100%',
-                maxWidth: '380px',
-                boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)',
-                overflow: 'hidden',
-                boxSizing: 'border-box'
-              }}>
-                {/* Header Popup */}
-                <div style={{
-                  background: 'linear-gradient(135deg, #0f172a, #1e293b)',
-                  color: '#fff',
-                  padding: '16px 20px',
+          {data?.transaksiPending && !isPendingModalOpen && (() => {
+            const isPendingManual = data.transaksiPending.metode_pembayaran === 'Transfer' && !data.transaksiPending.snap_token;
+            return (
+              <button
+                onClick={() => setIsPendingModalOpen(true)}
+                style={{
+                  width: '100%',
+                  background: '#fef3c7',
+                  border: '1px solid #fcd34d',
+                  color: '#b45309',
+                  borderRadius: '14px',
+                  padding: '10px 14px',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between'
+                  justifyContent: 'space-between',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  fontSize: '0.78rem'
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Clock size={14} /> {isPendingManual ? '1 Transfer Manual Menunggu Verifikasi' : '1 Transaksi Menunggu Pembayaran'}
+                </span>
+                <span style={{ fontWeight: 800, color: '#92400e' }}>Buka Pop-up &gt;</span>
+              </button>
+            );
+          })()}
+
+          {/* POPUP MODAL TRANSAKSI PENDING */}
+          {isPendingModalOpen && data?.transaksiPending && (() => {
+            const isPendingManual = data.transaksiPending.metode_pembayaran === 'Transfer' && !data.transaksiPending.snap_token;
+            return (
+              <div style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                background: 'rgba(15, 23, 42, 0.72)',
+                backdropFilter: 'blur(5px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 99999,
+                padding: '16px'
+              }}>
+                <div style={{
+                  background: '#ffffff',
+                  borderRadius: '24px',
+                  width: '100%',
+                  maxWidth: '390px',
+                  maxHeight: '90vh',
+                  overflowY: 'auto',
+                  boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)',
+                  boxSizing: 'border-box'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Clock size={18} color="#f59e0b" />
-                    <div>
-                      <div style={{ fontWeight: 800, fontSize: '0.92rem' }}>Menunggu Pembayaran</div>
-                      <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontFamily: 'monospace' }}>
-                        #{data.transaksiPending.nomor_transaksi}
+                  {/* Header Popup */}
+                  <div style={{
+                    background: 'linear-gradient(135deg, #0f172a, #1e293b)',
+                    color: '#fff',
+                    padding: '16px 20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Clock size={18} color="#f59e0b" />
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: '0.92rem' }}>
+                          {isPendingManual ? 'Menunggu Verifikasi Admin' : 'Menunggu Pembayaran'}
+                        </div>
+                        <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontFamily: 'monospace' }}>
+                          #{data.transaksiPending.nomor_transaksi}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <button
-                    onClick={() => setIsPendingModalOpen(false)}
-                    style={{
-                      background: 'rgba(255,255,255,0.12)',
-                      border: 'none',
-                      color: '#fff',
-                      width: '30px',
-                      height: '30px',
-                      borderRadius: '50%',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '1rem',
-                      fontWeight: 700
-                    }}
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                {/* Content Body */}
-                <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  <div style={{
-                    background: '#f8fafc',
-                    borderRadius: '16px',
-                    padding: '16px',
-                    border: '1px solid #e2e8f0',
-                    textAlign: 'center'
-                  }}>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600, letterSpacing: '0.5px' }}>TOTAL YANG HARUS DIBAYAR</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 900, color: '#0284c7', marginTop: '2px' }}>
-                      {formatRp(data.transaksiPending.total_bayar)}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '6px', fontWeight: 600 }}>
-                      {data.transaksiPending.item_dibayar || 'Tagihan Santri'}
-                    </div>
-                  </div>
-
-                  <div style={{ fontSize: '0.74rem', color: '#64748b', textAlign: 'center', lineHeight: 1.4 }}>
-                    Transaksi pembayaran ini masih aktif. Anda dapat melanjutkan pembayaran atau membatalkannya untuk memilih metode lain.
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <button
-                      type="button"
-                      onClick={() => handleLanjutkanBayar(data.transaksiPending)}
-                      disabled={processing}
+                      onClick={() => setIsPendingModalOpen(false)}
                       style={{
-                        width: '100%',
-                        background: 'linear-gradient(135deg, #059669, #047857)',
-                        color: '#fff',
+                        background: 'rgba(255,255,255,0.12)',
                         border: 'none',
-                        padding: '12px',
-                        borderRadius: '12px',
-                        fontWeight: 800,
-                        fontSize: '0.88rem',
+                        color: '#fff',
+                        width: '30px',
+                        height: '30px',
+                        borderRadius: '50%',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: '6px',
-                        boxShadow: '0 4px 12px rgba(5, 150, 105, 0.35)'
+                        fontSize: '1rem',
+                        fontWeight: 700
                       }}
                     >
-                      <CreditCard size={16} /> Lanjutkan Bayar
+                      ✕
                     </button>
+                  </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleBatalkanTransaksi(data.transaksiPending)}
-                      disabled={processing}
-                      style={{
-                        width: '100%',
-                        background: '#fef2f2',
-                        color: '#dc2626',
-                        border: '1px solid #fecaca',
-                        padding: '11px',
-                        borderRadius: '12px',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px'
-                      }}
-                    >
-                      Ganti Metode / Batal
-                    </button>
+                  {/* Content Body */}
+                  <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                    <div style={{
+                      background: '#f8fafc',
+                      borderRadius: '16px',
+                      padding: '14px',
+                      border: '1px solid #e2e8f0',
+                      textAlign: 'center'
+                    }}>
+                      <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 700, letterSpacing: '0.5px' }}>
+                        {isPendingManual ? 'NOMINAL TRANSFER DILAPORKAN' : 'TOTAL YANG HARUS DIBAYAR'}
+                      </div>
+                      <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#0284c7', marginTop: '2px' }}>
+                        {formatRp(data.transaksiPending.total_bayar)}
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#475569', marginTop: '6px', fontWeight: 600 }}>
+                        {data.transaksiPending.item_dibayar || 'Tagihan Santri'}
+                      </div>
+                      {isPendingManual && data.transaksiPending.rekening_tujuan_label && (
+                        <div style={{ marginTop: '8px', fontSize: '0.7rem', color: '#0f172a', background: '#eff6ff', border: '1px solid #bfdbfe', padding: '5px 8px', borderRadius: '8px', fontWeight: 700 }}>
+                          Tujuan: {data.transaksiPending.rekening_tujuan_label}
+                        </div>
+                      )}
+                      {isPendingManual && data.transaksiPending.nama_pengirim && (
+                        <div style={{ marginTop: '4px', fontSize: '0.7rem', color: '#64748b' }}>
+                          Pengirim: <strong>{data.transaksiPending.nama_pengirim}</strong>
+                        </div>
+                      )}
+                    </div>
+
+                    {isPendingManual && data.transaksiPending.bukti_transfer && (
+                      <div style={{ textAlign: 'center' }}>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginBottom: '6px' }}>
+                          Bukti Transfer Terunggah (klik untuk perbesar):
+                        </div>
+                        <img
+                          src={data.transaksiPending.bukti_transfer}
+                          alt="Bukti Transfer"
+                          onClick={() => setZoomImageUrl(data.transaksiPending.bukti_transfer)}
+                          style={{
+                            maxHeight: '140px',
+                            maxWidth: '100%',
+                            borderRadius: '12px',
+                            border: '1px solid #cbd5e1',
+                            cursor: 'pointer',
+                            objectFit: 'contain'
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    <div style={{
+                      fontSize: '0.74rem',
+                      color: isPendingManual ? '#92400e' : '#64748b',
+                      background: isPendingManual ? '#fffbeb' : 'transparent',
+                      border: isPendingManual ? '1px solid #fde68a' : 'none',
+                      padding: isPendingManual ? '10px 12px' : 0,
+                      borderRadius: '10px',
+                      textAlign: 'center',
+                      lineHeight: 1.45
+                    }}>
+                      {isPendingManual
+                        ? 'Bukti transfer Anda sedang diperiksa oleh bendahara pesantren. Tagihan otomatis lunas setelah disetujui.'
+                        : 'Transaksi pembayaran ini masih aktif. Anda dapat melanjutkan pembayaran atau membatalkannya untuk memilih metode lain.'}
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      {!isPendingManual && (
+                        <button
+                          type="button"
+                          onClick={() => handleLanjutkanBayar(data.transaksiPending)}
+                          disabled={processing}
+                          style={{
+                            width: '100%',
+                            background: 'linear-gradient(135deg, #059669, #047857)',
+                            color: '#fff',
+                            border: 'none',
+                            padding: '12px',
+                            borderRadius: '12px',
+                            fontWeight: 800,
+                            fontSize: '0.88rem',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            boxShadow: '0 4px 12px rgba(5, 150, 105, 0.35)'
+                          }}
+                        >
+                          <CreditCard size={16} /> Lanjutkan Bayar
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleBatalkanTransaksi(data.transaksiPending)}
+                        disabled={processing}
+                        style={{
+                          width: '100%',
+                          background: '#fef2f2',
+                          color: '#dc2626',
+                          border: '1px solid #fecaca',
+                          padding: '11px',
+                          borderRadius: '12px',
+                          fontWeight: 700,
+                          fontSize: '0.82rem',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px'
+                        }}
+                      >
+                        {isPendingManual ? 'Batalkan / Upload Ulang Bukti' : 'Ganti Metode / Batal'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
           
           {/* SECTION 1: ADMINISTRASI BULANAN (SPP / SYAHRIAH) */}
           <div style={{
@@ -928,17 +1127,19 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                  {trx.tanggal_bayar ? new Date(trx.tanggal_bayar).toLocaleString('id-ID') : '-'}
+                  {(trx.tanggal_bayar || trx.created_at) ? new Date(trx.tanggal_bayar || trx.created_at).toLocaleString('id-ID') : '-'}
                 </span>
                 <span style={{
-                  background: trx.status_pembayaran === 'Berhasil' ? '#ecfdf5' : '#fef3c7',
-                  color: trx.status_pembayaran === 'Berhasil' ? '#059669' : '#d97706',
+                  background: trx.status_pembayaran === 'Berhasil' ? '#ecfdf5' : trx.status_pembayaran === 'Ditolak' ? '#fee2e2' : trx.status_pembayaran === 'Batal' ? '#f1f5f9' : '#fef3c7',
+                  color: trx.status_pembayaran === 'Berhasil' ? '#059669' : trx.status_pembayaran === 'Ditolak' ? '#dc2626' : trx.status_pembayaran === 'Batal' ? '#64748b' : '#d97706',
                   fontSize: '0.68rem',
                   fontWeight: 800,
                   padding: '2px 8px',
                   borderRadius: '999px'
                 }}>
-                  {trx.status_pembayaran}
+                  {trx.status_pembayaran === 'Pending' && trx.metode_pembayaran === 'Transfer'
+                    ? 'Menunggu Verifikasi'
+                    : trx.status_pembayaran}
                 </span>
               </div>
 
@@ -950,33 +1151,67 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
                   <div style={{ fontSize: '0.72rem', color: '#0284c7', fontWeight: 600 }}>
                     {trx.channel_pembayaran || trx.metode_pembayaran}
                   </div>
+                  {trx.rekening_tujuan_label && (
+                    <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: '2px' }}>
+                      Tujuan: {trx.rekening_tujuan_label}
+                    </div>
+                  )}
                 </div>
-                <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#059669' }}>
+                <div style={{ fontSize: '1.05rem', fontWeight: 800, color: trx.status_pembayaran === 'Ditolak' ? '#dc2626' : '#059669' }}>
                   {formatRp(trx.total_bayar)}
                 </div>
               </div>
 
-              {trx.kuitansi_nomor && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '8px', marginTop: '4px' }}>
+              {trx.status_pembayaran === 'Ditolak' && trx.alasan_penolakan && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '8px 10px', borderRadius: '8px', fontSize: '0.72rem', fontWeight: 600 }}>
+                  Alasan Penolakan: {trx.alasan_penolakan}
+                </div>
+              )}
+
+              {(trx.kuitansi_nomor || trx.bukti_transfer) && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '8px', marginTop: '4px', gap: '8px' }}>
                   <span style={{ fontSize: '0.7rem', color: '#94a3b8', fontFamily: 'monospace' }}>
-                    No: {trx.kuitansi_nomor}
+                    {trx.kuitansi_nomor ? `No: ${trx.kuitansi_nomor}` : `#${trx.nomor_transaksi}`}
                   </span>
-                  <button
-                    onClick={() => handleBukaKuitansi(trx.kuitansi_nomor)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#0284c7',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    <FileText size={13} /> Lihat Kuitansi
-                  </button>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                    {trx.bukti_transfer && (
+                      <button
+                        type="button"
+                        onClick={() => setZoomImageUrl(trx.bukti_transfer)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#7c3aed',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                      >
+                        <ImageIcon size={13} /> Lihat Bukti
+                      </button>
+                    )}
+                    {trx.kuitansi_nomor && (
+                      <button
+                        onClick={() => handleBukaKuitansi(trx.kuitansi_nomor)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#0284c7',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                      >
+                        <FileText size={13} /> Lihat Kuitansi
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -1016,7 +1251,11 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
           }}>
             <div>
               <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
-                {countSelected} tagihan (+ Biaya Admin)
+                {modePembayaranWali === 'manual'
+                  ? `${countSelected} tagihan (Transfer Manual - Tanpa Biaya Admin)`
+                  : modePembayaranWali === 'keduanya'
+                    ? `${countSelected} tagihan dipilih`
+                    : `${countSelected} tagihan (+ Biaya Admin)`}
               </div>
               <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#34d399' }}>
                 {formatRp(totalSelectedBayar)}
@@ -1191,6 +1430,412 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PILIH METODE PEMBAYARAN (SAAT MODE = KEDUANYA) */}
+      {isMethodPickerOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.72)',
+            backdropFilter: 'blur(5px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 99999,
+            padding: '16px'
+          }}
+          onClick={() => setIsMethodPickerOpen(false)}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '22px',
+              width: '100%',
+              maxWidth: '400px',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px rgba(0,0,0,0.3)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ background: 'linear-gradient(135deg, #0f172a, #1e293b)', color: '#fff', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '0.96rem' }}>Pilih Metode Pembayaran</div>
+                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Total tagihan: {formatRp(totalSelectedBayar)}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMethodPickerOpen(false)}
+                style={{ background: 'rgba(255,255,255,0.15)', border: 'none', color: '#fff', width: '30px', height: '30px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMethodPickerOpen(false);
+                  openTransferManualModal();
+                }}
+                style={{
+                  textAlign: 'left',
+                  padding: '14px',
+                  borderRadius: '14px',
+                  border: '1.5px solid #a7f3d0',
+                  background: '#ecfdf5',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px'
+                }}
+              >
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#059669', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Landmark size={20} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.86rem', color: '#065f46' }}>Transfer Bank Manual</div>
+                  <div style={{ fontSize: '0.72rem', color: '#047857', marginTop: '2px' }}>Gratis biaya admin • Upload bukti transfer untuk dicek bendahara</div>
+                </div>
+                <ChevronRight size={18} color="#059669" />
+              </button>
+
+              {midtransEnabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMethodPickerOpen(false);
+                  executeMidtransCheckout();
+                }}
+                style={{
+                  textAlign: 'left',
+                  padding: '14px',
+                  borderRadius: '14px',
+                  border: '1.5px solid #bfdbfe',
+                  background: '#eff6ff',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px'
+                }}
+              >
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#2563eb', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <QrCode size={20} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.86rem', color: '#1e3a8a' }}>Pembayaran Otomatis (QRIS / VA)</div>
+                  <div style={{ fontSize: '0.72rem', color: '#1d4ed8', marginTop: '2px' }}>Terverifikasi instan otomatis (+ biaya layanan gateway)</div>
+                </div>
+                <ChevronRight size={18} color="#2563eb" />
+              </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL TRANSFER BANK MANUAL (MULTI-REKENING + UPLOAD BUKTI) */}
+      {isManualModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.78)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 99999,
+            padding: '14px'
+          }}
+          onClick={() => setIsManualModalOpen(false)}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '22px',
+              width: '100%',
+              maxWidth: '430px',
+              maxHeight: '92vh',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 25px 50px rgba(0,0,0,0.35)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div style={{ background: 'linear-gradient(135deg, #064e3b 0%, #047857 100%)', color: '#ffffff', padding: '16px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Landmark size={20} />
+                <div>
+                  <div style={{ fontWeight: 900, fontSize: '0.96rem' }}>Transfer Bank Manual</div>
+                  <div style={{ fontSize: '0.7rem', color: '#d1fae5' }}>Pilih rekening tujuan &amp; unggah bukti transfer</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsManualModalOpen(false)}
+                style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', width: '30px', height: '30px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitTransferManual} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+              <div style={{ padding: '16px 18px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', background: '#ffffff' }}>
+                {/* Total Nominal Transfer + Copy */}
+                <div style={{ background: 'linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%)', border: '1.5px solid #bfdbfe', borderRadius: '14px', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>
+                      Total Harus Ditransfer ({countSelected} Tagihan)
+                    </div>
+                    <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#0f172a', marginTop: '2px' }}>
+                      {formatRp(totalSelectedBayar)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(Math.round(totalSelectedBayar), 'Nominal transfer')}
+                    style={{ background: '#ffffff', border: '1px solid #93c5fd', color: '#1d4ed8', padding: '6px 10px', borderRadius: '8px', fontSize: '0.72rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <Copy size={13} /> Salin
+                  </button>
+                </div>
+
+                {/* Instruksi Pesantren */}
+                {transferManualConfig.instruksi_transfer_manual && (
+                  <div style={{ fontSize: '0.73rem', color: '#475569', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '9px 11px', lineHeight: 1.45 }}>
+                    {transferManualConfig.instruksi_transfer_manual}
+                  </div>
+                )}
+
+                {/* Pilih Rekening Tujuan (Multi-Rekening) */}
+                <div>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
+                    1. Pilih Rekening Tujuan Pesantren <span style={{ color: '#ef4444' }}>*</span>
+                  </div>
+                  {rekeningAktifList.length === 0 ? (
+                    <div style={{ padding: '14px', borderRadius: '12px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.76rem', fontWeight: 600 }}>
+                      Belum ada rekening tujuan transfer yang diatur oleh admin keuangan. Silakan hubungi bendahara pesantren.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {rekeningAktifList.map((rek) => {
+                        const isPicked = String(selectedRekeningId) === String(rek.id);
+                        return (
+                          <div
+                            key={rek.id}
+                            onClick={() => setSelectedRekeningId(String(rek.id))}
+                            style={{
+                              padding: '11px 12px',
+                              borderRadius: '12px',
+                              border: isPicked ? '2px solid #059669' : '1px solid #cbd5e1',
+                              background: isPicked ? '#ecfdf5' : '#ffffff',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '8px'
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span style={{ fontSize: '0.72rem', fontWeight: 900, background: '#0f172a', color: '#fff', padding: '2px 7px', borderRadius: '5px' }}>
+                                  {rek.nama_bank}
+                                </span>
+                                <span style={{ fontSize: '0.86rem', fontWeight: 800, fontFamily: 'monospace', color: '#0f172a' }}>
+                                  {rek.nomor_rekening}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '0.72rem', color: '#334155', marginTop: '3px', fontWeight: 700 }}>
+                                a.n. {rek.atas_nama}
+                              </div>
+                              {rek.keterangan && (
+                                <div style={{ fontSize: '0.66rem', color: '#64748b' }}>{rek.keterangan}</div>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                copyToClipboard(rek.nomor_rekening, `No. Rekening ${rek.nama_bank}`);
+                              }}
+                              style={{
+                                background: '#ffffff',
+                                border: '1px solid #cbd5e1',
+                                color: '#0284c7',
+                                padding: '5px 8px',
+                                borderRadius: '8px',
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                flexShrink: 0
+                              }}
+                            >
+                              <Copy size={12} /> Salin
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Nama Pengirim & Catatan */}
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#0f172a', marginBottom: '5px' }}>
+                    2. Nama Pemilik Rekening Pengirim
+                  </label>
+                  <input
+                    type="text"
+                    value={namaPengirim}
+                    onChange={(e) => setNamaPengirim(e.target.value)}
+                    placeholder="Contoh: Bpk. Ahmad Fauzi"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                {/* Upload Bukti Transfer */}
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#0f172a', marginBottom: '5px' }}>
+                    3. Upload Foto / Screenshot Bukti Transfer <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
+                  <label
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: buktiPreview ? '10px' : '18px 12px',
+                      borderRadius: '14px',
+                      border: '2px dashed #94a3b8',
+                      background: '#f8fafc',
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleSelectBuktiFile}
+                      style={{ display: 'none' }}
+                    />
+                    {compressingImage ? (
+                      <div style={{ fontSize: '0.76rem', color: '#0284c7', fontWeight: 700 }}>Memproses foto bukti transfer...</div>
+                    ) : buktiPreview ? (
+                      <>
+                        <img
+                          src={buktiPreview}
+                          alt="Preview Bukti"
+                          style={{ maxHeight: '170px', maxWidth: '100%', borderRadius: '10px', objectFit: 'contain' }}
+                        />
+                        <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 700 }}>
+                          Ketuk untuk ganti foto bukti transfer
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <UploadCloud size={28} color="#059669" />
+                        <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
+                          Pilih Foto / Screenshot Resi Transfer
+                        </div>
+                        <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                          Format JPG / PNG • Pastikan nominal &amp; tanggal transfer terbaca jelas
+                        </div>
+                      </>
+                    )}
+                  </label>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#0f172a', marginBottom: '5px' }}>
+                    Catatan Tambahan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={catatanWali}
+                    onChange={(e) => setCatatanWali(e.target.value)}
+                    placeholder="Misal: Transfer dari m-banking BRI pukul 08:30"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ padding: '12px 18px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsManualModalOpen(false)}
+                  disabled={processing}
+                  style={{ flex: 1, padding: '11px', borderRadius: '12px', border: '1px solid #cbd5e1', background: '#fff', color: '#475569', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={processing || rekeningAktifList.length === 0 || !buktiPreview}
+                  style={{
+                    flex: 2,
+                    padding: '11px',
+                    borderRadius: '12px',
+                    border: 'none',
+                    background: (processing || rekeningAktifList.length === 0 || !buktiPreview) ? '#94a3b8' : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                    color: '#ffffff',
+                    fontWeight: 800,
+                    fontSize: '0.82rem',
+                    cursor: (processing || rekeningAktifList.length === 0 || !buktiPreview) ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <Send size={15} />
+                  <span>{processing ? 'Mengirim Bukti...' : 'Kirim Bukti Pembayaran'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* LIGHTBOX ZOOM FOTO BUKTI TRANSFER */}
+      {zoomImageUrl && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.88)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 999999,
+            padding: '16px'
+          }}
+          onClick={() => setZoomImageUrl('')}
+        >
+          <div style={{ position: 'relative', maxWidth: '94vw', maxHeight: '88vh' }} onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setZoomImageUrl('')}
+              style={{ position: 'absolute', top: '-12px', right: '-12px', width: '34px', height: '34px', borderRadius: '50%', background: '#ef4444', color: '#fff', border: '2px solid #fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <X size={18} />
+            </button>
+            <img
+              src={zoomImageUrl}
+              alt="Bukti Transfer"
+              style={{ maxWidth: '100%', maxHeight: '85vh', borderRadius: '14px', boxShadow: '0 20px 50px rgba(0,0,0,0.5)' }}
+            />
           </div>
         </div>
       )}

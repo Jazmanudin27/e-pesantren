@@ -30,8 +30,10 @@ import {
 import { toastSuccess, showError, showConfirm } from '../../utils/alert.util';
 import ModalGenerateTagihan from '../keuangan/components/ModalGenerateTagihan';
 import LaporanBukuKasTable from '../keuangan/components/LaporanBukuKasTable';
+import { useMidtransEnabled } from '../../utils/paymentConfig.util';
 
 export default function MobileKeuangan({ initialSubTab = 'kasir', onBackToHome }) {
+  const midtransEnabled = useMidtransEnabled();
   // Sub-tabs: 'kasir' | 'laporan'
   const [activeTab, setActiveTab] = useState(() => {
     if (initialSubTab === 'keuangan-rekap' || initialSubTab === 'laporan' || initialSubTab === 'rekap') return 'laporan';
@@ -1874,7 +1876,7 @@ export default function MobileKeuangan({ initialSubTab = 'kasir', onBackToHome }
                                       <span>Konfirmasi Masuk</span>
                                     </button>
 
-                                    {trx.snap_token && (
+                                    {midtransEnabled && trx.snap_token && (
                                       <button
                                         type="button"
                                         onClick={() => handleLanjutkanBayarMidtrans(trx)}

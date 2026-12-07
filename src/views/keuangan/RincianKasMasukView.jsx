@@ -20,6 +20,7 @@ import {
 import ModalKuitansi from "./components/ModalKuitansi";
 import MobileLoadingState from "../../components/MobileLoadingState";
 import { toastError } from "../../utils/alert.util";
+import { useMidtransEnabled } from "../../utils/paymentConfig.util";
 
 const getInitials = (name = "") => {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
@@ -110,6 +111,7 @@ const formatDateId = (val) => {
 };
 
 export default function RincianKasMasukView({ onBackToHome, onChangeTab }) {
+  const midtransEnabled = useMidtransEnabled();
   const [activeSubMode, setActiveSubMode] = useState("penerimaan"); // 'penerimaan' | 'kantong_kas'
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState({
@@ -523,7 +525,7 @@ export default function RincianKasMasukView({ onBackToHome, onChangeTab }) {
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: "0.6rem", color: "#bae6fd" }}>
-                  Masuk Bank &amp; Midtrans
+                  {midtransEnabled ? "Masuk Bank & Midtrans" : "Masuk Rekening Bank"}
                 </div>
                 <div
                   style={{
@@ -534,17 +536,17 @@ export default function RincianKasMasukView({ onBackToHome, onChangeTab }) {
                     textOverflow: "ellipsis",
                   }}
                 >
-                  {formatRp(liveTotals.bank + liveTotals.midtransMengendap)}
+                  {formatRp(midtransEnabled ? liveTotals.bank + liveTotals.midtransMengendap : liveTotals.bank)}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 3 Pemisah Kantong: Kas Tunai vs Rekening Bank vs Midtrans */}
+          {/* Pemisah Kantong: Kas Tunai vs Rekening Bank (vs Midtrans jika aktif) */}
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr 1fr",
+              gridTemplateColumns: midtransEnabled ? "1fr 1fr 1fr" : "1fr 1fr",
               gap: "6px",
               marginTop: "10px",
               paddingTop: "10px",
@@ -629,6 +631,7 @@ export default function RincianKasMasukView({ onBackToHome, onChangeTab }) {
               </div>
             </div>
 
+            {midtransEnabled && (
             <div
               onClick={() =>
                 setFilterKantongDana(
@@ -668,6 +671,7 @@ export default function RincianKasMasukView({ onBackToHome, onChangeTab }) {
                 {formatRp(liveTotals.midtransMengendap)}
               </div>
             </div>
+            )}
           </div>
         </div>
       </div>
@@ -953,7 +957,7 @@ export default function RincianKasMasukView({ onBackToHome, onChangeTab }) {
               { id: "semua", label: "Semua Kantong" },
               { id: "Di Kas Tunai", label: "Di Kas Tunai" },
               { id: "Di Rekening Bank", label: "Di Rekening Bank" },
-              { id: "Mengendap di Midtrans", label: "Mengendap di Midtrans" },
+              ...(midtransEnabled ? [{ id: "Mengendap di Midtrans", label: "Mengendap di Midtrans" }] : []),
             ].map((opt) => (
               <button
                 key={opt.id}
