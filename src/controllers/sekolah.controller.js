@@ -262,13 +262,63 @@ export const ensureSekolahTablesAndMapping = async () => {
 
     // g. Pastikan semua master komponen biaya per jenjang tersedia di keuangan_komponen_biaya
     try {
+      // 1) Pastikan nama lama 'SPP Bulanan' sudah diseragamkan ke 'Biaya Makan Bulanan'
+      try {
+        await pool.query(`
+          UPDATE keuangan_komponen_biaya
+          SET nama_komponen = REPLACE(nama_komponen, 'SPP Bulanan', 'Biaya Makan Bulanan')
+          WHERE nama_komponen LIKE '%SPP Bulanan%'
+        `);
+      } catch (_) {}
+
+      // 2) Bersihkan duplikat komponen biaya (akibat bug rename SPP Bulanan -> Biaya Makan Bulanan sebelumnya)
+      //    Pindahkan dulu semua referensi tagihan/pengecualian/alokasi ke ID kanonik (MIN(id)) sebelum menghapus duplikat
+      try {
+        const [allKompRows] = await pool.query('SELECT id, nama_komponen FROM keuangan_komponen_biaya ORDER BY id ASC');
+        const keepMap = new Map();
+        const dupPairs = [];
+        for (const row of allKompRows || []) {
+          const key = String(row.nama_komponen || '').trim().toLowerCase();
+          if (!key) continue;
+          if (!keepMap.has(key)) {
+            keepMap.set(key, row.id);
+          } else {
+            dupPairs.push({ dupId: row.id, keepId: keepMap.get(key) });
+          }
+        }
+        if (dupPairs.length > 0) {
+          const byKeep = new Map();
+          for (const { dupId, keepId } of dupPairs) {
+            if (!byKeep.has(keepId)) byKeep.set(keepId, []);
+            byKeep.get(keepId).push(dupId);
+          }
+          for (const [keepId, dupIds] of byKeep.entries()) {
+            const ph = dupIds.map(() => '?').join(',');
+            try {
+              await pool.query(`UPDATE keuangan_tagihan SET komponen_id = ? WHERE komponen_id IN (${ph})`, [keepId, ...dupIds]);
+            } catch (_) {}
+            try {
+              await pool.query(`UPDATE keuangan_pengecualian_tagihan SET komponen_id = ? WHERE komponen_id IN (${ph})`, [keepId, ...dupIds]);
+            } catch (_) {}
+            try {
+              await pool.query(`UPDATE keuangan_komponen_alokasi SET komponen_id = ? WHERE komponen_id IN (${ph})`, [keepId, ...dupIds]);
+            } catch (_) {}
+            await pool.query(`DELETE FROM keuangan_komponen_biaya WHERE id IN (${ph})`, dupIds);
+          }
+          console.log(`[KOMP BIAYA DEDUP] Berhasil membersihkan ${dupPairs.length} duplikat pos komponen biaya.`);
+        }
+      } catch (eDedup) {
+        console.warn('[KOMP BIAYA DEDUP NOTICE]', eDedup.message);
+      }
+
+      // 3) Seed komponen standar jika belum ada (menggunakan nama kanonik 'Biaya Makan Bulanan')
       const [existingKomp] = await pool.query('SELECT nama_komponen FROM keuangan_komponen_biaya');
-      const kompNames = new Set((existingKomp || []).map(k => (k.nama_komponen || '').toLowerCase()));
+      const kompNames = new Set((existingKomp || []).map(k => (k.nama_komponen || '').trim().toLowerCase()));
 
       const standardComponents = [
-        { nama: 'SPP Bulanan SMP', kat: 'Bulanan', nom: 505000, desc: 'SPP & Makan Santri Jenjang SMP (Rp 505.000 / bln)' },
-        { nama: 'SPP Bulanan SMA', kat: 'Bulanan', nom: 565000, desc: 'SPP & Makan Santri Jenjang SMA (Rp 565.000 / bln)' },
-        { nama: 'SPP Bulanan SMK', kat: 'Bulanan', nom: 565000, desc: 'SPP & Makan Santri Jenjang SMK (Rp 565.000 / bln)' },
+        { nama: 'Biaya Makan Bulanan SMP', kat: 'Bulanan', nom: 505000, desc: 'Biaya Makan & SPP Santri Jenjang SMP (Rp 505.000 / bln)' },
+        { nama: 'Biaya Makan Bulanan SMA', kat: 'Bulanan', nom: 565000, desc: 'Biaya Makan & SPP Santri Jenjang SMA (Rp 565.000 / bln)' },
+        { nama: 'Biaya Makan Bulanan SMK', kat: 'Bulanan', nom: 565000, desc: 'Biaya Makan & SPP Santri Jenjang SMK (Rp 565.000 / bln)' },
         { nama: 'Biaya Awal Masuk SMP', kat: 'Biaya Masuk', nom: 1890000, desc: 'Adm Sekolah (890rb) + Adm Pesantren (1jt) Jenjang SMP' },
         { nama: 'Biaya Awal Masuk SMA', kat: 'Biaya Masuk', nom: 2040000, desc: 'Adm Sekolah (1.04jt) + Adm Pesantren (1jt) Jenjang SMA' },
         { nama: 'Biaya Awal Masuk SMK', kat: 'Biaya Masuk', nom: 2400000, desc: 'Adm Sekolah (1.4jt) + Adm Pesantren (1jt) Jenjang SMK' },
@@ -284,6 +334,7 @@ export const ensureSekolahTablesAndMapping = async () => {
             INSERT INTO keuangan_komponen_biaya (nama_komponen, kategori, nominal_default, deskripsi, is_active)
             VALUES (?, ?, ?, ?, 1)
           `, [c.nama, c.kat, c.nom, c.desc]);
+          kompNames.add(c.nama.toLowerCase());
         }
       }
     } catch (e) {
