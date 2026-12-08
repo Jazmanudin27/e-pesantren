@@ -1324,17 +1324,6 @@ export default function AdminLayout() {
           </div>
 
           <div className="header-right">
-            {/* Direct Link to Mobile Santri App (mnurulwafa.ruangtech.com) */}
-            <a 
-              href={typeof window !== 'undefined' && window.location.hostname.includes('ruangtech.com') ? 'https://mnurulwafa.ruangtech.com' : (typeof window !== 'undefined' && window.location.hostname.includes('aspartech.com') ? 'https://mpesantren.aspartech.com' : '#mobile')} 
-              target={typeof window !== 'undefined' && (window.location.hostname.includes('ruangtech.com') || window.location.hostname.includes('aspartech.com')) ? '_blank' : '_self'}
-              rel="noreferrer"
-              className="header-app-link"
-              title="Buka NWF Mobile (mnurulwafa.ruangtech.com)"
-            >
-              📱 <span className="header-app-link-text">NWF Mobile</span>
-            </a>
-
             {/* Realtime Clock Pill */}
             <div className="header-time-pill">
               <Clock size={13} color="#64748b" />

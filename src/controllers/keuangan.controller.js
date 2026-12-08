@@ -171,6 +171,17 @@ export const ensureKeuanganIndexes = async () => {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    const bukuKasAlterCols = [
+      'ALTER TABLE keuangan_buku_kas ADD COLUMN rekening_bank_id INT NULL DEFAULT NULL AFTER kantong_tujuan',
+      'ALTER TABLE keuangan_buku_kas ADD COLUMN rekening_bank_label VARCHAR(150) NULL DEFAULT NULL AFTER rekening_bank_id',
+      'ALTER TABLE keuangan_buku_kas ADD INDEX idx_buku_kas_rek_bank (rekening_bank_id)'
+    ];
+    for (const sql of bukuKasAlterCols) {
+      try {
+        await pool.query(sql);
+      } catch (_) {}
+    }
+
     // 3. Backfill otomatis nominal_pokok & status_dana pada transaksi lama yang belum memiliki nilai
     try {
       await pool.query(`
@@ -347,6 +358,7 @@ export const getRingkasanKantongKas = async () => {
   await ensureKeuanganIndexes();
   await ensureTabunganTables();
   await ensureInfakTables();
+  await ensureTransferManualTables().catch(() => {});
   await runAutoSettlementMidtransIfDue();
   try {
     const [
@@ -557,9 +569,83 @@ export const getRingkasanKantongKas = async () => {
       danaInfakDonasi +
       totalPemasukanLain;
 
+    // Rincian saldo per rekening bank (sinkron dengan keuangan_rekening_transfer / Master Bank)
+    let rekeningBankList = [];
+    try {
+      const [[rekMasterRows], [rekTrfRows], [rekBukuRows]] = await Promise.all([
+        pool.query(
+          'SELECT id, bank_id, nama_bank, nomor_rekening, atas_nama, is_active FROM keuangan_rekening_transfer ORDER BY is_active DESC, urutan ASC, id ASC'
+        ),
+        pool.query(`
+          SELECT
+            rekening_tujuan_id,
+            COALESCE(SUM(COALESCE(NULLIF(nominal_pokok, 0), total_bayar)), 0) as total_masuk
+          FROM keuangan_transaksi_pembayaran
+          WHERE status_pembayaran = 'Berhasil'
+            AND COALESCE(status_dana, '') = 'Di Rekening Bank'
+            AND NOT (snap_token IS NOT NULL OR metode_pembayaran IN ('QRIS', 'Virtual Account') OR LOWER(COALESCE(channel_pembayaran, '')) LIKE '%midtrans%')
+            AND rekening_tujuan_id IS NOT NULL
+          GROUP BY rekening_tujuan_id
+        `),
+        pool.query(`
+          SELECT
+            rekening_bank_id,
+            COALESCE(SUM(CASE
+              WHEN (jenis_transaksi = 'Pemasukan Lain' AND kantong_tujuan = 'Rekening Bank')
+                OR jenis_transaksi IN ('Setor Tunai ke Bank', 'Pencairan Midtrans ke Bank')
+              THEN nominal ELSE 0 END), 0) as masuk_bank,
+            COALESCE(SUM(CASE
+              WHEN (jenis_transaksi = 'Pengeluaran' AND kantong_sumber = 'Rekening Bank')
+                OR jenis_transaksi = 'Tarik Tunai dari Bank'
+              THEN (nominal + COALESCE(biaya_admin, 0))
+              WHEN jenis_transaksi = 'Pencairan Midtrans ke Bank'
+              THEN COALESCE(biaya_admin, 0)
+              ELSE 0 END), 0) as keluar_bank,
+            COUNT(*) as mutasi_count
+          FROM keuangan_buku_kas
+          WHERE rekening_bank_id IS NOT NULL
+          GROUP BY rekening_bank_id
+        `)
+      ]);
+
+      const trfMap = new Map((rekTrfRows || []).map((r) => [Number(r.rekening_tujuan_id), Number(r.total_masuk || 0)]));
+      const bkMap = new Map((rekBukuRows || []).map((r) => [Number(r.rekening_bank_id), r]));
+
+      rekeningBankList = (rekMasterRows || [])
+        .map((r) => {
+          const rid = Number(r.id);
+          const masukTrf = trfMap.get(rid) || 0;
+          const bk = bkMap.get(rid);
+          const masukBk = Number(bk?.masuk_bank || 0);
+          const keluarBk = Number(bk?.keluar_bank || 0);
+          const saldo = masukTrf + masukBk - keluarBk;
+          const hasActivity = masukTrf !== 0 || Number(bk?.mutasi_count || 0) > 0;
+          return {
+            id: rid,
+            bank_id: r.bank_id || null,
+            nama_bank: r.nama_bank,
+            nomor_rekening: r.nomor_rekening,
+            atas_nama: r.atas_nama,
+            label: `${r.nama_bank} - ${r.nomor_rekening}`,
+            is_active: Number(r.is_active) === 1,
+            has_activity: hasActivity,
+            saldo
+          };
+        })
+        .filter((r) => r.is_active || r.saldo !== 0 || r.has_activity)
+        .map(({ has_activity, ...rest }) => rest);
+    } catch (_) {
+      rekeningBankList = [];
+    }
+
+    const totalMappedBankSaldo = rekeningBankList.reduce((sum, r) => sum + Number(r.saldo || 0), 0);
+    const saldoRekeningBankUmum = saldoRekeningBank - totalMappedBankSaldo;
+
     return {
       saldo_kas_tunai: saldoKasTunai,
       saldo_rekening_bank: saldoRekeningBank,
+      saldo_rekening_bank_umum: saldoRekeningBankUmum,
+      rekening_bank_list: rekeningBankList,
       saldo_mengendap_midtrans: saldoMengendapMidtrans,
       jumlah_trx_mengendap_midtrans: jumlahTrxMengendapMidtrans,
       saldo_siap_pakai: saldoSiapPakai,
@@ -595,6 +681,8 @@ export const getRingkasanKantongKas = async () => {
     return {
       saldo_kas_tunai: 0,
       saldo_rekening_bank: 0,
+      saldo_rekening_bank_umum: 0,
+      rekening_bank_list: [],
       saldo_mengendap_midtrans: 0,
       jumlah_trx_mengendap_midtrans: 0,
       saldo_siap_pakai: 0,
@@ -3586,25 +3674,25 @@ export const getBukuKasAndKantong = async (req, res) => {
     const toClean = String(tanggal_sampai || '').trim();
     if (fromClean && toClean) {
       const [startDate, endDate] = fromClean <= toClean ? [fromClean, toClean] : [toClean, fromClean];
-      whereClauses.push(`DATE(tanggal) BETWEEN ? AND ?`);
+      whereClauses.push(`DATE(b.tanggal) BETWEEN ? AND ?`);
       whereParams.push(startDate, endDate);
     } else if (fromClean) {
-      whereClauses.push(`DATE(tanggal) >= ?`);
+      whereClauses.push(`DATE(b.tanggal) >= ?`);
       whereParams.push(fromClean);
     } else if (toClean) {
-      whereClauses.push(`DATE(tanggal) <= ?`);
+      whereClauses.push(`DATE(b.tanggal) <= ?`);
       whereParams.push(toClean);
     }
 
     const jenisClean = String(jenis_transaksi || '').trim();
     if (jenisClean && jenisClean.toLowerCase() !== 'semua') {
-      whereClauses.push(`jenis_transaksi = ?`);
+      whereClauses.push(`b.jenis_transaksi = ?`);
       whereParams.push(jenisClean);
     }
 
     const kantongClean = String(kantong || '').trim();
     if (kantongClean && kantongClean.toLowerCase() !== 'semua') {
-      whereClauses.push(`(kantong_sumber = ? OR kantong_tujuan = ?)`);
+      whereClauses.push(`(b.kantong_sumber = ? OR b.kantong_tujuan = ?)`);
       whereParams.push(kantongClean, kantongClean);
     }
 
@@ -3680,10 +3768,14 @@ export const getBukuKasAndKantong = async (req, res) => {
         LIMIT 100
       `),
       pool.query(`
-        SELECT *
-        FROM keuangan_buku_kas
+        SELECT
+          b.*,
+          rb.nama_bank as rek_nama_bank,
+          rb.nomor_rekening as rek_nomor_rekening
+        FROM keuangan_buku_kas b
+        LEFT JOIN keuangan_rekening_transfer rb ON b.rekening_bank_id = rb.id
         WHERE ${whereClauses.join(' AND ')}
-        ORDER BY tanggal DESC, id DESC
+        ORDER BY b.tanggal DESC, b.id DESC
         LIMIT ?
       `, [...whereParams, limitNum]),
       pool.query(`
@@ -3694,6 +3786,10 @@ export const getBukuKasAndKantong = async (req, res) => {
           p.santri_id,
           p.metode_pembayaran,
           p.channel_pembayaran,
+          p.rekening_tujuan_id,
+          p.rekening_tujuan_label,
+          rb.nama_bank as rek_nama_bank,
+          rb.nomor_rekening as rek_nomor_rekening,
           p.snap_token,
           p.total_bayar,
           COALESCE(NULLIF(p.nominal_pokok, 0), p.total_bayar) as nominal_pokok,
@@ -3732,6 +3828,7 @@ export const getBukuKasAndKantong = async (req, res) => {
           ) as detail_items_raw
         FROM keuangan_transaksi_pembayaran p
         LEFT JOIN santri s ON p.santri_id = s.id
+        LEFT JOIN keuangan_rekening_transfer rb ON p.rekening_tujuan_id = rb.id
         WHERE p.status_pembayaran = 'Berhasil'
         ORDER BY p.tanggal_bayar DESC, p.id DESC
         LIMIT ?
@@ -3786,6 +3883,10 @@ export const getBukuKasAndKantong = async (req, res) => {
 
     const mappedManualBukuKas = (bukuKasRows || []).map((b) => ({
       ...b,
+      rekening_bank_id: b.rekening_bank_id ? Number(b.rekening_bank_id) : null,
+      rekening_bank_label: b.rek_nama_bank
+        ? `${b.rek_nama_bank} - ${b.rek_nomor_rekening}`
+        : (b.rekening_bank_label || null),
       nominal: Number(b.nominal || 0),
       biaya_admin: Number(b.biaya_admin || 0),
       is_pembayaran_santri: false
@@ -3840,6 +3941,12 @@ export const getBukuKasAndKantong = async (req, res) => {
         kategori: 'Pembayaran Santri',
         kantong_sumber: isMidtrans ? 'Midtrans' : null,
         kantong_tujuan: kantongTujuan,
+        rekening_bank_id: isTransferBank && r.rekening_tujuan_id ? Number(r.rekening_tujuan_id) : null,
+        rekening_bank_label: isTransferBank
+          ? (r.rek_nama_bank
+            ? `${r.rek_nama_bank} - ${r.rek_nomor_rekening}`
+            : (r.rekening_tujuan_label ? String(r.rekening_tujuan_label).split(' (')[0] : null))
+          : null,
         nominal: Number(r.nominal_pokok || r.total_bayar || 0),
         biaya_admin: 0,
         keterangan: `${r.nama_santri} — ${rincianText}`,
@@ -4040,6 +4147,7 @@ export const getBukuKasAndKantong = async (req, res) => {
 
     return sendSuccess(res, 'Data kantong saldo & buku kas berhasil dimuat', {
       kantong: kantongSummary,
+      rekeningBankList: kantongSummary.rekening_bank_list || [],
       unsettledMidtrans: allUnsettledMidtrans,
       settledMidtrans: (settledMidtransRows || []).map((r) => ({
         ...r,
@@ -4052,6 +4160,27 @@ export const getBukuKasAndKantong = async (req, res) => {
   } catch (err) {
     return sendError(res, `Gagal memuat buku kas & kantong saldo: ${err.message}`, 500);
   }
+};
+
+/**
+ * Helper: Resolve metadata rekening bank (nama_bank - nomor_rekening) dari keuangan_rekening_transfer
+ */
+const resolveRekeningBankMeta = async (connOrPool, rekeningBankId) => {
+  const parsedId = parseInt(rekeningBankId, 10);
+  if (!parsedId || parsedId <= 0) return { id: null, label: null };
+  try {
+    const [rows] = await connOrPool.query(
+      'SELECT id, nama_bank, nomor_rekening FROM keuangan_rekening_transfer WHERE id = ? LIMIT 1',
+      [parsedId]
+    );
+    if (rows && rows.length > 0) {
+      return {
+        id: Number(rows[0].id),
+        label: `${rows[0].nama_bank} - ${rows[0].nomor_rekening}`
+      };
+    }
+  } catch (_) {}
+  return { id: null, label: null };
 };
 
 /**
@@ -4076,6 +4205,7 @@ export const createBukuKasEntry = async (req, res) => {
       kategori = 'Operasional',
       kantong_sumber = '',
       kantong_tujuan = '',
+      rekening_bank_id = null,
       nominal = 0,
       biaya_admin = 0,
       keterangan = '',
@@ -4153,12 +4283,17 @@ export const createBukuKasEntry = async (req, res) => {
 
     const pjNama = String(penanggung_jawab || req.user?.nama || req.user?.username || 'Bendahara').trim();
 
+    const usesBankPocket = finalSumber === 'Rekening Bank' || finalTujuan === 'Rekening Bank';
+    const rekMeta = usesBankPocket
+      ? await resolveRekeningBankMeta(connection, rekening_bank_id)
+      : { id: null, label: null };
+
     await connection.beginTransaction();
 
     const [insRes] = await connection.query(`
       INSERT INTO keuangan_buku_kas
-      (kode_mutasi, tanggal, jenis_transaksi, kategori, kantong_sumber, kantong_tujuan, nominal, biaya_admin, keterangan, penanggung_jawab)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (kode_mutasi, tanggal, jenis_transaksi, kategori, kantong_sumber, kantong_tujuan, rekening_bank_id, rekening_bank_label, nominal, biaya_admin, keterangan, penanggung_jawab)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       kodeMutasi,
       tglVal,
@@ -4166,6 +4301,8 @@ export const createBukuKasEntry = async (req, res) => {
       finalKategori,
       finalSumber,
       finalTujuan,
+      rekMeta.id,
+      rekMeta.label,
       nominalNum,
       biayaAdminNum,
       String(keterangan).trim(),
@@ -4501,6 +4638,7 @@ export const updateBukuKasEntry = async (req, res) => {
       kategori = 'Operasional',
       kantong_sumber = null,
       kantong_tujuan = null,
+      rekening_bank_id = null,
       nominal,
       biaya_admin = 0,
       keterangan,
@@ -4586,6 +4724,11 @@ export const updateBukuKasEntry = async (req, res) => {
       }
     }
 
+    const usesBankPocket = finalSumber === 'Rekening Bank' || finalTujuan === 'Rekening Bank';
+    const rekMeta = usesBankPocket
+      ? await resolveRekeningBankMeta(connection, rekening_bank_id)
+      : { id: null, label: null };
+
     await connection.query(`
       UPDATE keuangan_buku_kas
       SET tanggal = ?,
@@ -4593,6 +4736,8 @@ export const updateBukuKasEntry = async (req, res) => {
           kategori = ?,
           kantong_sumber = ?,
           kantong_tujuan = ?,
+          rekening_bank_id = ?,
+          rekening_bank_label = ?,
           nominal = ?,
           biaya_admin = ?,
           keterangan = ?,
@@ -4604,6 +4749,8 @@ export const updateBukuKasEntry = async (req, res) => {
       finalKategori,
       finalSumber,
       finalTujuan,
+      rekMeta.id,
+      rekMeta.label,
       nominalNum,
       biayaAdminNum,
       String(keterangan).trim(),
