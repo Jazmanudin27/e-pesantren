@@ -830,6 +830,19 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     });
   };
 
+  const handleOpenCancelTransaksiModal = (trx) => {
+    setDeletePinModal({
+      isOpen: true,
+      mode: 'transaksi',
+      targetItem: trx,
+      scope: 'belum_dibayar',
+      pin: '',
+      showPin: false,
+      error: '',
+      submitting: false
+    });
+  };
+
   const handleConfirmDeleteWithPin = async (e) => {
     e?.preventDefault();
     const cleanPin = String(deletePinModal.pin || '').trim();
@@ -844,7 +857,15 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     setDeletePinModal((prev) => ({ ...prev, submitting: true, error: '' }));
     try {
       let res;
-      if (deletePinModal.mode === 'single') {
+      if (deletePinModal.mode === 'transaksi') {
+        res = await axios.delete(`/api/keuangan/admin/transaksi-tunai/${deletePinModal.targetItem.id}`, {
+          data: { pin: cleanPin, require_pin: true },
+          headers: { 'X-Delete-Pin': cleanPin }
+        });
+        if (detailTrxModal.trx?.id === deletePinModal.targetItem.id) {
+          setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] });
+        }
+      } else if (deletePinModal.mode === 'single') {
         res = await axios.delete(`/api/keuangan/admin/tagihan/${deletePinModal.targetItem.id}`, {
           data: { pin: cleanPin },
           headers: { 'X-Delete-Pin': cleanPin }
@@ -870,7 +891,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         error: '',
         submitting: false
       });
-      toastSuccess(res?.data?.message || 'Tagihan berhasil dihapus');
+      toastSuccess(res?.data?.message || (deletePinModal.mode === 'transaksi' ? 'Transaksi berhasil dibatalkan' : 'Tagihan berhasil dihapus'));
       if (selectedSantriId) await fetchSantriTagihan(selectedSantriId);
       await fetchRekap();
     } catch (err) {
@@ -878,7 +899,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         ...prev,
         pin: '',
         submitting: false,
-        error: err.response?.data?.message || err.message || 'Gagal menghapus tagihan'
+        error: err.response?.data?.message || err.message || 'Gagal memproses pembatalan/penghapusan'
       }));
     }
   };
@@ -2125,7 +2146,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     <th style={{ textAlign: 'right' }}>TOTAL DIBAYAR</th>
                     <th className="td-center">STATUS</th>
                     <th>TANGGAL BAYAR</th>
-                    <th className="td-center" style={{ width: '145px' }}>RINCIAN</th>
+                    <th className="td-center" style={{ width: '215px' }}>RINCIAN &amp; AKSI</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2159,26 +2180,50 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                           {r.tanggal_bayar ? new Date(r.tanggal_bayar).toLocaleString('id-ID') : '-'}
                         </td>
                         <td className="td-center">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDetailRiwayat(r)}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '5px',
-                              background: '#eff6ff',
-                              color: '#1d4ed8',
-                              border: '1px solid #bfdbfe',
-                              borderRadius: '8px',
-                              padding: '5px 10px',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              cursor: 'pointer'
-                            }}
-                          >
-                            <Eye size={13} />
-                            {itemCount > 0 ? `Detail (${itemCount} Pos)` : 'Lihat Detail'}
-                          </button>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDetailRiwayat(r)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                background: '#eff6ff',
+                                color: '#1d4ed8',
+                                border: '1px solid #bfdbfe',
+                                borderRadius: '8px',
+                                padding: '5px 10px',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <Eye size={13} />
+                              {itemCount > 0 ? `Detail (${itemCount} Pos)` : 'Lihat Detail'}
+                            </button>
+                            {r.status_pembayaran !== 'Batal' && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCancelTransaksiModal(r)}
+                                title="Batalkan transaksi & kembalikan tagihan"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  background: '#fef2f2',
+                                  color: '#dc2626',
+                                  border: '1px solid #fecaca',
+                                  borderRadius: '8px',
+                                  padding: '5px 9px',
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                <Trash2 size={13} /> Batalkan
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -2581,7 +2626,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     <th style={{ textAlign: 'right' }}>TOTAL BAYAR</th>
                     <th>KUITANSI</th>
                     <th>TANGGAL BAYAR</th>
-                    <th className="td-center" style={{ width: '110px' }}>RINCIAN</th>
+                    <th className="td-center" style={{ width: '195px' }}>AKSI</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2598,25 +2643,49 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                       <td><code>{trx.kuitansi_nomor || '-'}</code></td>
                       <td>{trx.tanggal_bayar ? new Date(trx.tanggal_bayar).toLocaleString('id-ID') : '-'}</td>
                       <td className="td-center">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDetailRiwayat(trx)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            background: '#eff6ff',
-                            color: '#1d4ed8',
-                            border: '1px solid #bfdbfe',
-                            borderRadius: '8px',
-                            padding: '5px 10px',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          <Eye size={13} /> Detail
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDetailRiwayat(trx)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              background: '#eff6ff',
+                              color: '#1d4ed8',
+                              border: '1px solid #bfdbfe',
+                              borderRadius: '8px',
+                              padding: '5px 10px',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <Eye size={13} /> Detail
+                          </button>
+                          {trx.status_pembayaran !== 'Batal' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCancelTransaksiModal(trx)}
+                              title="Batalkan transaksi & kembalikan tagihan"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                background: '#fef2f2',
+                                color: '#dc2626',
+                                border: '1px solid #fecaca',
+                                borderRadius: '8px',
+                                padding: '5px 9px',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <Trash2 size={13} /> Batalkan
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -3616,13 +3685,36 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     Total: {formatRupiah(trx.total_bayar)}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] })}
-                >
-                  Tutup
-                </button>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  {trx.status_pembayaran !== 'Batal' && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenCancelTransaksiModal(trx)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 14px',
+                        borderRadius: '8px',
+                        border: '1px solid #fecaca',
+                        background: '#fef2f2',
+                        color: '#dc2626',
+                        fontSize: '0.78rem',
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <Trash2 size={14} /> Batalkan Transaksi
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] })}
+                  >
+                    Tutup
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -3672,10 +3764,16 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 <ShieldAlert size={18} />
                 <div>
                   <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#ffffff' }}>
-                    {deletePinModal.mode === 'all' ? 'Hapus Massal Tagihan Santri' : 'Konfirmasi Hapus Tagihan'}
+                    {deletePinModal.mode === 'transaksi'
+                      ? 'Batalkan Transaksi Pembayaran'
+                      : deletePinModal.mode === 'all'
+                      ? 'Hapus Massal Tagihan Santri'
+                      : 'Konfirmasi Hapus Tagihan'}
                   </h3>
                   <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.85)' }}>
-                    Verifikasi PIN keamanan wajib sebelum menghapus data
+                    {deletePinModal.mode === 'transaksi'
+                      ? 'Verifikasi PIN keamanan wajib sebelum membatalkan transaksi'
+                      : 'Verifikasi PIN keamanan wajib sebelum menghapus data'}
                   </div>
                 </div>
               </div>
@@ -3702,7 +3800,36 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
             <form onSubmit={handleConfirmDeleteWithPin}>
               <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px', background: '#ffffff' }}>
-                {deletePinModal.mode === 'single' && deletePinModal.targetItem ? (
+                {deletePinModal.mode === 'transaksi' && deletePinModal.targetItem ? (
+                  <div
+                    style={{
+                      background: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      borderRadius: '10px',
+                      padding: '11px 13px',
+                      fontSize: '0.78rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px'
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, color: '#991b1b' }}>
+                      {deletePinModal.targetItem.nomor_transaksi}{' '}
+                      {deletePinModal.targetItem.kuitansi_nomor ? `• ${deletePinModal.targetItem.kuitansi_nomor}` : ''}
+                    </div>
+                    <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                      {deletePinModal.targetItem.nama_santri || activeSantriObj?.nama_santri || '-'}
+                      {(deletePinModal.targetItem.nis || activeSantriObj?.nis) ? ` (${deletePinModal.targetItem.nis || activeSantriObj?.nis})` : ''}
+                    </div>
+                    <div style={{ color: '#475569', fontSize: '0.72rem' }}>
+                      Metode: <strong>{deletePinModal.targetItem.channel_pembayaran || deletePinModal.targetItem.metode_pembayaran || '-'}</strong> • Nominal:{' '}
+                      <strong style={{ color: '#dc2626' }}>{formatRupiah(deletePinModal.targetItem.total_bayar)}</strong>
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: '#b91c1c', marginTop: '3px' }}>
+                      ⚠️ Saldo kas &amp; kuitansi akan dihapus, serta tagihan santri otomatis dikembalikan menjadi Belum Dibayar / Cicilan.
+                    </div>
+                  </div>
+                ) : deletePinModal.mode === 'single' && deletePinModal.targetItem ? (
                   <div
                     style={{
                       background: '#fef2f2',
@@ -3972,7 +4099,9 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     }}
                   >
                     <Trash2 size={13} />
-                    {deletePinModal.submitting ? 'Menghapus...' : 'Verifikasi PIN & Hapus'}
+                    {deletePinModal.mode === 'transaksi'
+                      ? (deletePinModal.submitting ? 'Membatalkan...' : 'Verifikasi PIN & Batalkan')
+                      : (deletePinModal.submitting ? 'Menghapus...' : 'Verifikasi PIN & Hapus')}
                   </button>
                 </div>
               </div>

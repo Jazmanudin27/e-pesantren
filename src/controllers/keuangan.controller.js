@@ -4693,6 +4693,18 @@ export const batalTransaksiTunaiBukuKas = async (req, res) => {
       return sendError(res, 'ID transaksi tidak valid', 400);
     }
 
+    const rawPin = req.body?.pin ?? req.headers['x-delete-pin'];
+    const mustVerifyPin =
+      Boolean(req.body?.require_pin) ||
+      req.body?.pin !== undefined ||
+      req.headers['x-delete-pin'] !== undefined;
+
+    if (mustVerifyPin) {
+      if (!rawPin || !(await verifyPinHapus(rawPin))) {
+        return sendError(res, 'PIN keamanan salah. Pembatalan transaksi ditolak.', 403);
+      }
+    }
+
     await connection.beginTransaction();
 
     const [trxRows] = await connection.query(
@@ -4706,32 +4718,34 @@ export const batalTransaksiTunaiBukuKas = async (req, res) => {
 
     const trx = trxRows[0];
 
-    // Ambil seluruh item alokasi tagihan dan kembalikan tagihan ke posisi semula
+    // Ambil seluruh item alokasi tagihan dan kembalikan tagihan ke posisi semula (hanya jika transaksi sudah sah Berhasil)
     const [detailRows] = await connection.query(
       'SELECT * FROM keuangan_transaksi_detail WHERE transaksi_id = ?',
       [trxId]
     );
 
-    for (const d of detailRows || []) {
-      const [tghRows] = await connection.query(
-        'SELECT * FROM keuangan_tagihan WHERE id = ? FOR UPDATE',
-        [d.tagihan_id]
-      );
-      if (tghRows && tghRows.length > 0) {
-        const t = tghRows[0];
-        const alokasi = parseFloat(d.nominal_alokasi || 0);
-        const sudahBaru = Math.max(0, parseFloat(t.sudah_dibayar || 0) - alokasi);
-        const totalTgh = parseFloat(t.total_tagihan || 0);
-        const sisaBaru = Math.max(0, totalTgh - sudahBaru);
-        const statusBaru =
-          sudahBaru <= 0 ? 'Belum Dibayar' : sisaBaru <= 0 ? 'Lunas' : 'Cicilan';
-
-        await connection.query(
-          `UPDATE keuangan_tagihan
-           SET sudah_dibayar = ?, sisa_tagihan = ?, status = ?, updated_at = NOW()
-           WHERE id = ?`,
-          [sudahBaru, sisaBaru, statusBaru, t.id]
+    if (trx.status_pembayaran === 'Berhasil') {
+      for (const d of detailRows || []) {
+        const [tghRows] = await connection.query(
+          'SELECT * FROM keuangan_tagihan WHERE id = ? FOR UPDATE',
+          [d.tagihan_id]
         );
+        if (tghRows && tghRows.length > 0) {
+          const t = tghRows[0];
+          const alokasi = parseFloat(d.nominal_alokasi || 0);
+          const sudahBaru = Math.max(0, parseFloat(t.sudah_dibayar || 0) - alokasi);
+          const totalTgh = parseFloat(t.total_tagihan || 0);
+          const sisaBaru = Math.max(0, totalTgh - sudahBaru);
+          const statusBaru =
+            sudahBaru <= 0 ? 'Belum Dibayar' : sisaBaru <= 0 ? 'Lunas' : 'Cicilan';
+
+          await connection.query(
+            `UPDATE keuangan_tagihan
+             SET sudah_dibayar = ?, sisa_tagihan = ?, status = ?, updated_at = NOW()
+             WHERE id = ?`,
+            [sudahBaru, sisaBaru, statusBaru, t.id]
+          );
+        }
       }
     }
 
@@ -4743,7 +4757,7 @@ export const batalTransaksiTunaiBukuKas = async (req, res) => {
 
     return sendSuccess(
       res,
-      `Pembayaran tunai (${trx.kuitansi_nomor || trx.nomor_transaksi}) berhasil dibatalkan dan tagihan santri dikembalikan!`,
+      `Transaksi ${trx.kuitansi_nomor || trx.nomor_transaksi} berhasil dibatalkan dan tagihan santri dikembalikan!`,
       {
         deleted_transaksi_id: trxId,
         kantong: kantongSummary
@@ -4751,7 +4765,7 @@ export const batalTransaksiTunaiBukuKas = async (req, res) => {
     );
   } catch (err) {
     await connection.rollback();
-    return sendError(res, `Gagal membatalkan pembayaran tunai: ${err.message}`, 500);
+    return sendError(res, `Gagal membatalkan transaksi: ${err.message}`, 500);
   } finally {
     connection.release();
   }
