@@ -19,7 +19,7 @@ import {
   TrendingDown,
   FileCheck2
 } from 'lucide-react';
-import { showAlert, showConfirm, toastSuccess, toastError } from '../../utils/alert.util';
+import { showWarning, showConfirm, toastSuccess, toastError } from '../../utils/alert.util';
 
 const PECAHAN_LIST = [
   { nominal: 100000, label: 'Rp 100.000' },
@@ -215,7 +215,7 @@ export default function SetoranKasDesktopView() {
   const handleSubmitSetoran = async (e) => {
     e.preventDefault();
     if (form.nominal_fisik === '' || Number.isNaN(Number(form.nominal_fisik))) {
-      showAlert('Nominal Fisik Wajib Diisi', 'Masukkan jumlah uang fisik riil yang dihitung.', 'warning');
+      showWarning('Nominal Fisik Wajib Diisi', 'Masukkan jumlah uang fisik riil yang dihitung.');
       return;
     }
 
