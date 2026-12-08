@@ -2601,6 +2601,8 @@ export const generateAutoTagihanAdmin = async (req, res) => {
       tahun_mulai = 2026,
       bulan_selesai = 6,
       tahun_selesai = 2027,
+      periode_label = '',
+      jatuh_tempo_custom = '',
       filter_kamar = '', // '' = Semua Kamar/Asrama (Semua Santri Aktif), atau nama_asrama, atau 'SANTRI:<id>'
       filter_sekolah = '', // '' = Semua Sekolah, atau nama_sekolah/jenjang 'SMP', 'SMA', 'SMK'
       santri_id
@@ -2671,7 +2673,18 @@ export const generateAutoTagihanAdmin = async (req, res) => {
     const bSelesai = Math.min(12, Math.max(1, parseInt(bulan_selesai) || 6));
     const tSelesai = parseInt(tahun_selesai) || 2027;
 
-    if (mode_generasi === 'single') {
+    if (mode_generasi === 'sekali_bayar') {
+      const cleanLabel = String(periode_label || '').trim() || `TA ${tMulai}/${tMulai + 1}`;
+      const jtFinal =
+        jatuh_tempo_custom && String(jatuh_tempo_custom).trim()
+          ? String(jatuh_tempo_custom).trim().slice(0, 10)
+          : null;
+      daftarPeriode.push({
+        periode_bulan: cleanLabel,
+        jatuh_tempo: jtFinal,
+        prefix: `SKB${String(tMulai).slice(-2)}${String(bMulai).padStart(2, '0')}`
+      });
+    } else if (mode_generasi === 'single') {
       const namaBln = NAMA_BULAN[bMulai];
       daftarPeriode.push({
         periode_bulan: `${namaBln} ${tMulai}`,

@@ -70,11 +70,13 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   // State Form Auto-Generate Tagihan SPP Bulanan (Persis Artanita)
   const [autoGenForm, setAutoGenForm] = useState({
     komponen_id: '',
-    mode_generasi: 'looping', // 'looping' | 'single'
+    mode_generasi: 'looping', // 'looping' | 'single' | 'sekali_bayar'
     bulan_mulai: '7',
     tahun_mulai: '2026',
     bulan_selesai: '6',
     tahun_selesai: '2027',
+    periode_label: 'TA 2026/2027',
+    jatuh_tempo_sekali: '',
     filter_kamar: '',
     filter_sekolah: ''
   });
@@ -667,7 +669,9 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       (k) => String(k.id) === String(autoGenForm.komponen_id)
     );
     const rentangLabel =
-      autoGenForm.mode_generasi === 'single'
+      autoGenForm.mode_generasi === 'sekali_bayar'
+        ? `${(autoGenForm.periode_label || 'TA 2026/2027').trim()} (Sekali Bayar)`
+        : autoGenForm.mode_generasi === 'single'
         ? `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai}`
         : `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai} s/d ${NAMA_BULAN_MAP[autoGenForm.bulan_selesai]} ${autoGenForm.tahun_selesai}`;
 
@@ -694,6 +698,8 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         tahun_mulai: parseInt(autoGenForm.tahun_mulai),
         bulan_selesai: parseInt(autoGenForm.bulan_selesai),
         tahun_selesai: parseInt(autoGenForm.tahun_selesai),
+        periode_label: autoGenForm.periode_label || 'TA 2026/2027',
+        jatuh_tempo_custom: autoGenForm.jatuh_tempo_sekali || '',
         filter_kamar: autoGenForm.filter_kamar,
         filter_sekolah: autoGenForm.filter_sekolah
       });
@@ -1210,7 +1216,16 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   sublabel: `${formatRupiah(k.nominal_default)} • ${k.kategori === 'Bulanan' ? 'Rutin Bulanan' : 'Satu Kali Bayar'}`
                 }))}
                 value={autoGenForm.komponen_id}
-                onChange={(val) => setAutoGenForm({ ...autoGenForm, komponen_id: val })}
+                onChange={(val) => {
+                  const chosen = (dataRekap.komponenBiaya || []).find((k) => String(k.id) === String(val));
+                  const nextMode =
+                    chosen && chosen.kategori !== 'Bulanan'
+                      ? 'sekali_bayar'
+                      : autoGenForm.mode_generasi === 'sekali_bayar'
+                      ? 'looping'
+                      : autoGenForm.mode_generasi;
+                  setAutoGenForm({ ...autoGenForm, komponen_id: val, mode_generasi: nextMode });
+                }}
                 placeholder="-- Pilih Pos Biaya (misal: SPP Bulanan) --"
               />
             </div>
@@ -1220,7 +1235,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
                 2. Periode Tagihan
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '14px' }}>
                 {[
                   {
                     id: 'preset_tahun',
@@ -1235,15 +1250,22 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     fn: () => setAutoGenForm({ ...autoGenForm, mode_generasi: 'looping', bulan_mulai: '7', tahun_mulai: '2026', bulan_selesai: '12', tahun_selesai: '2026' })
                   },
                   {
-
                     id: 'preset_bln_ini',
                     label: 'Bulan Ini Saja',
                     sub: '1 Bulan Spesifik',
                     fn: () => setAutoGenForm({ ...autoGenForm, mode_generasi: 'single', bulan_mulai: '11', tahun_mulai: '2026' })
+                  },
+                  {
+                    id: 'preset_sekali',
+                    label: 'Sekali Bayar',
+                    sub: '1× Tagihan (Bebas)',
+                    fn: () => setAutoGenForm({ ...autoGenForm, mode_generasi: 'sekali_bayar' })
                   }
                 ].map((p) => {
                   const isPresetActive =
-                    p.id === 'preset_bln_ini'
+                    p.id === 'preset_sekali'
+                      ? autoGenForm.mode_generasi === 'sekali_bayar'
+                      : p.id === 'preset_bln_ini'
                       ? autoGenForm.mode_generasi === 'single'
                       : autoGenForm.mode_generasi === 'looping' &&
                         (p.id === 'preset_tahun' ? autoGenForm.bulan_selesai === '6' && autoGenForm.tahun_selesai === '2027' : autoGenForm.bulan_selesai === '12');
@@ -1282,7 +1304,33 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   padding: '14px 16px'
                 }}
               >
-                {autoGenForm.mode_generasi === 'looping' ? (
+                {autoGenForm.mode_generasi === 'sekali_bayar' ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '10px', alignItems: 'end' }}>
+                    <div>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '4px' }}>
+                        Label Periode / Tahun Ajaran
+                      </label>
+                      <input
+                        type="text"
+                        value={autoGenForm.periode_label}
+                        onChange={(e) => setAutoGenForm({ ...autoGenForm, periode_label: e.target.value })}
+                        placeholder="Contoh: TA 2026/2027"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 700, background: '#fff', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '4px' }}>
+                        Jatuh Tempo (Opsional)
+                      </label>
+                      <input
+                        type="date"
+                        value={autoGenForm.jatuh_tempo_sekali}
+                        onChange={(e) => setAutoGenForm({ ...autoGenForm, jatuh_tempo_sekali: e.target.value })}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600, background: '#fff', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                  </div>
+                ) : autoGenForm.mode_generasi === 'looping' ? (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '8px', alignItems: 'center' }}>
                     <div>
                       <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '4px' }}>
