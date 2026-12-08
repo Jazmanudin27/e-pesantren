@@ -1259,65 +1259,6 @@ export default function AdminLayout() {
                   <button 
                     className="user-dropdown-item"
                     onClick={() => {
-                      setIsUserDropdownOpen(false);
-                      setLoginRole('ustadz');
-                      setLoginError('');
-                      setIsLoginModalOpen(true);
-                    }}
-                  >
-                    <GraduationCap size={15} color="#059669" />
-                    <span>Login Ustadz / Guru</span>
-                  </button>
-
-                  <button 
-                    className="user-dropdown-item"
-                    onClick={() => {
-                      setIsUserDropdownOpen(false);
-                      window.location.hash = '#pengajar';
-                    }}
-                  >
-                    <BookOpen size={15} color="#0d9488" />
-                    <span>Portal Pengajar / Ustadz</span>
-                  </button>
-
-                  <button 
-                    className="user-dropdown-item"
-                    onClick={() => {
-                      changeTab('dashboard');
-                      setIsUserDropdownOpen(false);
-                    }}
-                  >
-                    <LayoutDashboard size={15} color="#0284c7" />
-                    <span>Dashboard Utama</span>
-                  </button>
-
-                  <button 
-                    className="user-dropdown-item"
-                    onClick={() => {
-                      changeTab('master-santri');
-                      setIsUserDropdownOpen(false);
-                    }}
-                  >
-                    <Users size={15} color="#059669" />
-                    <span>Data Santri Mukim</span>
-                  </button>
-
-                  <a 
-                    href={typeof window !== 'undefined' && window.location.hostname.includes('ruangtech.com') ? 'https://mnurulwafa.ruangtech.com' : (typeof window !== 'undefined' && window.location.hostname.includes('aspartech.com') ? 'https://mpesantren.aspartech.com' : '#mobile')}
-                    target={typeof window !== 'undefined' && (window.location.hostname.includes('ruangtech.com') || window.location.hostname.includes('aspartech.com')) ? '_blank' : '_self'}
-                    rel="noreferrer"
-                    className="user-dropdown-item"
-                    onClick={() => setIsUserDropdownOpen(false)}
-                  >
-                    <ExternalLink size={15} color="#d97706" />
-                    <span>Portal Santri (Mobile)</span>
-                  </a>
-
-                  <div className="user-dropdown-divider" />
-
-                  <button 
-                    className="user-dropdown-item"
-                    onClick={() => {
                       changeTab('manajemen-user');
                       setIsUserDropdownOpen(false);
                     }}

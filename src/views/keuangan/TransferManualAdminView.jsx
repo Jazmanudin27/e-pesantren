@@ -41,7 +41,6 @@ const formatTgl = (val) => {
   }
 };
 
-const BANK_PRESETS = ['BSI', 'BRI', 'BCA', 'Mandiri', 'BNI', 'Bank Jabar / BJB'];
 const REJECT_PRESETS = [
   'Nominal transfer tidak sesuai dengan tagihan',
   'Bukti transfer buram / tidak terbaca jelas',
@@ -71,7 +70,21 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
   const [togglingMidtrans, setTogglingMidtrans] = useState(false);
   const [modePembayaran, setModePembayaran] = useState('manual');
   const [instruksiTransfer, setInstruksiTransfer] = useState('');
+  const [bankList, setBankList] = useState([]);
   const [rekeningList, setRekeningList] = useState([]);
+
+  // Modal Tambah/Edit Master Bank
+  const [isBankModalOpen, setIsBankModalOpen] = useState(false);
+  const [bankFormMode, setBankFormMode] = useState('add');
+  const [savingBank, setSavingBank] = useState(false);
+  const [bankForm, setBankForm] = useState({
+    id: null,
+    nama_bank: '',
+    singkatan: '',
+    kode_bank: '',
+    urutan: 1,
+    is_active: true
+  });
 
   // Modal Verifikasi Bukti Transfer
   const [selectedTrx, setSelectedTrx] = useState(null);
@@ -86,6 +99,7 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
   const [savingRek, setSavingRek] = useState(false);
   const [rekForm, setRekForm] = useState({
     id: null,
+    bank_id: '',
     nama_bank: 'BSI',
     nomor_rekening: '',
     atas_nama: '',
@@ -123,6 +137,7 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
         notifyPaymentConfigChanged(mEnabled);
         setModePembayaran(res.data.data.mode_pembayaran_wali || 'manual');
         setInstruksiTransfer(res.data.data.instruksi_transfer_manual || '');
+        setBankList(res.data.data.bank_list || []);
         setRekeningList(res.data.data.rekening_list || []);
       }
     } catch (err) {
@@ -194,10 +209,13 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
   };
 
   const openAddRekModal = () => {
+    const activeBanks = bankList.filter((b) => Number(b.is_active) === 1);
+    const firstBank = activeBanks[0] || bankList[0] || null;
     setRekFormMode('add');
     setRekForm({
       id: null,
-      nama_bank: 'BSI',
+      bank_id: firstBank ? String(firstBank.id) : '',
+      nama_bank: firstBank ? firstBank.nama_bank : 'BSI',
       nomor_rekening: '',
       atas_nama: 'Pondok Pesantren Nurul Wafa',
       cabang: '',
@@ -209,10 +227,16 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
   };
 
   const openEditRekModal = (rek) => {
+    const matchedBank = bankList.find(
+      (b) =>
+        (rek.bank_id && String(b.id) === String(rek.bank_id)) ||
+        String(b.nama_bank || '').toLowerCase() === String(rek.nama_bank || '').toLowerCase()
+    );
     setRekFormMode('edit');
     setRekForm({
       id: rek.id,
-      nama_bank: rek.nama_bank || '',
+      bank_id: matchedBank ? String(matchedBank.id) : '',
+      nama_bank: matchedBank ? matchedBank.nama_bank : (rek.nama_bank || ''),
       nomor_rekening: rek.nomor_rekening || '',
       atas_nama: rek.atas_nama || '',
       cabang: rek.cabang || '',
@@ -227,8 +251,10 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
     e.preventDefault();
     try {
       setSavingRek(true);
+      const selectedBankObj = bankList.find((b) => String(b.id) === String(rekForm.bank_id));
       const payload = {
-        nama_bank: rekForm.nama_bank.trim(),
+        bank_id: selectedBankObj ? selectedBankObj.id : (rekForm.bank_id ? parseInt(rekForm.bank_id, 10) : null),
+        nama_bank: (selectedBankObj ? selectedBankObj.nama_bank : rekForm.nama_bank).trim(),
         nomor_rekening: rekForm.nomor_rekening.trim(),
         atas_nama: rekForm.atas_nama.trim(),
         cabang: rekForm.cabang.trim(),
@@ -241,7 +267,7 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
         : await axios.put(`/api/keuangan/admin/rekening/${rekForm.id}`, payload);
 
       if (res.data?.success) {
-        toastSuccess('Rekening Disimpan!', res.data.message);
+        toastSuccess(res.data.message || 'Rekening berhasil disimpan');
         setIsRekModalOpen(false);
         fetchConfig();
       } else {
@@ -327,6 +353,102 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
       showError('Gagal Menolak', err.response?.data?.message || err.message);
     } finally {
       setProcessingId(null);
+    }
+  };
+
+  const openAddBankModal = () => {
+    setBankFormMode('add');
+    setBankForm({
+      id: null,
+      nama_bank: '',
+      singkatan: '',
+      kode_bank: '',
+      urutan: (bankList.length || 0) + 1,
+      is_active: true
+    });
+    setIsBankModalOpen(true);
+  };
+
+  const openEditBankModal = (b) => {
+    setBankFormMode('edit');
+    setBankForm({
+      id: b.id,
+      nama_bank: b.nama_bank || '',
+      singkatan: b.singkatan || '',
+      kode_bank: b.kode_bank || '',
+      urutan: b.urutan || 1,
+      is_active: Number(b.is_active) === 1
+    });
+    setIsBankModalOpen(true);
+  };
+
+  const handleSaveBank = async (e) => {
+    e.preventDefault();
+    if (!bankForm.nama_bank.trim()) {
+      showError('Validasi', 'Nama bank wajib diisi');
+      return;
+    }
+    try {
+      setSavingBank(true);
+      const payload = {
+        nama_bank: bankForm.nama_bank.trim(),
+        singkatan: bankForm.singkatan.trim(),
+        kode_bank: bankForm.kode_bank.trim(),
+        urutan: parseInt(bankForm.urutan, 10) || 1,
+        is_active: bankForm.is_active ? 1 : 0
+      };
+      const res = bankFormMode === 'add'
+        ? await axios.post('/api/keuangan/admin/master-bank', payload)
+        : await axios.put(`/api/keuangan/admin/master-bank/${bankForm.id}`, payload);
+
+      if (res.data?.success) {
+        toastSuccess(res.data.message || 'Master Bank berhasil disimpan');
+        setIsBankModalOpen(false);
+        if (bankFormMode === 'add' && isRekModalOpen && res.data?.data?.id) {
+          setRekForm((prev) => ({
+            ...prev,
+            bank_id: String(res.data.data.id),
+            nama_bank: payload.nama_bank
+          }));
+        }
+        await fetchConfig();
+      } else {
+        showError('Gagal', res.data?.message || 'Gagal menyimpan data bank');
+      }
+    } catch (err) {
+      showError('Gagal Menyimpan Bank', err.response?.data?.message || err.message);
+    } finally {
+      setSavingBank(false);
+    }
+  };
+
+  const handleToggleBank = async (b) => {
+    const nextActive = Number(b.is_active) === 1 ? 0 : 1;
+    try {
+      const res = await axios.put(`/api/keuangan/admin/master-bank/${b.id}`, { is_active: nextActive });
+      if (res.data?.success) {
+        toastSuccess(`Bank ${b.nama_bank} sekarang ${nextActive ? 'Aktif' : 'Nonaktif'}`);
+        fetchConfig();
+      }
+    } catch (err) {
+      showError('Gagal', err.response?.data?.message || err.message);
+    }
+  };
+
+  const handleDeleteBank = async (b) => {
+    const ok = await showConfirm(
+      'Hapus Master Bank?',
+      `Hapus bank "${b.nama_bank}" dari Master Bank?`
+    );
+    if (!ok) return;
+    try {
+      const res = await axios.delete(`/api/keuangan/admin/master-bank/${b.id}`);
+      if (res.data?.success) {
+        toastSuccess(res.data.message || 'Bank dihapus dari Master Bank');
+        fetchConfig();
+      }
+    } catch (err) {
+      showError('Tidak Dapat Menghapus Bank', err.response?.data?.message || err.message);
     }
   };
 
@@ -833,6 +955,109 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
             </form>
           </div>
 
+          {/* Card Master Bank Resmi */}
+          <div className="table-container-card" style={{ padding: '16px 20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#0f172a' }}>
+                  Master Bank (Daftar Bank Resmi)
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                  Kelola daftar bank yang muncul sebagai pilihan saat menambahkan Rekening Tujuan maupun transaksi Transfer.
+                </p>
+              </div>
+              <button type="button" className="btn btn-outline" onClick={openAddBankModal}>
+                <Plus size={14} /> Tambah Bank
+              </button>
+            </div>
+
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th className="td-center" style={{ width: '45px' }}>NO</th>
+                  <th>NAMA BANK</th>
+                  <th>KETERANGAN / NAMA LENGKAP</th>
+                  <th className="td-center" style={{ width: '110px' }}>KODE BANK</th>
+                  <th className="td-center" style={{ width: '100px' }}>STATUS</th>
+                  <th className="td-center" style={{ width: '130px' }}>AKSI</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bankList.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                      Belum ada data Master Bank. Klik "Tambah Bank" untuk menambahkan bank.
+                    </td>
+                  </tr>
+                ) : (
+                  bankList.map((b, idx) => {
+                    const isAct = Number(b.is_active) === 1;
+                    return (
+                      <tr key={b.id}>
+                        <td className="td-center" style={{ fontWeight: 600, color: '#64748b' }}>{idx + 1}</td>
+                        <td>
+                          <span style={{ display: 'inline-flex', padding: '3px 9px', borderRadius: '6px', background: '#1e293b', color: '#fff', fontWeight: 800, fontSize: '0.75rem' }}>
+                            {b.nama_bank}
+                          </span>
+                        </td>
+                        <td style={{ fontWeight: 600, color: '#334155', fontSize: '0.78rem' }}>{b.singkatan || '-'}</td>
+                        <td className="td-center" style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>
+                          {b.kode_bank || '-'}
+                        </td>
+                        <td className="td-center">
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '3px 9px',
+                              borderRadius: '12px',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              backgroundColor: isAct ? '#ecfdf5' : '#f1f5f9',
+                              color: isAct ? '#047857' : '#64748b',
+                              border: isAct ? '1px solid #a7f3d0' : '1px solid #cbd5e1'
+                            }}
+                          >
+                            {isAct ? 'Aktif' : 'Nonaktif'}
+                          </span>
+                        </td>
+                        <td className="td-center">
+                          <div style={{ display: 'inline-flex', gap: '5px' }}>
+                            <button
+                              type="button"
+                              className="btn-action"
+                              style={{ backgroundColor: isAct ? '#f59e0b' : '#10b981' }}
+                              onClick={() => handleToggleBank(b)}
+                              title={isAct ? 'Nonaktifkan Bank' : 'Aktifkan Bank'}
+                            >
+                              <Power size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-action btn-action-edit"
+                              onClick={() => openEditBankModal(b)}
+                              title="Edit Bank"
+                            >
+                              <Edit3 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-action btn-action-delete"
+                              onClick={() => handleDeleteBank(b)}
+                              title="Hapus Bank"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
           {/* Card Multi-Rekening Bank Tujuan */}
           <div className="table-container-card" style={{ padding: '16px 20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
@@ -1214,38 +1439,53 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
             <form onSubmit={handleSaveRekening} style={{ display: 'flex', flexDirection: 'column' }}>
               <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '14px', background: '#ffffff' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#1e293b', marginBottom: '6px' }}>
-                    Nama Bank <span style={{ color: '#ef4444' }}>*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={rekForm.nama_bank}
-                    onChange={(e) => setRekForm({ ...rekForm, nama_bank: e.target.value })}
-                    placeholder="Contoh: BSI / BRI / BCA / Mandiri"
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', boxSizing: 'border-box' }}
-                  />
-                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '6px' }}>
-                    {BANK_PRESETS.map(b => (
-                      <button
-                        key={b}
-                        type="button"
-                        onClick={() => setRekForm({ ...rekForm, nama_bank: b })}
-                        style={{
-                          background: rekForm.nama_bank === b ? '#eff6ff' : '#f8fafc',
-                          border: rekForm.nama_bank === b ? '1px solid #93c5fd' : '1px solid #e2e8f0',
-                          color: rekForm.nama_bank === b ? '#1d4ed8' : '#64748b',
-                          padding: '3px 8px',
-                          borderRadius: '6px',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {b}
-                      </button>
-                    ))}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '0.78rem', fontWeight: 800, color: '#1e293b' }}>
+                      Pilih Bank (Master Bank) <span style={{ color: '#ef4444' }}>*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={openAddBankModal}
+                      style={{
+                        background: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        color: '#1d4ed8',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      + Tambah Bank Baru
+                    </button>
                   </div>
+                  <select
+                    required
+                    value={rekForm.bank_id || rekForm.nama_bank}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const found = bankList.find((b) => String(b.id) === String(val));
+                      if (found) {
+                        setRekForm({ ...rekForm, bank_id: String(found.id), nama_bank: found.nama_bank });
+                      } else {
+                        setRekForm({ ...rekForm, bank_id: '', nama_bank: val });
+                      }
+                    }}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 700, background: '#ffffff', boxSizing: 'border-box' }}
+                  >
+                    <option value="">-- Pilih Nama Bank --</option>
+                    {bankList
+                      .filter((b) => Number(b.is_active) === 1 || String(b.id) === String(rekForm.bank_id))
+                      .map((b) => (
+                        <option key={b.id} value={String(b.id)}>
+                          {b.nama_bank}{b.singkatan ? ` — ${b.singkatan}` : ''}{b.kode_bank ? ` (Kode: ${b.kode_bank})` : ''}
+                        </option>
+                      ))}
+                    {!rekForm.bank_id && rekForm.nama_bank && !bankList.some((b) => String(b.nama_bank).toLowerCase() === String(rekForm.nama_bank).toLowerCase()) && (
+                      <option value={rekForm.nama_bank}>{rekForm.nama_bank}</option>
+                    )}
+                  </select>
                 </div>
 
                 <div>
@@ -1319,6 +1559,135 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={savingRek}>
                   <Save size={14} /> {savingRek ? 'Menyimpan...' : 'Simpan Rekening'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODAL TAMBAH / EDIT MASTER BANK
+         ===================================================================== */}
+      {isBankModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 999999,
+            background: 'rgba(15, 23, 42, 0.78)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+          onClick={() => setIsBankModalOpen(false)}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '20px',
+              maxWidth: '460px',
+              width: '100%',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ padding: '16px 20px', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#ffffff' }}>
+                  {bankFormMode === 'add' ? 'Tambah Bank Baru' : 'Edit Data Bank'}
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: '0.7rem', color: '#94a3b8' }}>
+                  Master daftar bank resmi pesantren
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBankModalOpen(false)}
+                style={{ background: 'rgba(255,255,255,0.15)', border: 'none', color: '#fff', width: '30px', height: '30px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveBank} style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px', background: '#ffffff' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#1e293b', marginBottom: '5px' }}>
+                    Nama Singkat Bank <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={bankForm.nama_bank}
+                    onChange={(e) => setBankForm({ ...bankForm, nama_bank: e.target.value })}
+                    placeholder="Contoh: BSI / Bank Muamalat / SeaBank"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 700, boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#1e293b', marginBottom: '5px' }}>
+                    Nama Lengkap / Keterangan Bank
+                  </label>
+                  <input
+                    type="text"
+                    value={bankForm.singkatan}
+                    onChange={(e) => setBankForm({ ...bankForm, singkatan: e.target.value })}
+                    placeholder="Contoh: Bank Syariah Indonesia"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+                      Kode Transfer Bank
+                    </label>
+                    <input
+                      type="text"
+                      value={bankForm.kode_bank}
+                      onChange={(e) => setBankForm({ ...bankForm, kode_bank: e.target.value })}
+                      placeholder="Contoh: 451"
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontFamily: 'monospace', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+                      Urutan Tampil
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={bankForm.urutan}
+                      onChange={(e) => setBankForm({ ...bankForm, urutan: e.target.value })}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.76rem', fontWeight: 700, color: '#334155', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={bankForm.is_active}
+                    onChange={(e) => setBankForm({ ...bankForm, is_active: e.target.checked })}
+                  />
+                  <span>Status Bank Aktif</span>
+                </label>
+              </div>
+
+              <div style={{ padding: '12px 20px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" className="btn btn-outline" onClick={() => setIsBankModalOpen(false)} disabled={savingBank}>
+                  Batal
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={savingBank}>
+                  <Save size={14} /> {savingBank ? 'Menyimpan...' : 'Simpan Bank'}
                 </button>
               </div>
             </form>

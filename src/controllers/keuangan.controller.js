@@ -2846,16 +2846,39 @@ export const bayarTagihanLangsungAdmin = async (req, res) => {
       items,
       metode_pembayaran,
       channel_pembayaran,
-      status_pembayaran
+      status_pembayaran,
+      rekening_tujuan_id = null
     } = req.body;
     if (!santri_id || !Array.isArray(items) || items.length === 0) {
       return sendError(res, 'Pilih minimal satu tagihan yang akan dibayar', 400);
     }
 
+    await ensureTransferManualTables();
     await connection.beginTransaction();
 
     const metode = normalizeMetodePembayaran(metode_pembayaran, channel_pembayaran);
-    const channel = channel_pembayaran || (metode === 'Tunai' ? 'Cash / Tunai' : metode === 'Transfer' ? 'Transfer Bank (TF)' : metode);
+    let channel = channel_pembayaran || (metode === 'Tunai' ? 'Cash / Tunai' : metode === 'Transfer' ? 'Transfer Bank (TF)' : metode);
+    let rekeningIdFinal = null;
+    let rekeningLabelFinal = null;
+
+    if (metode === 'Transfer') {
+      if (!rekening_tujuan_id) {
+        await connection.rollback();
+        return sendError(res, 'Untuk pembayaran Transfer Bank, wajib memilih Bank & Rekening tujuan terlebih dahulu.', 400);
+      }
+      const [rekRows] = await connection.query(
+        'SELECT id, nama_bank, nomor_rekening, atas_nama FROM keuangan_rekening_transfer WHERE id = ? LIMIT 1',
+        [rekening_tujuan_id]
+      );
+      if (!rekRows || rekRows.length === 0) {
+        await connection.rollback();
+        return sendError(res, 'Rekening bank tujuan tidak ditemukan.', 404);
+      }
+      const rek = rekRows[0];
+      rekeningIdFinal = rek.id;
+      rekeningLabelFinal = `${rek.nama_bank} - ${rek.nomor_rekening} (a.n. ${rek.atas_nama})`;
+      channel = `${channel} • ${rek.nama_bank} (${rek.nomor_rekening})`;
+    }
 
     // Jika status eksplisit Pending, atau metode Transfer tanpa verifikasi eksplisit 'Berhasil', catat sebagai Pending (belum masuk kas)
     const isPending =
@@ -2920,13 +2943,15 @@ export const bayarTagihanLangsungAdmin = async (req, res) => {
 
     const [trxRes] = await connection.query(
       `INSERT INTO keuangan_transaksi_pembayaran
-       (nomor_transaksi, santri_id, metode_pembayaran, channel_pembayaran, total_bayar, nominal_pokok, nominal_fee_gateway, status_pembayaran, status_dana, tanggal_bayar, kuitansi_nomor, keterangan)
-       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ${isPending ? 'NULL' : 'NOW()'}, ?, ?)`,
+       (nomor_transaksi, santri_id, metode_pembayaran, channel_pembayaran, rekening_tujuan_id, rekening_tujuan_label, total_bayar, nominal_pokok, nominal_fee_gateway, status_pembayaran, status_dana, tanggal_bayar, kuitansi_nomor, keterangan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ${isPending ? 'NULL' : 'NOW()'}, ?, ?)`,
       [
         nomorTrx,
         santri_id,
         metode,
         channel,
+        rekeningIdFinal,
+        rekeningLabelFinal,
         totalBayar,
         totalBayar,
         finalTrxStatus,
@@ -2958,6 +2983,8 @@ export const bayarTagihanLangsungAdmin = async (req, res) => {
         status_dana: statusDana,
         metode_pembayaran: metode,
         channel_pembayaran: channel,
+        rekening_tujuan_id: rekeningIdFinal,
+        rekening_tujuan_label: rekeningLabelFinal,
         total_bayar: totalBayar,
         nominal_pokok: totalBayar
       }

@@ -49,6 +49,10 @@ import {
   getStatusPembayaranSantri
 } from '../controllers/keuanganAdvanced.controller.js';
 import {
+  getMasterBankList,
+  createMasterBank,
+  updateMasterBank,
+  deleteMasterBank,
   getTransferManualConfig,
   updateTransferManualConfig,
   createRekeningTransfer,
@@ -153,6 +157,11 @@ router.delete('/admin/pengecualian/:id', deletePengecualianTagihan);
 router.get('/transfer-manual/config', getTransferManualConfig);
 router.get('/admin/transfer-manual/config', getTransferManualConfig);
 router.post('/admin/transfer-manual/config', updateTransferManualConfig);
+router.get('/master-bank', getMasterBankList);
+router.get('/admin/master-bank', getMasterBankList);
+router.post('/admin/master-bank', createMasterBank);
+router.put('/admin/master-bank/:id', updateMasterBank);
+router.delete('/admin/master-bank/:id', deleteMasterBank);
 router.post('/admin/rekening', createRekeningTransfer);
 router.put('/admin/rekening/:id', updateRekeningTransfer);
 router.delete('/admin/rekening/:id', deleteRekeningTransfer);

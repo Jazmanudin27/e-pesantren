@@ -13,8 +13,49 @@ export const ensureTransferManualTables = async () => {
   if (isManualTransferTablesReady) return;
   try {
     await pool.query(`
+      CREATE TABLE IF NOT EXISTS \`keuangan_master_bank\` (
+        \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+        \`kode_bank\` VARCHAR(20) DEFAULT NULL,
+        \`nama_bank\` VARCHAR(100) NOT NULL,
+        \`singkatan\` VARCHAR(120) DEFAULT NULL,
+        \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
+        \`urutan\` INT NOT NULL DEFAULT 1,
+        \`created_at\` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        \`updated_at\` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY \`uniq_nama_bank\` (\`nama_bank\`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    try {
+      const [cntRows] = await pool.query('SELECT COUNT(*) as cnt FROM keuangan_master_bank');
+      if (Number(cntRows?.[0]?.cnt || 0) === 0) {
+        const defaultBanks = [
+          ['451', 'BSI', 'Bank Syariah Indonesia', 1],
+          ['002', 'BRI', 'Bank Rakyat Indonesia', 2],
+          ['009', 'BNI', 'Bank Negara Indonesia', 3],
+          ['008', 'Mandiri', 'Bank Mandiri', 4],
+          ['014', 'BCA', 'Bank Central Asia', 5],
+          ['110', 'Bank BJB', 'Bank Jabar Banten', 6],
+          ['147', 'Bank Muamalat', 'Bank Muamalat Indonesia', 7],
+          ['200', 'BTN', 'Bank Tabungan Negara', 8],
+          ['022', 'CIMB Niaga', 'Bank CIMB Niaga', 9],
+          ['011', 'Bank Danamon', 'Bank Danamon', 10]
+        ];
+        for (const [kode, nama, singkatan, urutan] of defaultBanks) {
+          try {
+            await pool.query(
+              'INSERT INTO keuangan_master_bank (kode_bank, nama_bank, singkatan, is_active, urutan) VALUES (?, ?, ?, 1, ?)',
+              [kode, nama, singkatan, urutan]
+            );
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+
+    await pool.query(`
       CREATE TABLE IF NOT EXISTS \`keuangan_rekening_transfer\` (
         \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+        \`bank_id\` INT NULL DEFAULT NULL,
         \`nama_bank\` VARCHAR(80) NOT NULL,
         \`nomor_rekening\` VARCHAR(60) NOT NULL,
         \`atas_nama\` VARCHAR(150) NOT NULL,
@@ -26,6 +67,10 @@ export const ensureTransferManualTables = async () => {
         \`updated_at\` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+    try {
+      await pool.query('ALTER TABLE keuangan_rekening_transfer ADD COLUMN bank_id INT NULL DEFAULT NULL');
+    } catch (_) {}
 
     const altersSiklus = [
       "ALTER TABLE keuangan_siklus_spp ADD COLUMN mode_pembayaran_wali VARCHAR(30) NOT NULL DEFAULT 'manual'",
@@ -90,6 +135,15 @@ export const getTransferManualConfigData = async (activeOnly = false) => {
     modePembayaranWali = 'manual';
   }
 
+  let bankList = [];
+  try {
+    const bankSql = activeOnly
+      ? 'SELECT * FROM keuangan_master_bank WHERE is_active = 1 ORDER BY urutan ASC, nama_bank ASC'
+      : 'SELECT * FROM keuangan_master_bank ORDER BY urutan ASC, nama_bank ASC';
+    const [bankRows] = await pool.query(bankSql);
+    bankList = bankRows || [];
+  } catch (_) {}
+
   let rekeningList = [];
   try {
     const sql = activeOnly
@@ -103,6 +157,7 @@ export const getTransferManualConfigData = async (activeOnly = false) => {
     midtrans_enabled: midtransEnabled,
     mode_pembayaran_wali: modePembayaranWali,
     instruksi_transfer_manual: instruksiTransferManual,
+    bank_list: bankList,
     rekening_list: rekeningList
   };
 };
@@ -170,10 +225,141 @@ export const updateTransferManualConfig = async (req, res) => {
   }
 };
 
+// ============================================================================
+// MASTER BANK CRUD ENDPOINTS
+// ============================================================================
+
+export const getMasterBankList = async (req, res) => {
+  try {
+    await ensureTransferManualTables();
+    const activeOnly = req.query.active_only === '1' || req.query.active_only === 'true';
+    const sql = activeOnly
+      ? 'SELECT * FROM keuangan_master_bank WHERE is_active = 1 ORDER BY urutan ASC, nama_bank ASC'
+      : 'SELECT * FROM keuangan_master_bank ORDER BY urutan ASC, nama_bank ASC';
+    const [rows] = await pool.query(sql);
+    return sendSuccess(res, 'Daftar Master Bank berhasil dimuat', rows || []);
+  } catch (err) {
+    return sendError(res, `Gagal memuat Master Bank: ${err.message}`, 500);
+  }
+};
+
+export const createMasterBank = async (req, res) => {
+  try {
+    await ensureTransferManualTables();
+    const { nama_bank, singkatan = null, kode_bank = null, is_active = 1, urutan = 1 } = req.body || {};
+    const cleanName = String(nama_bank || '').trim();
+    if (!cleanName) {
+      return sendError(res, 'Nama bank wajib diisi', 400);
+    }
+
+    const [dup] = await pool.query(
+      'SELECT id FROM keuangan_master_bank WHERE LOWER(nama_bank) = LOWER(?) LIMIT 1',
+      [cleanName]
+    );
+    if (dup && dup.length > 0) {
+      return sendError(res, `Bank "${cleanName}" sudah terdaftar di Master Bank`, 400);
+    }
+
+    const [ins] = await pool.query(
+      `INSERT INTO keuangan_master_bank (kode_bank, nama_bank, singkatan, is_active, urutan)
+       VALUES (?, ?, ?, ?, ?)`,
+      [
+        kode_bank ? String(kode_bank).trim() : null,
+        cleanName,
+        singkatan ? String(singkatan).trim() : null,
+        is_active ? 1 : 0,
+        parseInt(urutan, 10) || 1
+      ]
+    );
+
+    return sendSuccess(res, 'Bank berhasil ditambahkan ke Master Bank', { id: ins.insertId }, 201);
+  } catch (err) {
+    return sendError(res, `Gagal menambah bank: ${err.message}`, 500);
+  }
+};
+
+export const updateMasterBank = async (req, res) => {
+  try {
+    await ensureTransferManualTables();
+    const { id } = req.params;
+    const [existing] = await pool.query('SELECT * FROM keuangan_master_bank WHERE id = ? LIMIT 1', [id]);
+    if (!existing || existing.length === 0) {
+      return sendError(res, 'Data bank tidak ditemukan', 404);
+    }
+    const cur = existing[0];
+    const { nama_bank, singkatan, kode_bank, is_active, urutan } = req.body || {};
+    const nextNama = nama_bank !== undefined ? String(nama_bank).trim() : cur.nama_bank;
+    if (!nextNama) {
+      return sendError(res, 'Nama bank wajib diisi', 400);
+    }
+
+    if (nextNama.toLowerCase() !== String(cur.nama_bank || '').toLowerCase()) {
+      const [dup] = await pool.query(
+        'SELECT id FROM keuangan_master_bank WHERE LOWER(nama_bank) = LOWER(?) AND id != ? LIMIT 1',
+        [nextNama, id]
+      );
+      if (dup && dup.length > 0) {
+        return sendError(res, `Bank "${nextNama}" sudah terdaftar`, 400);
+      }
+    }
+
+    await pool.query(
+      `UPDATE keuangan_master_bank
+       SET kode_bank = ?, nama_bank = ?, singkatan = ?, is_active = ?, urutan = ?
+       WHERE id = ?`,
+      [
+        kode_bank !== undefined ? (kode_bank ? String(kode_bank).trim() : null) : cur.kode_bank,
+        nextNama,
+        singkatan !== undefined ? (singkatan ? String(singkatan).trim() : null) : cur.singkatan,
+        is_active !== undefined ? (is_active ? 1 : 0) : cur.is_active,
+        urutan !== undefined ? (parseInt(urutan, 10) || cur.urutan) : cur.urutan,
+        id
+      ]
+    );
+
+    if (nextNama !== cur.nama_bank) {
+      await pool.query(
+        'UPDATE keuangan_rekening_transfer SET nama_bank = ? WHERE bank_id = ?',
+        [nextNama, id]
+      );
+    }
+
+    return sendSuccess(res, 'Data Master Bank berhasil diperbarui');
+  } catch (err) {
+    return sendError(res, `Gagal memperbarui bank: ${err.message}`, 500);
+  }
+};
+
+export const deleteMasterBank = async (req, res) => {
+  try {
+    await ensureTransferManualTables();
+    const { id } = req.params;
+    const [existing] = await pool.query('SELECT * FROM keuangan_master_bank WHERE id = ? LIMIT 1', [id]);
+    if (!existing || existing.length === 0) {
+      return sendError(res, 'Data bank tidak ditemukan', 404);
+    }
+    const cur = existing[0];
+
+    const [usedRows] = await pool.query(
+      'SELECT COUNT(*) as cnt FROM keuangan_rekening_transfer WHERE bank_id = ? OR LOWER(nama_bank) = LOWER(?)',
+      [id, cur.nama_bank]
+    );
+    if (Number(usedRows?.[0]?.cnt || 0) > 0) {
+      return sendError(res, 'Bank masih digunakan pada daftar rekening tujuan. Ubah atau hapus rekening terkait terlebih dahulu.', 400);
+    }
+
+    await pool.query('DELETE FROM keuangan_master_bank WHERE id = ?', [id]);
+    return sendSuccess(res, 'Bank berhasil dihapus dari Master Bank');
+  } catch (err) {
+    return sendError(res, `Gagal menghapus bank: ${err.message}`, 500);
+  }
+};
+
 export const createRekeningTransfer = async (req, res) => {
   try {
     await ensureTransferManualTables();
     const {
+      bank_id = null,
       nama_bank,
       nomor_rekening,
       atas_nama,
@@ -183,16 +369,28 @@ export const createRekeningTransfer = async (req, res) => {
       urutan = 1
     } = req.body;
 
-    if (!nama_bank || !String(nama_bank).trim() || !nomor_rekening || !String(nomor_rekening).trim() || !atas_nama || !String(atas_nama).trim()) {
+    let resolvedBankId = bank_id ? parseInt(bank_id, 10) : null;
+    let resolvedNamaBank = nama_bank ? String(nama_bank).trim() : '';
+    if (resolvedBankId) {
+      const [bRows] = await pool.query('SELECT id, nama_bank FROM keuangan_master_bank WHERE id = ? LIMIT 1', [resolvedBankId]);
+      if (bRows && bRows.length > 0) {
+        resolvedNamaBank = bRows[0].nama_bank;
+      } else {
+        resolvedBankId = null;
+      }
+    }
+
+    if (!resolvedNamaBank || !nomor_rekening || !String(nomor_rekening).trim() || !atas_nama || !String(atas_nama).trim()) {
       return sendError(res, 'Nama bank, nomor rekening, dan atas nama wajib diisi', 400);
     }
 
     const [ins] = await pool.query(
       `INSERT INTO keuangan_rekening_transfer
-       (nama_bank, nomor_rekening, atas_nama, cabang, keterangan, is_active, urutan)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       (bank_id, nama_bank, nomor_rekening, atas_nama, cabang, keterangan, is_active, urutan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        String(nama_bank).trim(),
+        resolvedBankId,
+        resolvedNamaBank,
         String(nomor_rekening).trim(),
         String(atas_nama).trim(),
         cabang ? String(cabang).trim() : null,
@@ -219,6 +417,7 @@ export const updateRekeningTransfer = async (req, res) => {
     const cur = existing[0];
 
     const {
+      bank_id,
       nama_bank,
       nomor_rekening,
       atas_nama,
@@ -228,12 +427,22 @@ export const updateRekeningTransfer = async (req, res) => {
       urutan
     } = req.body;
 
+    let resolvedBankId = bank_id !== undefined ? (bank_id ? parseInt(bank_id, 10) : null) : cur.bank_id;
+    let resolvedNamaBank = nama_bank !== undefined ? String(nama_bank).trim() : cur.nama_bank;
+    if (bank_id !== undefined && resolvedBankId) {
+      const [bRows] = await pool.query('SELECT id, nama_bank FROM keuangan_master_bank WHERE id = ? LIMIT 1', [resolvedBankId]);
+      if (bRows && bRows.length > 0) {
+        resolvedNamaBank = bRows[0].nama_bank;
+      }
+    }
+
     await pool.query(
       `UPDATE keuangan_rekening_transfer
-       SET nama_bank = ?, nomor_rekening = ?, atas_nama = ?, cabang = ?, keterangan = ?, is_active = ?, urutan = ?
+       SET bank_id = ?, nama_bank = ?, nomor_rekening = ?, atas_nama = ?, cabang = ?, keterangan = ?, is_active = ?, urutan = ?
        WHERE id = ?`,
       [
-        nama_bank !== undefined ? String(nama_bank).trim() : cur.nama_bank,
+        resolvedBankId,
+        resolvedNamaBank,
         nomor_rekening !== undefined ? String(nomor_rekening).trim() : cur.nomor_rekening,
         atas_nama !== undefined ? String(atas_nama).trim() : cur.atas_nama,
         cabang !== undefined ? (cabang ? String(cabang).trim() : null) : cur.cabang,

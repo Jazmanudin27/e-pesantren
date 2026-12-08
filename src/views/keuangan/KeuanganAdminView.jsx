@@ -180,6 +180,10 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     saving: false
   });
 
+  // Daftar Rekening Bank Tujuan (Master Bank & Rekening Resmi) untuk Kasir Transfer
+  const [rekeningTujuanList, setRekeningTujuanList] = useState([]);
+  const [selectedRekeningKasirId, setSelectedRekeningKasirId] = useState('');
+
   const countItemDibayar = (str) => {
     if (!str) return 0;
     return String(str)
@@ -278,11 +282,12 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   // Load Daftar Santri, Rekap Awal & Konfigurasi Siklus SPP
   const fetchInitialData = async () => {
     try {
-      const [resSantri, resRekap, resSiklus, resPin] = await Promise.all([
+      const [resSantri, resRekap, resSiklus, resPin, resManualCfg] = await Promise.all([
         axios.get('/api/santri?all=true&limit=all').catch(() => ({ data: { data: [] } })),
         axios.get('/api/keuangan/admin/rekap').catch(() => ({ data: { data: {} } })),
         axios.get('/api/keuangan/admin/siklus-spp').catch(() => ({ data: { success: false } })),
-        axios.get('/api/keuangan/admin/pin-hapus/status').catch(() => ({ data: { success: false } }))
+        axios.get('/api/keuangan/admin/pin-hapus/status').catch(() => ({ data: { success: false } })),
+        axios.get('/api/keuangan/transfer-manual/config?active_only=1').catch(() => ({ data: { success: false } }))
       ]);
 
       const sList = resSantri.data?.data || [];
@@ -310,6 +315,14 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         setPinStatus({
           has_custom_pin: Boolean(resPin.data.data.has_custom_pin)
         });
+      }
+
+      if (resManualCfg.data?.success && resManualCfg.data?.data) {
+        const rekList = resManualCfg.data.data.rekening_list || [];
+        setRekeningTujuanList(rekList);
+        if (rekList.length === 1) {
+          setSelectedRekeningKasirId(String(rekList[0].id));
+        }
       }
     } catch (err) {
       console.warn('Gagal memuat data awal keuangan:', err.message);
@@ -515,12 +528,23 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       return;
     }
 
+    const isTransfer = metodeBayarKasir.includes('Transfer');
+    const selectedRek = isTransfer
+      ? rekeningTujuanList.find((r) => String(r.id) === String(selectedRekeningKasirId))
+      : null;
+
+    if (isTransfer && !selectedRek) {
+      showError('Pilih Bank & Rekening', 'Wajib memilih Bank & Rekening tujuan terlebih dahulu untuk pembayaran Transfer Bank.');
+      return;
+    }
+
     const isPendingTransfer = metodeBayarKasir === 'Transfer Bank (Pending)';
+    const rekText = selectedRek ? ` ke ${selectedRek.nama_bank} - ${selectedRek.nomor_rekening} (a.n. ${selectedRek.atas_nama})` : '';
     const ok = await showConfirm(
       isPendingTransfer ? 'Catat Menunggu Transfer?' : 'Konfirmasi Pembayaran Santri',
       isPendingTransfer
-        ? `Catat ${selectedIds.length} item tagihan sejumlah ${formatRupiah(totalSelectedBayar)} sebagai Pending Transfer? Tagihan belum lunas & belum masuk kas sebelum dikonfirmasi.`
-        : `Proses pembayaran ${selectedIds.length} item tagihan sejumlah ${formatRupiah(totalSelectedBayar)} via ${metodeBayarKasir}?`,
+        ? `Catat ${selectedIds.length} item tagihan sejumlah ${formatRupiah(totalSelectedBayar)} sebagai Pending Transfer${rekText}? Tagihan belum lunas & belum masuk kas sebelum dikonfirmasi.`
+        : `Proses pembayaran ${selectedIds.length} item tagihan sejumlah ${formatRupiah(totalSelectedBayar)} via ${metodeBayarKasir}${rekText}?`,
       isPendingTransfer ? 'Ya, Catat Pending' : 'Ya, Proses Pembayaran',
       'Batal'
     );
@@ -535,7 +559,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
       const metodePayload = metodeBayarKasir.includes('QRIS')
         ? 'QRIS'
-        : metodeBayarKasir.includes('Transfer')
+        : isTransfer
         ? 'Transfer'
         : 'Tunai';
 
@@ -543,15 +567,16 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         santri_id: parseInt(selectedSantriId),
         metode_pembayaran: metodePayload,
         channel_pembayaran: metodeBayarKasir,
+        rekening_tujuan_id: isTransfer && selectedRek ? selectedRek.id : null,
         status_pembayaran: isPendingTransfer ? 'Pending' : 'Berhasil',
         items: itemsPayload
       });
 
       if (res.data?.success) {
         if (res.data?.data?.status_pembayaran === 'Pending') {
-          toastSuccess('Transfer Pending Tercatat', 'Belum masuk kas sebelum dikonfirmasi masuk.');
+          toastSuccess('Transfer Pending Tercatat');
         } else {
-          toastSuccess('Pembayaran Berhasil!', `Kuitansi: ${res.data.data?.kuitansi_nomor || 'Tersimpan'}`);
+          toastSuccess(`Pembayaran Berhasil! (${res.data.data?.kuitansi_nomor || 'Tersimpan'})`);
         }
         setSelectedPayMap({});
         await fetchSantriTagihan(selectedSantriId);
@@ -2179,6 +2204,46 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   )}
                 </select>
 
+                {metodeBayarKasir.includes('Transfer') && (
+                  rekeningTujuanList.length > 0 ? (
+                    <select
+                      value={selectedRekeningKasirId}
+                      onChange={(e) => setSelectedRekeningKasirId(e.target.value)}
+                      style={{
+                        padding: '9px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(52, 211, 153, 0.55)',
+                        background: 'rgba(6, 78, 59, 0.55)',
+                        color: '#ffffff',
+                        fontWeight: 700,
+                        fontSize: '0.8rem',
+                        maxWidth: '290px'
+                      }}
+                    >
+                      <option value="" style={{ color: '#0f172a' }}>-- Pilih Bank & Rekening Tujuan --</option>
+                      {rekeningTujuanList.map((r) => (
+                        <option key={r.id} value={String(r.id)} style={{ color: '#0f172a' }}>
+                          {r.nama_bank} • {r.nomor_rekening} (a.n. {r.atas_nama})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span
+                      style={{
+                        padding: '7px 11px',
+                        borderRadius: '8px',
+                        background: 'rgba(245, 158, 11, 0.2)',
+                        border: '1px solid rgba(251, 191, 36, 0.5)',
+                        color: '#fde68a',
+                        fontSize: '0.74rem',
+                        fontWeight: 700
+                      }}
+                    >
+                      Belum ada rekening aktif (Atur di Transfer Manual &amp; Rekening)
+                    </span>
+                  )
+                )}
+
                 <button
                   type="button"
                   onClick={() => setSelectedPayMap({})}
@@ -3405,6 +3470,14 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700, marginBottom: '3px' }}>STATUS</div>
                     <span className={`badge ${statusBadgeClass}`}>{trx.status_pembayaran}</span>
                   </div>
+                  {trx.rekening_tujuan_label && (
+                    <div style={{ gridColumn: '1 / -1', borderTop: '1px solid #e2e8f0', paddingTop: '8px' }}>
+                      <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700 }}>BANK &amp; REKENING TUJUAN</div>
+                      <div style={{ fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+                        {trx.rekening_tujuan_label}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {detailTrxModal.loading ? (
