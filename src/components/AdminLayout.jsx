@@ -43,7 +43,8 @@ import {
   PieChart,
   ShieldCheck,
   CheckCircle2,
-  FileCheck2
+  FileCheck2,
+  Scale
 } from 'lucide-react';
 import DashboardAdmin from '../views/admin/DashboardAdmin';
 import SantriView from '../views/admin/SantriView';
@@ -67,6 +68,7 @@ import RekapKategoriKeuanganView from '../views/keuangan/RekapKategoriKeuanganVi
 import StatusPembayaranSantriView from '../views/keuangan/StatusPembayaranSantriView';
 import PengecualianTagihanView from '../views/keuangan/PengecualianTagihanView';
 import TransferManualAdminView from '../views/keuangan/TransferManualAdminView';
+import SetoranKasDesktopView from '../views/keuangan/SetoranKasDesktopView';
 import PesanKomunikasiAdminView from '../views/admin/PesanKomunikasiAdminView';
 import KurikulumPengajianView from '../views/admin/KurikulumPengajianView';
 import LaporanPerkembanganAdminView from '../views/admin/LaporanPerkembanganAdminView';
@@ -89,7 +91,7 @@ export default function AdminLayout() {
   const isMasterTab = (tab) => ['master-santri', 'master-asrama', 'master-kelas', 'master-asatidz', 'master-materi', 'setting-shalat', 'setting-kegiatan', 'master-kegiatan'].includes(tab);
   const isSettingsTab = (tab) => ['master-device', 'manajemen-user', 'users', 'whatsapp-gateway', 'whatsapp', 'wa-broadcast', 'maintenance-setting', 'setting-maintenance', 'maintenance'].includes(tab);
   const isLaporanTab = (tab) => ['laporan-presensi'].includes(tab);
-  const isKeuanganTab = (tab) => ['keuangan-admin', 'keuangan', 'keuangan-kasir', 'keuangan-rekap', 'keuangan-spp', 'tagihan', 'buku-kas', 'kantong-kas', 'kantong-saldo', 'tabungan-santri', 'tabungan', 'laporan-infak', 'infak', 'rekap-kategori', 'status-pembayaran', 'pengecualian-tagihan', 'transfer-manual', 'approval-transfer'].includes(tab);
+  const isKeuanganTab = (tab) => ['keuangan-admin', 'keuangan', 'keuangan-kasir', 'keuangan-rekap', 'keuangan-spp', 'tagihan', 'buku-kas', 'kantong-kas', 'kantong-saldo', 'tabungan-santri', 'tabungan', 'laporan-infak', 'infak', 'rekap-kategori', 'status-pembayaran', 'pengecualian-tagihan', 'transfer-manual', 'approval-transfer', 'setoran-kas', 'setoran'].includes(tab);
 
   // Get initial tab from URL hash
   const getInitialTab = () => {
@@ -550,6 +552,12 @@ export default function AdminLayout() {
           return null;
         }
         return <TransferManualAdminView />;
+      case 'setoran-kas':
+      case 'setoran':
+        if (!canAccessKeuangan(currentUser)) {
+          return null;
+        }
+        return <SetoranKasDesktopView />;
       case 'pesan-komunikasi':
       case 'pesan-admin':
       case 'pesan':
@@ -915,6 +923,14 @@ export default function AdminLayout() {
                 >
                   <Wallet size={13} style={{ marginRight: '6px', color: '#0284c7' }} />
                   <span>Buku Kas &amp; Saldo</span>
+                </button>
+
+                <button 
+                  className={`nav-sublink ${activeTab === 'setoran-kas' || activeTab === 'setoran' ? 'active' : ''}`}
+                  onClick={() => handleTabClick('setoran-kas')}
+                >
+                  <Scale size={13} style={{ marginRight: '6px', color: '#0d9488' }} />
+                  <span>Setoran Kas &amp; Rekonsiliasi</span>
                 </button>
 
                 <button 

@@ -30,9 +30,11 @@ import {
   ArrowDownLeft,
   Heart,
   CheckCircle2,
+  Banknote,
 } from "lucide-react";
 import { showConfirm, toastSuccess } from "../../utils/alert.util";
 import OwnerLaporanKeuangan from "./OwnerLaporanKeuangan";
+import OwnerApprovalSetoran from "./OwnerApprovalSetoran";
 import OwnerLaporanPresensi from "./OwnerLaporanPresensi";
 import OwnerLaporanMengaji from "./OwnerLaporanMengaji";
 import OwnerLaporanPerkembangan from "./OwnerLaporanPerkembangan";
@@ -75,6 +77,7 @@ const menuLabelStyle = {
 const OWNER_TABS = new Set([
   "beranda",
   "keuangan",
+  "setoran",
   "presensi",
   "mengaji",
   "perkembangan",
@@ -108,6 +111,7 @@ export default function OwnerDashboardView({ onLogout }) {
   const [presensiFilter, setPresensiFilter] = useState("Semua");
   const [loadingSummary, setLoadingSummary] = useState(true);
   const [feedList, setFeedList] = useState([]);
+  const [pendingSetoranCount, setPendingSetoranCount] = useState(0);
 
   const handleOpenPresensiWithStatus = (status) => {
     setPresensiFilter(status);
@@ -208,16 +212,29 @@ export default function OwnerDashboardView({ onLogout }) {
     }
   };
 
+  const fetchPendingSetoran = async () => {
+    try {
+      const res = await axios.get("/api/keuangan/owner/setoran-kas", {
+        params: { status: "Menunggu Approval" },
+      });
+      if (res.data?.success && res.data.data?.summary) {
+        setPendingSetoranCount(Number(res.data.data.summary.menunggu_approval || 0));
+      }
+    } catch (e) {}
+  };
+
   useEffect(() => {
     fetchSummary();
     fetchFeed();
     fetchNotifikasi();
+    fetchPendingSetoran();
   }, []);
 
   useIdleResumeRefresh(() => {
     fetchSummary();
     fetchFeed();
     fetchNotifikasi();
+    fetchPendingSetoran();
   }, 60000);
 
   useEffect(() => {
@@ -1338,7 +1355,55 @@ export default function OwnerDashboardView({ onLogout }) {
               </div>
             </div>
 
-            {/* 3. SECTION MENU LAYANAN EKSEKUTIF (8 SQUIRCLE ICONS IN 2X4 GRID) */}
+            {/* 2.5 BANNER APPROVAL SETORAN KAS PENDING */}
+            {pendingSetoranCount > 0 && (
+              <div style={{ padding: "10px 14px 0" }}>
+                <div
+                  onClick={() => setActiveTab("setoran")}
+                  style={{
+                    background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
+                    border: "1.5px solid #f59e0b",
+                    borderRadius: "14px",
+                    padding: "10px 13px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    cursor: "pointer",
+                    boxShadow: "0 4px 12px rgba(245, 158, 11, 0.16)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: "36px",
+                        height: "36px",
+                        borderRadius: "11px",
+                        background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                        color: "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Banknote size={19} strokeWidth={2.4} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: "0.76rem", fontWeight: 800, color: "#92400e" }}>
+                        {pendingSetoranCount} Setoran Kas Menunggu Approval
+                      </div>
+                      <div style={{ fontSize: "0.66rem", color: "#b45309" }}>
+                        Tap untuk cek perbandingan sistem vs uang fisik &amp; approve
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight size={18} color="#b45309" style={{ flexShrink: 0 }} />
+                </div>
+              </div>
+            )}
+
+            {/* 3. SECTION MENU LAYANAN EKSEKUTIF (SQUIRCLE ICONS IN 4-COL GRID) */}
             <div style={{ padding: "0 14px", marginTop: "12px" }}>
               <div
                 style={{
@@ -1397,6 +1462,49 @@ export default function OwnerDashboardView({ onLogout }) {
                       <Wallet size={23} strokeWidth={2.3} color="#ffffff" />
                     </div>
                     <span style={menuLabelStyle}>Kas &amp; SPP</span>
+                  </div>
+
+                  {/* 1b. Approve Setoran Kas */}
+                  <div
+                    onClick={() => setActiveTab("setoran")}
+                    style={{ ...menuCardStyle, position: "relative" }}
+                  >
+                    <div
+                      style={{
+                        ...squircleIconStyle,
+                        position: "relative",
+                        background:
+                          "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                        boxShadow: "0 6px 16px -2px rgba(245, 158, 11, 0.38)",
+                      }}
+                    >
+                      <Banknote size={23} strokeWidth={2.3} color="#ffffff" />
+                      {pendingSetoranCount > 0 && (
+                        <span
+                          style={{
+                            position: "absolute",
+                            top: "-5px",
+                            right: "-5px",
+                            minWidth: "19px",
+                            height: "19px",
+                            padding: "0 4px",
+                            borderRadius: "99px",
+                            background: "#ef4444",
+                            color: "#ffffff",
+                            fontSize: "0.62rem",
+                            fontWeight: 900,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            border: "2px solid #ffffff",
+                            boxShadow: "0 2px 6px rgba(239,68,68,0.4)",
+                          }}
+                        >
+                          {pendingSetoranCount > 99 ? "99+" : pendingSetoranCount}
+                        </span>
+                      )}
+                    </div>
+                    <span style={menuLabelStyle}>Approve Setoran</span>
                   </div>
 
                   {/* 2. Berjamaah */}
@@ -1770,6 +1878,7 @@ export default function OwnerDashboardView({ onLogout }) {
                   }}
                 >
                   {activeTab === "keuangan" && "Laporan Keuangan"}
+                  {activeTab === "setoran" && "Approval Setoran Kas"}
                   {activeTab === "presensi" && "Laporan Presensi Berjamaah"}
                   {activeTab === "mengaji" && "Laporan Presensi Mengaji"}
                   {activeTab === "perkembangan" &&
@@ -1839,6 +1948,9 @@ export default function OwnerDashboardView({ onLogout }) {
               <div>
                 {activeTab === "keuangan" && (
                   <OwnerLaporanKeuangan onBackToHome={() => setActiveTab("beranda")} />
+                )}
+                {activeTab === "setoran" && (
+                  <OwnerApprovalSetoran onActionComplete={fetchPendingSetoran} />
                 )}
                 {activeTab === "presensi" && (
                   <OwnerLaporanPresensi initialStatus={presensiFilter} />

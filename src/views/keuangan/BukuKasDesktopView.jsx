@@ -731,9 +731,50 @@ export default function BukuKasDesktopView() {
                               </span>
                               <span style={{ fontSize: '0.68rem', color: '#64748b' }}>{item.jenis_transaksi}</span>
                             </div>
-                            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0f172a', marginTop: '3px' }}>
-                              {item.keterangan || '-'}
-                            </div>
+                            {(() => {
+                              const ketText = item.keterangan || '-';
+                              const isLongKet = ketText.length > 100;
+                              return (
+                                <>
+                                  <div
+                                    title={isLongKet ? ketText : undefined}
+                                    style={{
+                                      fontSize: '0.78rem',
+                                      fontWeight: 600,
+                                      color: '#0f172a',
+                                      marginTop: '3px',
+                                      display: '-webkit-box',
+                                      WebkitLineClamp: 2,
+                                      WebkitBoxOrient: 'vertical',
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      lineHeight: 1.4,
+                                      maxWidth: '460px'
+                                    }}
+                                  >
+                                    {ketText}
+                                  </div>
+                                  {isLongKet && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setDetailItem(item)}
+                                      style={{
+                                        marginTop: '3px',
+                                        padding: 0,
+                                        border: 'none',
+                                        background: 'transparent',
+                                        color: '#0284c7',
+                                        fontSize: '0.7rem',
+                                        fontWeight: 700,
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      Lihat selengkapnya →
+                                    </button>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </td>
                           <td className="td-center" style={{ fontSize: '0.74rem', fontWeight: 700, color: '#334155' }}>
                             {item.kantong_sumber && item.kantong_tujuan
@@ -1042,7 +1083,7 @@ export default function BukuKasDesktopView() {
           onClick={() => setDetailItem(null)}
         >
           <div
-            style={{ background: '#ffffff', borderRadius: '20px', maxWidth: '480px', width: '100%', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)' }}
+            style={{ background: '#ffffff', borderRadius: '20px', maxWidth: '540px', width: '100%', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ padding: '18px 22px', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1054,7 +1095,7 @@ export default function BukuKasDesktopView() {
                 <X size={16} />
               </button>
             </div>
-            <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem', background: '#ffffff' }}>
+            <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem', background: '#ffffff', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Tanggal:</span><strong>{formatDateId(detailItem.tanggal)}</strong></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Jenis:</span><strong>{detailItem.jenis_transaksi}</strong></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Kategori:</span><strong>{detailItem.kategori}</strong></div>
@@ -1065,8 +1106,8 @@ export default function BukuKasDesktopView() {
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Penanggung Jawab:</span><strong>{detailItem.penanggung_jawab || '-'}</strong></div>
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '10px', marginTop: '4px' }}>
-                <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700, marginBottom: '3px' }}>Keterangan:</div>
-                <div style={{ color: '#0f172a' }}>{detailItem.keterangan || '-'}</div>
+                <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700, marginBottom: '4px' }}>Keterangan:</div>
+                <div style={{ color: '#0f172a', maxHeight: '220px', overflowY: 'auto', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{detailItem.keterangan || '-'}</div>
               </div>
             </div>
           </div>

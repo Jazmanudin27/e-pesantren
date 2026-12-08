@@ -63,6 +63,14 @@ import {
   approveTransferManualAdmin,
   rejectTransferManualAdmin
 } from '../controllers/keuanganManual.controller.js';
+import {
+  hitungInputanSistemSetoran,
+  getSetoranKasList,
+  createSetoranKas,
+  approveSetoranKas,
+  rejectSetoranKas,
+  deleteSetoranKas
+} from '../controllers/keuanganSetoran.controller.js';
 
 const router = express.Router();
 
@@ -170,6 +178,21 @@ router.get('/admin/transfer-manual/list', getTransferManualListAdmin);
 router.get('/transfer-manual/list', getTransferManualListAdmin);
 router.post('/admin/transfer-manual/:id/approve', approveTransferManualAdmin);
 router.post('/admin/transfer-manual/:id/reject', rejectTransferManualAdmin);
+
+// Endpoint Setoran Kas & Rekonsiliasi Uang Fisik (Approval Owner di Mobile)
+router.get('/setoran-kas/hitung-sistem', hitungInputanSistemSetoran);
+router.get('/admin/setoran-kas/hitung-sistem', hitungInputanSistemSetoran);
+router.get('/setoran-kas', getSetoranKasList);
+router.get('/admin/setoran-kas', getSetoranKasList);
+router.get('/owner/setoran-kas', getSetoranKasList);
+router.post('/setoran-kas', createSetoranKas);
+router.post('/admin/setoran-kas', createSetoranKas);
+router.post('/setoran-kas/:id/approve', approveSetoranKas);
+router.post('/owner/setoran-kas/:id/approve', approveSetoranKas);
+router.post('/setoran-kas/:id/reject', rejectSetoranKas);
+router.post('/owner/setoran-kas/:id/reject', rejectSetoranKas);
+router.delete('/setoran-kas/:id', deleteSetoranKas);
+router.delete('/admin/setoran-kas/:id', deleteSetoranKas);
 
 export default router;
 
