@@ -21,7 +21,12 @@ import {
   Zap,
   History,
   CheckSquare,
-  Square
+  Square,
+  Eye,
+  EyeOff,
+  Lock,
+  KeyRound,
+  ShieldAlert
 } from 'lucide-react';
 import { toastSuccess, showError, showConfirm } from '../../utils/alert.util';
 import SearchableSelect from '../../components/SearchableSelect';
@@ -145,6 +150,104 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     apply_to_existing: true
   });
 
+  // Modal Detail Rincian Pos Pembayaran (Riwayat Santri & Log Transaksi)
+  const [detailTrxModal, setDetailTrxModal] = useState({
+    isOpen: false,
+    loading: false,
+    trx: null,
+    items: []
+  });
+
+  // State Keamanan PIN Hapus Tagihan
+  const [pinStatus, setPinStatus] = useState({ has_custom_pin: false });
+  const [deletePinModal, setDeletePinModal] = useState({
+    isOpen: false,
+    mode: 'single', // 'single' | 'all'
+    targetItem: null,
+    scope: 'belum_dibayar', // 'belum_dibayar' | 'semua' | 'filter'
+    pin: '',
+    showPin: false,
+    error: '',
+    submitting: false
+  });
+  const [pinSettingsModal, setPinSettingsModal] = useState({
+    isOpen: false,
+    pin_lama: '',
+    pin_baru: '',
+    konfirmasi_pin: '',
+    showPin: false,
+    error: '',
+    saving: false
+  });
+
+  const countItemDibayar = (str) => {
+    if (!str) return 0;
+    return String(str)
+      .split(/\),\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean).length;
+  };
+
+  const parseItemDibayarFallback = (str) => {
+    if (!str) return [];
+    return String(str)
+      .split(/\),\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const m = part.match(/^(.*)\s+\((Rp\s+[^)]+)\)?$/i);
+        if (m) {
+          return {
+            judul_tagihan: m[1].trim(),
+            nominal_text: m[2].trim(),
+            kategori: '',
+            periode_bulan: '',
+            status_tagihan_sekarang: ''
+          };
+        }
+        return {
+          judul_tagihan: part,
+          nominal_text: '-',
+          kategori: '',
+          periode_bulan: '',
+          status_tagihan_sekarang: ''
+        };
+      });
+  };
+
+  const handleOpenDetailRiwayat = async (trx) => {
+    if (!trx) return;
+    setDetailTrxModal({
+      isOpen: true,
+      loading: true,
+      trx,
+      items: []
+    });
+    try {
+      const res = await axios.get('/api/keuangan/wali/kuitansi', {
+        params: { transaksi_id: trx.id }
+      });
+      if (res.data?.success && res.data?.data) {
+        const apiItems = res.data.data.items || [];
+        setDetailTrxModal({
+          isOpen: true,
+          loading: false,
+          trx: { ...trx, ...(res.data.data.transaksi || {}) },
+          items: apiItems.length > 0 ? apiItems : parseItemDibayarFallback(trx.item_dibayar)
+        });
+        return;
+      }
+    } catch (err) {
+      // Fallback ke parsing ringkasan item_dibayar bila endpoint kuitansi gagal
+    }
+    setDetailTrxModal({
+      isOpen: true,
+      loading: false,
+      trx,
+      items: parseItemDibayarFallback(trx.item_dibayar)
+    });
+  };
+
   const formatRupiah = (val) => `Rp ${Math.round(parseFloat(val || 0)).toLocaleString('id-ID')}`;
 
   // Helper formatting angka ribuan (titik) untuk input nominal
@@ -175,10 +278,11 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   // Load Daftar Santri, Rekap Awal & Konfigurasi Siklus SPP
   const fetchInitialData = async () => {
     try {
-      const [resSantri, resRekap, resSiklus] = await Promise.all([
+      const [resSantri, resRekap, resSiklus, resPin] = await Promise.all([
         axios.get('/api/santri?all=true&limit=all').catch(() => ({ data: { data: [] } })),
         axios.get('/api/keuangan/admin/rekap').catch(() => ({ data: { data: {} } })),
-        axios.get('/api/keuangan/admin/siklus-spp').catch(() => ({ data: { success: false } }))
+        axios.get('/api/keuangan/admin/siklus-spp').catch(() => ({ data: { success: false } })),
+        axios.get('/api/keuangan/admin/pin-hapus/status').catch(() => ({ data: { success: false } }))
       ]);
 
       const sList = resSantri.data?.data || [];
@@ -199,6 +303,12 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
           tgl_terbit_spp: resSiklus.data.data.tgl_terbit_spp || 5,
           tgl_jatuh_tempo_spp: resSiklus.data.data.tgl_jatuh_tempo_spp || 10,
           apply_to_existing: true
+        });
+      }
+
+      if (resPin.data?.success && resPin.data?.data) {
+        setPinStatus({
+          has_custom_pin: Boolean(resPin.data.data.has_custom_pin)
         });
       }
     } catch (err) {
@@ -663,20 +773,127 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     }
   };
 
-  const handleDeleteTagihan = async (item) => {
-    const ok = await showConfirm(
-      'Hapus Tagihan?',
-      `Hapus tagihan "${item.judul_tagihan}" (${ item.periode_bulan || '-' })?`,
-      'Ya, Hapus'
-    );
-    if (!ok) return;
+  const handleDeleteTagihan = (item) => {
+    setDeletePinModal({
+      isOpen: true,
+      mode: 'single',
+      targetItem: item,
+      scope: 'belum_dibayar',
+      pin: '',
+      showPin: false,
+      error: '',
+      submitting: false
+    });
+  };
+
+  const handleOpenDeleteAllModal = () => {
+    setDeletePinModal({
+      isOpen: true,
+      mode: 'all',
+      targetItem: null,
+      scope: 'belum_dibayar',
+      pin: '',
+      showPin: false,
+      error: '',
+      submitting: false
+    });
+  };
+
+  const handleConfirmDeleteWithPin = async (e) => {
+    e?.preventDefault();
+    const cleanPin = String(deletePinModal.pin || '').trim();
+    if (cleanPin.length < 4) {
+      setDeletePinModal((prev) => ({
+        ...prev,
+        error: 'Masukkan minimal 4 digit PIN keamanan terlebih dahulu.'
+      }));
+      return;
+    }
+
+    setDeletePinModal((prev) => ({ ...prev, submitting: true, error: '' }));
     try {
-      await axios.delete(`/api/keuangan/admin/tagihan/${item.id}`);
-      toastSuccess('Dihapus!', 'Tagihan berhasil dihapus');
-      await fetchSantriTagihan(selectedSantriId);
+      let res;
+      if (deletePinModal.mode === 'single') {
+        res = await axios.delete(`/api/keuangan/admin/tagihan/${deletePinModal.targetItem.id}`, {
+          data: { pin: cleanPin },
+          headers: { 'X-Delete-Pin': cleanPin }
+        });
+      } else {
+        const payload = {
+          pin: cleanPin,
+          scope: deletePinModal.scope
+        };
+        if (deletePinModal.scope === 'filter') {
+          payload.ids = filteredSemuaTagihan.map((t) => t.id);
+        }
+        res = await axios.post('/api/keuangan/admin/tagihan/hapus-semua', payload);
+      }
+
+      setDeletePinModal({
+        isOpen: false,
+        mode: 'single',
+        targetItem: null,
+        scope: 'belum_dibayar',
+        pin: '',
+        showPin: false,
+        error: '',
+        submitting: false
+      });
+      toastSuccess(res?.data?.message || 'Tagihan berhasil dihapus');
+      if (selectedSantriId) await fetchSantriTagihan(selectedSantriId);
       await fetchRekap();
     } catch (err) {
-      showError('Gagal', err.response?.data?.message || err.message);
+      setDeletePinModal((prev) => ({
+        ...prev,
+        pin: '',
+        submitting: false,
+        error: err.response?.data?.message || err.message || 'Gagal menghapus tagihan'
+      }));
+    }
+  };
+
+  const handleSavePinSettings = async (e) => {
+    e?.preventDefault();
+    const pinLama = String(pinSettingsModal.pin_lama || '').trim();
+    const pinBaru = String(pinSettingsModal.pin_baru || '').trim();
+    const konfirmasi = String(pinSettingsModal.konfirmasi_pin || '').trim();
+
+    if (!pinLama) {
+      setPinSettingsModal((prev) => ({ ...prev, error: 'PIN saat ini wajib diisi.' }));
+      return;
+    }
+    if (!/^\d{4,8}$/.test(pinBaru)) {
+      setPinSettingsModal((prev) => ({ ...prev, error: 'PIN baru harus 4 sampai 8 digit angka.' }));
+      return;
+    }
+    if (pinBaru !== konfirmasi) {
+      setPinSettingsModal((prev) => ({ ...prev, error: 'Konfirmasi PIN baru tidak sama.' }));
+      return;
+    }
+
+    setPinSettingsModal((prev) => ({ ...prev, saving: true, error: '' }));
+    try {
+      await axios.post('/api/keuangan/admin/pin-hapus', {
+        pin_lama: pinLama,
+        pin_baru: pinBaru
+      });
+      setPinStatus({ has_custom_pin: true });
+      setPinSettingsModal({
+        isOpen: false,
+        pin_lama: '',
+        pin_baru: '',
+        konfirmasi_pin: '',
+        showPin: false,
+        error: '',
+        saving: false
+      });
+      toastSuccess('PIN keamanan hapus tagihan berhasil disimpan');
+    } catch (err) {
+      setPinSettingsModal((prev) => ({
+        ...prev,
+        saving: false,
+        error: err.response?.data?.message || err.message || 'Gagal menyimpan PIN'
+      }));
     }
   };
 
@@ -740,6 +957,17 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   const activeSantriObj =
     santriList.find((s) => String(s.id) === String(selectedSantriId)) || santriProfile || {};
   const totalUnpaidCount = tagihanBulanan.length + tagihanBebas.length;
+
+  const filteredSemuaTagihan = (dataRekap.semuaTagihan || []).filter((t) => {
+    if (!rekapSearch.trim()) return true;
+    const q = rekapSearch.toLowerCase();
+    return (
+      (t.nama_santri || '').toLowerCase().includes(q) ||
+      (t.nis || '').toLowerCase().includes(q) ||
+      (t.judul_tagihan || '').toLowerCase().includes(q) ||
+      (t.kode_tagihan || '').toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div style={{ paddingBottom: selectedIds.length > 0 ? '96px' : '24px' }}>
@@ -1504,8 +1732,8 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                             style={{ accentColor: '#0284c7', cursor: 'pointer' }}
                           />
                         </th>
-                        <th style={{ width: '220px' }}>POS PEMBAYARAN</th>
-                        <th>TIPE & PERIODE TAGIHAN</th>
+                        <th style={{ minWidth: '340px' }}>POS PEMBAYARAN</th>
+                        <th style={{ width: '240px' }}>TIPE & PERIODE TAGIHAN</th>
                         <th style={{ width: '140px', textAlign: 'right' }}>NOMINAL TAGIHAN</th>
                         <th style={{ width: '140px', textAlign: 'right' }}>SISA TAGIHAN</th>
                         <th style={{ width: '190px', textAlign: 'right' }}>NOMINAL BAYAR (RP)</th>
@@ -1684,8 +1912,8 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                             style={{ accentColor: '#d97706', cursor: 'pointer' }}
                           />
                         </th>
-                        <th style={{ width: '220px' }}>POS PEMBAYARAN</th>
-                        <th>TIPE & PERIODE TAGIHAN</th>
+                        <th style={{ minWidth: '340px' }}>POS PEMBAYARAN</th>
+                        <th style={{ width: '240px' }}>TIPE & PERIODE TAGIHAN</th>
                         <th style={{ width: '140px', textAlign: 'right' }}>NOMINAL TAGIHAN</th>
                         <th style={{ width: '140px', textAlign: 'right' }}>SISA TAGIHAN</th>
                         <th style={{ width: '190px', textAlign: 'right' }}>NOMINAL BAYAR (RP)</th>
@@ -1820,40 +2048,68 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   <tr>
                     <th className="td-center" style={{ width: '42px' }}>NO</th>
                     <th>NOMOR TRANSAKSI & KUITANSI</th>
-                    <th>RINCIAN POS YANG DIBAYAR</th>
                     <th className="td-center">METODE</th>
                     <th style={{ textAlign: 'right' }}>TOTAL DIBAYAR</th>
                     <th className="td-center">STATUS</th>
                     <th>TANGGAL BAYAR</th>
+                    <th className="td-center" style={{ width: '145px' }}>RINCIAN</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {riwayatSantri.map((r, idx) => (
-                    <tr key={r.id || idx}>
-                      <td className="td-center" style={{ fontWeight: 600, color: '#64748b' }}>{idx + 1}</td>
-                      <td>
-                        <div style={{ fontWeight: 800, color: '#0f172a' }}>{r.nomor_transaksi}</div>
-                        <div style={{ fontSize: '0.7rem', color: '#0284c7', fontWeight: 700 }}>
-                          Kuitansi: {r.kuitansi_nomor || '-'}
-                        </div>
-                      </td>
-                      <td style={{ fontSize: '0.78rem', color: '#334155' }}>
-                        {r.item_dibayar || r.keterangan || '-'}
-                      </td>
-                      <td className="td-center">
-                        <span className="badge badge-info">{r.channel_pembayaran || r.metode_pembayaran}</span>
-                      </td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>
-                        {formatRupiah(r.total_bayar)}
-                      </td>
-                      <td className="td-center">
-                        <span className="badge badge-success">{r.status_pembayaran}</span>
-                      </td>
-                      <td style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                        {r.tanggal_bayar ? new Date(r.tanggal_bayar).toLocaleString('id-ID') : '-'}
-                      </td>
-                    </tr>
-                  ))}
+                  {riwayatSantri.map((r, idx) => {
+                    const itemCount = countItemDibayar(r.item_dibayar);
+                    const statusBadgeClass =
+                      r.status_pembayaran === 'Berhasil'
+                        ? 'badge-success'
+                        : r.status_pembayaran === 'Pending'
+                        ? 'badge-warning'
+                        : 'badge-danger';
+                    return (
+                      <tr key={r.id || idx}>
+                        <td className="td-center" style={{ fontWeight: 600, color: '#64748b' }}>{idx + 1}</td>
+                        <td>
+                          <div style={{ fontWeight: 800, color: '#0f172a' }}>{r.nomor_transaksi}</div>
+                          <div style={{ fontSize: '0.7rem', color: '#0284c7', fontWeight: 700 }}>
+                            Kuitansi: {r.kuitansi_nomor || '-'}
+                          </div>
+                        </td>
+                        <td className="td-center">
+                          <span className="badge badge-info">{r.channel_pembayaran || r.metode_pembayaran}</span>
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>
+                          {formatRupiah(r.total_bayar)}
+                        </td>
+                        <td className="td-center">
+                          <span className={`badge ${statusBadgeClass}`}>{r.status_pembayaran}</span>
+                        </td>
+                        <td style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                          {r.tanggal_bayar ? new Date(r.tanggal_bayar).toLocaleString('id-ID') : '-'}
+                        </td>
+                        <td className="td-center">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDetailRiwayat(r)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              background: '#eff6ff',
+                              color: '#1d4ed8',
+                              border: '1px solid #bfdbfe',
+                              borderRadius: '8px',
+                              padding: '5px 10px',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <Eye size={13} />
+                            {itemCount > 0 ? `Detail (${itemCount} Pos)` : 'Lihat Detail'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {riwayatSantri.length === 0 && (
                     <tr>
                       <td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>
@@ -2028,8 +2284,11 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
             </button>
           </div>
 
-          <div className="filter-search-box">
-            <div className="filter-search-input">
+          <div
+            className="filter-search-box"
+            style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}
+          >
+            <div className="filter-search-input" style={{ flex: 1, minWidth: '240px' }}>
               <Search size={15} color="#94a3b8" />
               <input
                 type="text"
@@ -2038,6 +2297,61 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 onChange={(e) => setRekapSearch(e.target.value)}
               />
             </div>
+
+            {rekapTab === 'semua' && (
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPinSettingsModal({
+                      isOpen: true,
+                      pin_lama: '',
+                      pin_baru: '',
+                      konfirmasi_pin: '',
+                      showPin: false,
+                      error: '',
+                      saving: false
+                    })
+                  }
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '7px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#334155',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                  title="Atur atau Ubah PIN Keamanan Hapus Tagihan"
+                >
+                  <KeyRound size={13} /> Atur PIN Hapus
+                </button>
+                <button
+                  type="button"
+                  disabled={(dataRekap.semuaTagihan || []).length === 0}
+                  onClick={handleOpenDeleteAllModal}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '7px 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: (dataRekap.semuaTagihan || []).length === 0 ? '#fca5a5' : '#dc2626',
+                    color: '#ffffff',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    cursor: (dataRekap.semuaTagihan || []).length === 0 ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  <Trash2 size={13} /> Hapus Semua
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="table-container-card">
@@ -2057,17 +2371,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   </tr>
                 </thead>
                 <tbody>
-                  {(dataRekap.semuaTagihan || [])
-                    .filter((t) => {
-                      if (!rekapSearch.trim()) return true;
-                      const q = rekapSearch.toLowerCase();
-                      return (
-                        (t.nama_santri || '').toLowerCase().includes(q) ||
-                        (t.nis || '').toLowerCase().includes(q) ||
-                        (t.judul_tagihan || '').toLowerCase().includes(q)
-                      );
-                    })
-                    .map((item, idx) => (
+                  {filteredSemuaTagihan.map((item, idx) => (
                       <tr key={item.id || idx}>
                         <td className="td-center">{idx + 1}</td>
                         <td>
@@ -2164,6 +2468,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     <th style={{ textAlign: 'right' }}>TOTAL BAYAR</th>
                     <th>KUITANSI</th>
                     <th>TANGGAL BAYAR</th>
+                    <th className="td-center" style={{ width: '110px' }}>RINCIAN</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2179,6 +2484,27 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                       <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>{formatRupiah(trx.total_bayar)}</td>
                       <td><code>{trx.kuitansi_nomor || '-'}</code></td>
                       <td>{trx.tanggal_bayar ? new Date(trx.tanggal_bayar).toLocaleString('id-ID') : '-'}</td>
+                      <td className="td-center">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDetailRiwayat(trx)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            background: '#eff6ff',
+                            color: '#1d4ed8',
+                            border: '1px solid #bfdbfe',
+                            borderRadius: '8px',
+                            padding: '5px 10px',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <Eye size={13} /> Detail
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -2958,6 +3284,756 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL DETAIL RINCIAN POS PEMBAYARAN (RIWAYAT SANTRI & LOG TRANSAKSI)
+      ========================================================================= */}
+      {detailTrxModal.isOpen && detailTrxModal.trx && (() => {
+        const trx = detailTrxModal.trx;
+        const statusBadgeClass =
+          trx.status_pembayaran === 'Berhasil'
+            ? 'badge-success'
+            : trx.status_pembayaran === 'Pending'
+            ? 'badge-warning'
+            : 'badge-danger';
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 99999,
+              background: 'rgba(15, 23, 42, 0.72)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px'
+            }}
+            onClick={() => setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] })}
+          >
+            <div
+              style={{
+                background: '#ffffff',
+                borderRadius: '16px',
+                maxWidth: '720px',
+                width: '100%',
+                maxHeight: '90vh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)'
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                style={{
+                  padding: '16px 22px',
+                  background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+                  color: '#ffffff',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#ffffff' }}>
+                    Detail Rincian Pembayaran
+                  </h3>
+                  <div style={{ fontSize: '0.74rem', color: '#94a3b8', fontFamily: 'monospace', marginTop: '2px' }}>
+                    {trx.nomor_transaksi}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] })}
+                  style={{
+                    background: 'rgba(255,255,255,0.15)',
+                    border: 'none',
+                    color: '#ffffff',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div style={{ padding: '18px 22px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: '10px',
+                    fontSize: '0.78rem'
+                  }}
+                >
+                  <div>
+                    <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700 }}>SANTRI</div>
+                    <div style={{ fontWeight: 800, color: '#0f172a' }}>
+                      {trx.nama_santri || activeSantriObj?.nama_santri || '-'}
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                      NIS: {trx.nis || activeSantriObj?.nis || '-'}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700 }}>NO. KUITANSI &amp; METODE</div>
+                    <div style={{ fontWeight: 700, color: '#0284c7' }}>{trx.kuitansi_nomor || '-'}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#334155', fontWeight: 600 }}>
+                      {trx.channel_pembayaran || trx.metode_pembayaran || '-'}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700 }}>TANGGAL BAYAR</div>
+                    <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                      {trx.tanggal_bayar ? new Date(trx.tanggal_bayar).toLocaleString('id-ID') : '-'}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700, marginBottom: '3px' }}>STATUS</div>
+                    <span className={`badge ${statusBadgeClass}`}>{trx.status_pembayaran}</span>
+                  </div>
+                </div>
+
+                {detailTrxModal.loading ? (
+                  <div style={{ padding: '28px', textAlign: 'center', color: '#64748b', fontSize: '0.82rem' }}>
+                    <RotateCw size={20} className="animate-spin" style={{ margin: '0 auto 8px' }} />
+                    <div>Memuat rincian pos pembayaran...</div>
+                  </div>
+                ) : detailTrxModal.items.length === 0 ? (
+                  <div
+                    style={{
+                      padding: '16px',
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '10px',
+                      fontSize: '0.8rem',
+                      color: '#475569'
+                    }}
+                  >
+                    {trx.keterangan || 'Tidak ada rincian pos tercatat.'}
+                  </div>
+                ) : (
+                  <div className="table-container-card" style={{ border: '1px solid #e2e8f0' }}>
+                    <table className="data-table" style={{ fontSize: '0.76rem' }}>
+                      <thead>
+                        <tr>
+                          <th className="td-center" style={{ width: '40px' }}>NO</th>
+                          <th>POS PEMBAYARAN</th>
+                          <th className="td-center">KATEGORI</th>
+                          <th className="td-center">STATUS</th>
+                          <th style={{ textAlign: 'right', width: '130px' }}>NOMINAL</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detailTrxModal.items.map((item, i) => (
+                          <tr key={i}>
+                            <td className="td-center" style={{ color: '#64748b', fontWeight: 600 }}>{i + 1}</td>
+                            <td>
+                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.judul_tagihan || '-'}</div>
+                              {item.periode_bulan && (
+                                <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Periode: {item.periode_bulan}</div>
+                              )}
+                            </td>
+                            <td className="td-center">
+                              {item.kategori ? (
+                                <span className="badge badge-info">{item.kategori}</span>
+                              ) : (
+                                <span style={{ color: '#94a3b8' }}>-</span>
+                              )}
+                            </td>
+                            <td className="td-center">
+                              {item.status_tagihan_sekarang ? (
+                                <span
+                                  className={`badge ${
+                                    item.status_tagihan_sekarang === 'Lunas' ? 'badge-success' : 'badge-warning'
+                                  }`}
+                                >
+                                  {item.status_tagihan_sekarang}
+                                </span>
+                              ) : (
+                                <span style={{ color: '#94a3b8' }}>-</span>
+                              )}
+                            </td>
+                            <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>
+                              {item.nominal_alokasi !== undefined ? formatRupiah(item.nominal_alokasi) : item.nominal_text || '-'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div
+                style={{
+                  padding: '14px 22px',
+                  background: '#f8fafc',
+                  borderTop: '1px solid #e2e8f0',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px'
+                }}
+              >
+                <div style={{ fontSize: '0.8rem', color: '#334155', fontWeight: 700 }}>
+                  {detailTrxModal.items.length} Pos Dibayar •{' '}
+                  <span style={{ color: '#059669', fontWeight: 800, fontSize: '0.92rem' }}>
+                    Total: {formatRupiah(trx.total_bayar)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] })}
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* =========================================================================
+          MODAL VERIFIKASI PIN HAPUS TAGIHAN (SATUAN / HAPUS SEMUA)
+      ========================================================================= */}
+      {deletePinModal.isOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99999,
+            background: 'rgba(15, 23, 42, 0.78)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+          onClick={() => !deletePinModal.submitting && setDeletePinModal((prev) => ({ ...prev, isOpen: false }))}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '16px',
+              maxWidth: '480px',
+              width: '100%',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                padding: '16px 20px',
+                background: 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)',
+                color: '#ffffff',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <ShieldAlert size={18} />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#ffffff' }}>
+                    {deletePinModal.mode === 'all' ? 'Hapus Massal Tagihan Santri' : 'Konfirmasi Hapus Tagihan'}
+                  </h3>
+                  <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.85)' }}>
+                    Verifikasi PIN keamanan wajib sebelum menghapus data
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletePinModal.submitting}
+                onClick={() => setDeletePinModal((prev) => ({ ...prev, isOpen: false }))}
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  border: 'none',
+                  color: '#ffffff',
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '50%',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmDeleteWithPin}>
+              <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px', background: '#ffffff' }}>
+                {deletePinModal.mode === 'single' && deletePinModal.targetItem ? (
+                  <div
+                    style={{
+                      background: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      borderRadius: '10px',
+                      padding: '11px 13px',
+                      fontSize: '0.78rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px'
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, color: '#991b1b' }}>
+                      {deletePinModal.targetItem.nama_santri || '-'} ({deletePinModal.targetItem.nis || '-'})
+                    </div>
+                    <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                      {deletePinModal.targetItem.judul_tagihan}
+                    </div>
+                    <div style={{ color: '#475569', fontSize: '0.72rem' }}>
+                      Periode: {deletePinModal.targetItem.periode_bulan || '-'} • Nominal:{' '}
+                      <strong>{formatRupiah(deletePinModal.targetItem.total_tagihan)}</strong> • Status:{' '}
+                      <strong>{deletePinModal.targetItem.status}</strong>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#1e293b' }}>
+                      Pilih Cakupan Penghapusan:
+                    </div>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '8px',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: `1.5px solid ${deletePinModal.scope === 'belum_dibayar' ? '#dc2626' : '#e2e8f0'}`,
+                        background: deletePinModal.scope === 'belum_dibayar' ? '#fef2f2' : '#f8fafc',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="deleteAllScope"
+                        checked={deletePinModal.scope === 'belum_dibayar'}
+                        onChange={() => setDeletePinModal((prev) => ({ ...prev, scope: 'belum_dibayar' }))}
+                        style={{ marginTop: '2px', accentColor: '#dc2626' }}
+                      />
+                      <div>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
+                          Hanya Tagihan Belum Dibayar
+                        </div>
+                        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                          Aman — tagihan Lunas/Cicilan tetap tersimpan di database.
+                        </div>
+                      </div>
+                    </label>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '8px',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: `1.5px solid ${deletePinModal.scope === 'semua' ? '#dc2626' : '#e2e8f0'}`,
+                        background: deletePinModal.scope === 'semua' ? '#fef2f2' : '#f8fafc',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="deleteAllScope"
+                        checked={deletePinModal.scope === 'semua'}
+                        onChange={() => setDeletePinModal((prev) => ({ ...prev, scope: 'semua' }))}
+                        style={{ marginTop: '2px', accentColor: '#dc2626' }}
+                      />
+                      <div>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#991b1b' }}>
+                          Hapus SEMUA Tagihan di Database
+                        </div>
+                        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                          Menghapus seluruh data tagihan termasuk yang sudah dibayar.
+                        </div>
+                      </div>
+                    </label>
+
+                    {rekapSearch.trim() && filteredSemuaTagihan.length > 0 && (
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '8px',
+                          padding: '10px 12px',
+                          borderRadius: '10px',
+                          border: `1.5px solid ${deletePinModal.scope === 'filter' ? '#dc2626' : '#e2e8f0'}`,
+                          background: deletePinModal.scope === 'filter' ? '#fef2f2' : '#f8fafc',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <input
+                          type="radio"
+                          name="deleteAllScope"
+                          checked={deletePinModal.scope === 'filter'}
+                          onChange={() => setDeletePinModal((prev) => ({ ...prev, scope: 'filter' }))}
+                          style={{ marginTop: '2px', accentColor: '#dc2626' }}
+                        />
+                        <div>
+                          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
+                            Hanya Hasil Pencarian "{rekapSearch}" ({filteredSemuaTagihan.length} Tagihan)
+                          </div>
+                          <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                            Menghapus tagihan yang sedang tampil di tabel hasil filter.
+                          </div>
+                        </div>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#1e293b', marginBottom: '6px' }}>
+                    Masukkan PIN Keamanan <span style={{ color: '#dc2626' }}>*</span>
+                  </label>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type={deletePinModal.showPin ? 'text' : 'password'}
+                      inputMode="numeric"
+                      maxLength={8}
+                      autoFocus
+                      value={deletePinModal.pin}
+                      onChange={(e) =>
+                        setDeletePinModal((prev) => ({
+                          ...prev,
+                          pin: e.target.value.replace(/\D/g, ''),
+                          error: ''
+                        }))
+                      }
+                      placeholder="Masukkan 4-8 digit PIN..."
+                      style={{
+                        width: '100%',
+                        padding: '10px 40px 10px 12px',
+                        borderRadius: '10px',
+                        border: '1.5px solid #cbd5e1',
+                        fontSize: '0.92rem',
+                        fontWeight: 800,
+                        letterSpacing: '0.18em',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDeletePinModal((prev) => ({ ...prev, showPin: !prev.showPin }))}
+                      style={{
+                        position: 'absolute',
+                        right: '10px',
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#64748b',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center'
+                      }}
+                    >
+                      {deletePinModal.showPin ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                {!pinStatus.has_custom_pin && (
+                  <div
+                    style={{
+                      background: '#fffbeb',
+                      border: '1px solid #fde68a',
+                      borderRadius: '8px',
+                      padding: '8px 10px',
+                      fontSize: '0.72rem',
+                      color: '#92400e',
+                      fontWeight: 600
+                    }}
+                  >
+                    PIN default awal: <strong>123456</strong>. Klik "Ubah PIN" untuk mengganti PIN keamanan.
+                  </div>
+                )}
+
+                {deletePinModal.error && (
+                  <div
+                    style={{
+                      background: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      borderRadius: '8px',
+                      padding: '8px 10px',
+                      fontSize: '0.74rem',
+                      color: '#dc2626',
+                      fontWeight: 700
+                    }}
+                  >
+                    {deletePinModal.error}
+                  </div>
+                )}
+              </div>
+
+              <div
+                style={{
+                  padding: '12px 20px',
+                  background: '#f8fafc',
+                  borderTop: '1px solid #e2e8f0',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeletePinModal((prev) => ({ ...prev, isOpen: false }));
+                    setPinSettingsModal({
+                      isOpen: true,
+                      pin_lama: '',
+                      pin_baru: '',
+                      konfirmasi_pin: '',
+                      showPin: false,
+                      error: '',
+                      saving: false
+                    });
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#0284c7',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: '4px 2px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  <KeyRound size={13} /> Ubah PIN
+                </button>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={deletePinModal.submitting}
+                    onClick={() => setDeletePinModal((prev) => ({ ...prev, isOpen: false }))}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={deletePinModal.submitting}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 14px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: '#dc2626',
+                      color: '#ffffff',
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      cursor: deletePinModal.submitting ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    {deletePinModal.submitting ? 'Menghapus...' : 'Verifikasi PIN & Hapus'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL ATUR / UBAH PIN KEAMANAN HAPUS TAGIHAN
+      ========================================================================= */}
+      {pinSettingsModal.isOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99999,
+            background: 'rgba(15, 23, 42, 0.78)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+          onClick={() => !pinSettingsModal.saving && setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '16px',
+              maxWidth: '440px',
+              width: '100%',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                padding: '16px 20px',
+                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+                color: '#ffffff',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Lock size={17} />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#ffffff' }}>
+                    Atur PIN Keamanan Hapus Tagihan
+                  </h3>
+                  <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
+                    {pinStatus.has_custom_pin ? 'Gunakan PIN saat ini untuk mengubah PIN baru' : 'PIN awal default adalah 123456'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={pinSettingsModal.saving}
+                onClick={() => setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))}
+                style={{
+                  background: 'rgba(255,255,255,0.15)',
+                  border: 'none',
+                  color: '#ffffff',
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '50%',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePinSettings}>
+              <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px', background: '#ffffff' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#1e293b', marginBottom: '5px' }}>
+                    PIN Saat Ini <span style={{ color: '#dc2626' }}>*</span>
+                  </label>
+                  <input
+                    type={pinSettingsModal.showPin ? 'text' : 'password'}
+                    inputMode="numeric"
+                    maxLength={8}
+                    autoFocus
+                    value={pinSettingsModal.pin_lama}
+                    onChange={(e) =>
+                      setPinSettingsModal((prev) => ({ ...prev, pin_lama: e.target.value.replace(/\D/g, ''), error: '' }))
+                    }
+                    placeholder={pinStatus.has_custom_pin ? 'Masukkan PIN saat ini' : 'Default: 123456'}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', fontWeight: 700, boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#1e293b', marginBottom: '5px' }}>
+                    PIN Baru (4–8 digit angka) <span style={{ color: '#dc2626' }}>*</span>
+                  </label>
+                  <input
+                    type={pinSettingsModal.showPin ? 'text' : 'password'}
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={pinSettingsModal.pin_baru}
+                    onChange={(e) =>
+                      setPinSettingsModal((prev) => ({ ...prev, pin_baru: e.target.value.replace(/\D/g, ''), error: '' }))
+                    }
+                    placeholder="Contoh: 258014"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', fontWeight: 700, boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#1e293b', marginBottom: '5px' }}>
+                    Konfirmasi PIN Baru <span style={{ color: '#dc2626' }}>*</span>
+                  </label>
+                  <input
+                    type={pinSettingsModal.showPin ? 'text' : 'password'}
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={pinSettingsModal.konfirmasi_pin}
+                    onChange={(e) =>
+                      setPinSettingsModal((prev) => ({ ...prev, konfirmasi_pin: e.target.value.replace(/\D/g, ''), error: '' }))
+                    }
+                    placeholder="Ulangi PIN baru"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', fontWeight: 700, boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', color: '#475569', cursor: 'pointer', userSelect: 'none' }}>
+                  <input
+                    type="checkbox"
+                    checked={pinSettingsModal.showPin}
+                    onChange={(e) => setPinSettingsModal((prev) => ({ ...prev, showPin: e.target.checked }))}
+                  />
+                  Tampilkan angka PIN
+                </label>
+
+                {pinSettingsModal.error && (
+                  <div
+                    style={{
+                      background: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      borderRadius: '8px',
+                      padding: '8px 10px',
+                      fontSize: '0.74rem',
+                      color: '#dc2626',
+                      fontWeight: 700
+                    }}
+                  >
+                    {pinSettingsModal.error}
+                  </div>
+                )}
+              </div>
+
+              <div
+                style={{
+                  padding: '12px 20px',
+                  background: '#f8fafc',
+                  borderTop: '1px solid #e2e8f0',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: '8px'
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={pinSettingsModal.saving}
+                  onClick={() => setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))}
+                >
+                  Batal
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={pinSettingsModal.saving}>
+                  <Save size={14} /> {pinSettingsModal.saving ? 'Menyimpan...' : 'Simpan PIN'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

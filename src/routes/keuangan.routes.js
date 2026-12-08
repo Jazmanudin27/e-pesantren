@@ -13,6 +13,9 @@ import {
   createTagihanAdmin,
   updateTagihanAdmin,
   deleteTagihanAdmin,
+  deleteAllTagihanAdmin,
+  getPinHapusStatus,
+  updatePinHapusTagihan,
   createKomponenAdmin,
   updateKomponenAdmin,
   deleteKomponenAdmin,
@@ -98,6 +101,9 @@ router.get('/admin/siklus-spp', getSiklusSpp);
 router.post('/admin/siklus-spp', updateSiklusSpp);
 router.post('/admin/tagihan', createTagihanAdmin);
 router.put('/admin/tagihan/:id', updateTagihanAdmin);
+router.get('/admin/pin-hapus/status', getPinHapusStatus);
+router.post('/admin/pin-hapus', updatePinHapusTagihan);
+router.post('/admin/tagihan/hapus-semua', deleteAllTagihanAdmin);
 router.delete('/admin/tagihan/:id', deleteTagihanAdmin);
 router.delete('/tagihan/:id', deleteTagihanAdmin);
 router.post('/admin/generate-auto', generateAutoTagihanAdmin);

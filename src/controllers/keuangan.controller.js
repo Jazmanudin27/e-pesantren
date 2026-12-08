@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import pool from '../config/database.js';
 import { sendSuccess, sendError } from '../utils/response.util.js';
 import { canAccessKeuangan } from '../utils/authRole.util.js';
@@ -37,7 +38,8 @@ export const ensureSiklusSppTable = async () => {
       'ALTER TABLE keuangan_siklus_spp ADD COLUMN auto_settlement_midtrans_hari INT NOT NULL DEFAULT 1',
       'ALTER TABLE keuangan_siklus_spp ADD COLUMN biaya_admin_midtrans_va INT NOT NULL DEFAULT 4440',
       'ALTER TABLE keuangan_siklus_spp ADD COLUMN biaya_admin_midtrans_qris_persen DECIMAL(5,2) NOT NULL DEFAULT 0.78',
-      'ALTER TABLE keuangan_siklus_spp ADD COLUMN bebankan_fee_midtrans_ortu TINYINT(1) NOT NULL DEFAULT 1'
+      'ALTER TABLE keuangan_siklus_spp ADD COLUMN bebankan_fee_midtrans_ortu TINYINT(1) NOT NULL DEFAULT 1',
+      'ALTER TABLE keuangan_siklus_spp ADD COLUMN pin_hapus_tagihan_hash VARCHAR(255) NULL DEFAULT NULL'
     ];
     for (const sql of altersSiklus) {
       try {
@@ -75,6 +77,28 @@ export const ensureSiklusSppTable = async () => {
   } catch (err) {
     console.warn('[SIKLUS SPP DB INIT NOTICE]', err.message);
   }
+};
+
+const DEFAULT_PIN_HAPUS_TAGIHAN = '123456';
+
+const hashPinHapus = (pin) =>
+  crypto.createHash('sha256').update(`nwf-epesantren-pin-v1:${String(pin || '').trim()}`).digest('hex');
+
+const getPinHapusState = async () => {
+  await ensureSiklusSppTable();
+  const [rows] = await pool.query('SELECT pin_hapus_tagihan_hash FROM keuangan_siklus_spp WHERE id = 1 LIMIT 1');
+  const storedHash = rows?.[0]?.pin_hapus_tagihan_hash || null;
+  return {
+    has_custom_pin: Boolean(storedHash),
+    expected_hash: storedHash || hashPinHapus(DEFAULT_PIN_HAPUS_TAGIHAN)
+  };
+};
+
+const verifyPinHapus = async (rawPin) => {
+  const clean = String(rawPin || '').trim();
+  if (!clean) return false;
+  const { expected_hash } = await getPinHapusState();
+  return hashPinHapus(clean) === expected_hash;
 };
 
 const normalizeMetodePembayaran = (rawMetode = '', rawChannel = '') => {
@@ -602,13 +626,21 @@ export const getSiklusSppData = async () => {
   await ensureSiklusSppTable();
   try {
     const [rows] = await pool.query('SELECT * FROM keuangan_siklus_spp WHERE id = 1 LIMIT 1');
-    return rows[0] || {
+    if (rows && rows.length > 0) {
+      const { pin_hapus_tagihan_hash, ...safeRow } = rows[0];
+      return {
+        ...safeRow,
+        has_custom_pin_hapus: Boolean(pin_hapus_tagihan_hash)
+      };
+    }
+    return {
       tgl_terbit_spp: 5,
       tgl_jatuh_tempo_spp: 10,
       auto_settlement_midtrans_hari: 1,
       biaya_admin_midtrans_va: 4440,
       biaya_admin_midtrans_qris_persen: 0.78,
-      bebankan_fee_midtrans_ortu: 1
+      bebankan_fee_midtrans_ortu: 1,
+      has_custom_pin_hapus: false
     };
   } catch (e) {
     return {
@@ -617,7 +649,8 @@ export const getSiklusSppData = async () => {
       auto_settlement_midtrans_hari: 1,
       biaya_admin_midtrans_va: 4440,
       biaya_admin_midtrans_qris_persen: 0.78,
-      bebankan_fee_midtrans_ortu: 1
+      bebankan_fee_midtrans_ortu: 1,
+      has_custom_pin_hapus: false
     };
   }
 };
@@ -715,6 +748,55 @@ export const updateSiklusSpp = async (req, res) => {
     return sendError(res, `Gagal menyimpan pengaturan keuangan: ${err.message}`, 500);
   } finally {
     connection.release();
+  }
+};
+
+/**
+ * GET /api/keuangan/admin/pin-hapus/status
+ * Status PIN keamanan hapus tagihan (tidak mengembalikan hash)
+ */
+export const getPinHapusStatus = async (req, res) => {
+  try {
+    const { has_custom_pin } = await getPinHapusState();
+    return sendSuccess(res, 'Status PIN keamanan berhasil dimuat', { has_custom_pin });
+  } catch (err) {
+    return sendError(res, `Gagal memuat status PIN: ${err.message}`, 500);
+  }
+};
+
+/**
+ * POST /api/keuangan/admin/pin-hapus
+ * Mengatur atau mengubah PIN keamanan hapus tagihan
+ */
+export const updatePinHapusTagihan = async (req, res) => {
+  try {
+    if (req.user && !canAccessKeuangan(req.user)) {
+      return sendError(res, 'Akses ditolak', 403);
+    }
+
+    const { pin_lama, pin_baru } = req.body || {};
+    const cleanNewPin = String(pin_baru || '').trim();
+
+    if (!/^\d{4,8}$/.test(cleanNewPin)) {
+      return sendError(res, 'PIN baru harus berupa 4 sampai 8 digit angka', 400);
+    }
+
+    const isOldValid = await verifyPinHapus(pin_lama);
+    if (!isOldValid) {
+      return sendError(res, 'PIN lama tidak sesuai', 403);
+    }
+
+    const newHash = hashPinHapus(cleanNewPin);
+    await pool.query(
+      'UPDATE keuangan_siklus_spp SET pin_hapus_tagihan_hash = ?, updated_at = NOW() WHERE id = 1',
+      [newHash]
+    );
+
+    return sendSuccess(res, 'PIN keamanan hapus tagihan berhasil diperbarui', {
+      has_custom_pin: true
+    });
+  } catch (err) {
+    return sendError(res, `Gagal memperbarui PIN keamanan: ${err.message}`, 500);
   }
 };
 
@@ -2356,15 +2438,100 @@ export const updateTagihanAdmin = async (req, res) => {
 };
 
 /**
- * Admin: Hapus Tagihan Santri
+ * Admin: Hapus Tagihan Santri (Wajib Verifikasi PIN Keamanan)
  */
 export const deleteTagihanAdmin = async (req, res) => {
+  const connection = await pool.getConnection();
   try {
+    if (req.user && !canAccessKeuangan(req.user)) {
+      return sendError(res, 'Akses ditolak', 403);
+    }
+
     const { id } = req.params;
-    await pool.query('DELETE FROM keuangan_tagihan WHERE id = ?', [id]);
-    return sendSuccess(res, 'Tagihan berhasil dihapus');
+    const pin = req.body?.pin || req.headers['x-delete-pin'] || req.query?.pin;
+    if (!pin) {
+      return sendError(res, 'PIN keamanan wajib dimasukkan untuk menghapus tagihan', 400);
+    }
+    if (!(await verifyPinHapus(pin))) {
+      return sendError(res, 'PIN keamanan salah! Penghapusan tagihan ditolak.', 403);
+    }
+
+    await connection.beginTransaction();
+    await connection.query('DELETE FROM keuangan_transaksi_detail WHERE tagihan_id = ?', [id]);
+    const [delRes] = await connection.query('DELETE FROM keuangan_tagihan WHERE id = ?', [id]);
+    await connection.commit();
+
+    return sendSuccess(res, 'Tagihan berhasil dihapus', {
+      deleted_count: delRes.affectedRows || 0
+    });
   } catch (err) {
+    await connection.rollback();
     return sendError(res, `Gagal menghapus tagihan: ${err.message}`, 500);
+  } finally {
+    connection.release();
+  }
+};
+
+/**
+ * Admin: Hapus Tagihan Massal / Hapus Semua (Wajib Verifikasi PIN Keamanan)
+ */
+export const deleteAllTagihanAdmin = async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    if (req.user && !canAccessKeuangan(req.user)) {
+      return sendError(res, 'Akses ditolak', 403);
+    }
+
+    const { pin, scope = 'belum_dibayar', ids = [] } = req.body || {};
+    if (!pin) {
+      return sendError(res, 'PIN keamanan wajib dimasukkan untuk menghapus tagihan', 400);
+    }
+    if (!(await verifyPinHapus(pin))) {
+      return sendError(res, 'PIN keamanan salah! Penghapusan massal ditolak.', 403);
+    }
+
+    await connection.beginTransaction();
+    let deletedCount = 0;
+
+    if (scope === 'filter') {
+      const cleanIds = Array.isArray(ids)
+        ? [...new Set(ids.map((v) => parseInt(v, 10)).filter((v) => Number.isInteger(v) && v > 0))]
+        : [];
+      if (cleanIds.length === 0) {
+        await connection.rollback();
+        return sendError(res, 'Tidak ada tagihan yang dipilih untuk dihapus', 400);
+      }
+      const ph = cleanIds.map(() => '?').join(',');
+      await connection.query(`DELETE FROM keuangan_transaksi_detail WHERE tagihan_id IN (${ph})`, cleanIds);
+      const [delRes] = await connection.query(`DELETE FROM keuangan_tagihan WHERE id IN (${ph})`, cleanIds);
+      deletedCount = delRes.affectedRows || 0;
+    } else if (scope === 'semua') {
+      await connection.query('DELETE FROM keuangan_transaksi_detail');
+      const [delRes] = await connection.query('DELETE FROM keuangan_tagihan');
+      deletedCount = delRes.affectedRows || 0;
+    } else {
+      await connection.query(`
+        DELETE d FROM keuangan_transaksi_detail d
+        JOIN keuangan_tagihan t ON d.tagihan_id = t.id
+        WHERE COALESCE(t.sudah_dibayar, 0) <= 0 AND t.status != 'Lunas'
+      `);
+      const [delRes] = await connection.query(`
+        DELETE FROM keuangan_tagihan
+        WHERE COALESCE(sudah_dibayar, 0) <= 0 AND status != 'Lunas'
+      `);
+      deletedCount = delRes.affectedRows || 0;
+    }
+
+    await connection.commit();
+    return sendSuccess(res, `${deletedCount} tagihan berhasil dihapus.`, {
+      deleted_count: deletedCount,
+      scope
+    });
+  } catch (err) {
+    await connection.rollback();
+    return sendError(res, `Gagal menghapus tagihan massal: ${err.message}`, 500);
+  } finally {
+    connection.release();
   }
 };
 
