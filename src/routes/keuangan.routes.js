@@ -38,10 +38,6 @@ import {
   updateTransaksiTunaiBukuKas
 } from '../controllers/keuangan.controller.js';
 import {
-  getPengecualianTagihanList,
-  createPengecualianTagihan,
-  updatePengecualianTagihan,
-  deletePengecualianTagihan,
   getKomponenAlokasiList,
   saveKomponenAlokasi,
   deleteKomponenAlokasi,
@@ -155,12 +151,6 @@ router.delete('/admin/komponen-alokasi/:id', deleteKomponenAlokasi);
 // Endpoint Poin 7: Filter Status Pembayaran Santri (Sudah Membayar vs Belum Membayar)
 router.get('/admin/status-pembayaran', getStatusPembayaranSantri);
 router.get('/status-pembayaran', getStatusPembayaranSantri);
-
-// Endpoint Poin 8: Fitur Pengecualian Tagihan Santri (Yatim / Beasiswa / Pembebasan)
-router.get('/admin/pengecualian', getPengecualianTagihanList);
-router.post('/admin/pengecualian', createPengecualianTagihan);
-router.put('/admin/pengecualian/:id', updatePengecualianTagihan);
-router.delete('/admin/pengecualian/:id', deletePengecualianTagihan);
 
 // Endpoint Transfer Bank Manual (Multi-Rekening + Upload Bukti + Approval Admin)
 router.get('/transfer-manual/config', getTransferManualConfig);

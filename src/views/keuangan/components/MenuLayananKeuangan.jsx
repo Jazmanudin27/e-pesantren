@@ -9,8 +9,7 @@ import {
   Sparkles,
   Landmark,
   PieChart,
-  CheckCircle2,
-  ShieldCheck
+  CheckCircle2
 } from 'lucide-react';
 
 const squircleIconStyle = {
@@ -109,13 +108,6 @@ export default function MenuLayananKeuangan({
       gradient: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
       shadow: '0 6px 16px -2px rgba(2, 132, 199, 0.38)',
       icon: <CheckCircle2 size={22} strokeWidth={2.3} color="#ffffff" />
-    },
-    {
-      id: 'pengecualian-tagihan',
-      name: 'Pengecualian',
-      gradient: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
-      shadow: '0 6px 16px -2px rgba(139, 92, 246, 0.38)',
-      icon: <ShieldCheck size={22} strokeWidth={2.3} color="#ffffff" />
     },
     {
       id: 'transfer-manual',

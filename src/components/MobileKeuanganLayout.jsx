@@ -32,7 +32,6 @@ import BukuKasView from '../views/keuangan/BukuKasView';
 import TunggakanSppView from '../views/keuangan/TunggakanSppView';
 import RekapKategoriKeuanganView from '../views/keuangan/RekapKategoriKeuanganView';
 import StatusPembayaranSantriView from '../views/keuangan/StatusPembayaranSantriView';
-import PengecualianTagihanView from '../views/keuangan/PengecualianTagihanView';
 import TransferManualAdminView from '../views/keuangan/TransferManualAdminView';
 import WhatsAppGatewayView from '../views/admin/WhatsAppGatewayView';
 
@@ -152,12 +151,6 @@ export default function MobileKeuanganLayout() {
             <StatusPembayaranSantriView />
           </div>
         );
-      case 'pengecualian-tagihan':
-        return (
-          <div style={{ padding: '0 12px 24px' }}>
-            <PengecualianTagihanView />
-          </div>
-        );
       case 'transfer-manual':
       case 'approval-transfer':
         return (
@@ -216,8 +209,6 @@ export default function MobileKeuanganLayout() {
         return 'Rekap Pemasukan Kategori';
       case 'status-pembayaran':
         return 'Status Pembayaran Santri';
-      case 'pengecualian-tagihan':
-        return 'Pengecualian Tagihan Santri';
       case 'transfer-manual':
       case 'approval-transfer':
         return 'Approval Transfer Manual';

@@ -2105,7 +2105,6 @@ export default function MobileKeuangan({ initialSubTab = 'kasir', onBackToHome }
               })
               .map((s) => {
                 const isLunas = s.status_bayar === 'sudah_bayar';
-                const isExempt = s.status_bayar === 'dikecualikan';
                 return (
                   <div
                     key={s.santri_id}
@@ -2133,10 +2132,10 @@ export default function MobileKeuangan({ initialSubTab = 'kasir', onBackToHome }
                           fontWeight: 800,
                           padding: '2px 7px',
                           borderRadius: '99px',
-                          background: isLunas ? '#dcfce7' : isExempt ? '#f3e8ff' : '#fee2e2',
-                          color: isLunas ? '#15803d' : isExempt ? '#7e22ce' : '#b91c1c'
+                          background: isLunas ? '#dcfce7' : '#fee2e2',
+                          color: isLunas ? '#15803d' : '#b91c1c'
                         }}>
-                          {isLunas ? 'Sudah Membayar' : isExempt ? 'Dikecualikan' : 'Belum Membayar'}
+                          {isLunas ? 'Sudah Membayar' : 'Belum Membayar'}
                         </span>
                       </div>
                     </div>

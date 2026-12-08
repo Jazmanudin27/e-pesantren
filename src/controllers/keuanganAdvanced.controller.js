@@ -17,47 +17,15 @@ const NAMA_BULAN_LIST = [
   'Desember'
 ];
 
-const BULAN_NAME_TO_NUM = {
-  januari: 1, jan: 1,
-  februari: 2, feb: 2,
-  maret: 3, mar: 3,
-  april: 4, apr: 4,
-  mei: 5, may: 5,
-  juni: 6, jun: 6,
-  juli: 7, jul: 7,
-  agustus: 8, agu: 8, aug: 8,
-  september: 9, sep: 9,
-  oktober: 10, okt: 10, oct: 10,
-  november: 11, nov: 11,
-  desember: 12, des: 12, dec: 12
-};
-
 let isAdvancedTablesInitialized = false;
 
 /**
- * Pastikan tabel keuangan_pengecualian_tagihan & keuangan_komponen_alokasi tersedia
+ * Pastikan tabel keuangan_komponen_alokasi tersedia & hapus tabel pengecualian permanen
  */
 export const ensureKeuanganAdvancedTables = async () => {
   if (isAdvancedTablesInitialized) return;
   try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS \`keuangan_pengecualian_tagihan\` (
-        \`id\` INT AUTO_INCREMENT PRIMARY KEY,
-        \`santri_id\` INT NOT NULL,
-        \`komponen_id\` INT NULL DEFAULT NULL,
-        \`kategori\` VARCHAR(50) NOT NULL DEFAULT 'Bulanan' COMMENT 'Semua | Bulanan | Biaya Masuk | Lainnya',
-        \`alasan\` VARCHAR(255) NOT NULL DEFAULT 'Santri Yatim / Beasiswa Pesantren',
-        \`periode_mulai\` VARCHAR(7) NULL DEFAULT NULL COMMENT 'Format YYYY-MM, NULL = berlaku sejak awal',
-        \`periode_selesai\` VARCHAR(7) NULL DEFAULT NULL COMMENT 'Format YYYY-MM, NULL = berlaku selama aktif',
-        \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
-        \`catatan\` VARCHAR(500) NULL DEFAULT NULL,
-        \`created_by\` VARCHAR(120) DEFAULT 'Admin',
-        \`created_at\` DATETIME DEFAULT CURRENT_TIMESTAMP,
-        \`updated_at\` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        INDEX \`idx_pengecualian_santri\` (\`santri_id\`, \`is_active\`),
-        INDEX \`idx_pengecualian_komponen\` (\`komponen_id\`)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
+    await pool.query('DROP TABLE IF EXISTS `keuangan_pengecualian_tagihan`');
 
     await pool.query(`
       CREATE TABLE IF NOT EXISTS \`keuangan_komponen_alokasi\` (
@@ -77,34 +45,6 @@ export const ensureKeuanganAdvancedTables = async () => {
   } catch (err) {
     console.warn('[KEUANGAN ADVANCED DB INIT NOTICE]', err.message);
   }
-};
-
-/**
- * Helper: Parse periode_bulan ("November 2026") atau jatuh_tempo ("2026-11-10") ke format "YYYY-MM"
- */
-export const parsePeriodeToYM = (periodeBulan = '', jatuhTempo = '') => {
-  const str = String(periodeBulan || '').trim();
-  if (/^\d{4}-\d{2}$/.test(str)) return str;
-
-  // Match "November 2026"
-  const parts = str.toLowerCase().split(/\s+/);
-  if (parts.length >= 2) {
-    const bNum = BULAN_NAME_TO_NUM[parts[0]];
-    const yr = parseInt(parts[1], 10);
-    if (bNum && yr >= 2000 && yr <= 2100) {
-      return `${yr}-${String(bNum).padStart(2, '0')}`;
-    }
-  }
-
-  // Fallback jatuh_tempo ("2026-11-10" atau Date)
-  if (jatuhTempo) {
-    const dStr = jatuhTempo instanceof Date
-      ? jatuhTempo.toISOString().slice(0, 7)
-      : String(jatuhTempo).slice(0, 7);
-    if (/^\d{4}-\d{2}$/.test(dStr)) return dStr;
-  }
-
-  return null;
 };
 
 /**
@@ -175,327 +115,6 @@ const getSiblingKomponenIds = async (komponenId, connectionOrPool = pool) => {
     return matches.length > 0 ? matches : [parsedId];
   } catch (_) {
     return [parsedId];
-  }
-};
-
-/**
- * Helper: Cek apakah santri mendapat pengecualian untuk jenis tagihan & periode tertentu
- */
-export const checkIsSantriExempt = (exemptions = [], { santriId, komponenId = null, kategori = '', periodeBulan = '', jatuhTempo = '', judulTagihan = '', namaKomponen = '' }) => {
-  if (!exemptions || exemptions.length === 0) return null;
-  const targetYM = parsePeriodeToYM(periodeBulan, jatuhTempo);
-  const katLower = String(kategori || '').toLowerCase();
-  const targetNameNorm = normalizeKomponenName(namaKomponen || judulTagihan).toLowerCase();
-
-  for (const ex of exemptions) {
-    if (!ex || Number(ex.is_active) !== 1) continue;
-    if (String(ex.santri_id) !== String(santriId)) continue;
-
-    // 1. Cek kecocokan jenis pembayaran
-    const exKat = String(ex.kategori || 'Semua').toLowerCase();
-    const exNameNorm = ex.ex_nama_komponen ? normalizeKomponenName(ex.ex_nama_komponen).toLowerCase() : '';
-    let matchType = false;
-    if (exKat === 'semua' && !ex.komponen_id) {
-      matchType = true;
-    } else if (ex.komponen_id) {
-      if (komponenId && String(ex.komponen_id) === String(komponenId)) {
-        matchType = true;
-      } else if (exNameNorm && targetNameNorm && (targetNameNorm === exNameNorm || targetNameNorm.startsWith(exNameNorm))) {
-        matchType = true;
-      }
-    } else if (!ex.komponen_id && exKat === katLower) {
-      matchType = true;
-    }
-
-    if (!matchType) continue;
-
-    // 2. Cek kecocokan periode
-    const startYM = ex.periode_mulai ? String(ex.periode_mulai).trim() : '';
-    const endYM = ex.periode_selesai ? String(ex.periode_selesai).trim() : '';
-
-    if (!startYM && !endYM) {
-      return ex; // Berlaku selama status aktif
-    }
-
-    if (targetYM) {
-      const afterStart = !startYM || targetYM >= startYM;
-      const beforeEnd = !endYM || targetYM <= endYM;
-      if (afterStart && beforeEnd) {
-        return ex;
-      }
-    } else {
-      // Tagihan non-bulanan tanpa YYYY-MM spesifik: cek terhadap bulan berjalan
-      const nowYM = new Date().toISOString().slice(0, 7);
-      const afterStart = !startYM || nowYM >= startYM;
-      const beforeEnd = !endYM || nowYM <= endYM;
-      if (afterStart && beforeEnd) {
-        return ex;
-      }
-    }
-  }
-  return null;
-};
-
-/**
- * Helper: Ambil daftar pengecualian aktif untuk 1 santri atau seluruh santri
- */
-export const getActiveExemptions = async (santriId = null, connectionOrPool = pool) => {
-  await ensureKeuanganAdvancedTables();
-  try {
-    if (santriId) {
-      const [rows] = await connectionOrPool.query(
-        `SELECT p.*, kb.nama_komponen as ex_nama_komponen
-         FROM keuangan_pengecualian_tagihan p
-         LEFT JOIN keuangan_komponen_biaya kb ON p.komponen_id = kb.id
-         WHERE p.is_active = 1 AND p.santri_id = ?`,
-        [santriId]
-      );
-      return rows || [];
-    }
-    const [rows] = await connectionOrPool.query(
-      `SELECT p.*, kb.nama_komponen as ex_nama_komponen
-       FROM keuangan_pengecualian_tagihan p
-       LEFT JOIN keuangan_komponen_biaya kb ON p.komponen_id = kb.id
-       WHERE p.is_active = 1`
-    );
-    return rows || [];
-  } catch (err) {
-    console.warn('[GET EXEMPTIONS NOTICE]', err.message);
-    return [];
-  }
-};
-
-// ============================================================================
-// POIN 8: CRUD PENGECUALIAN TAGIHAN SANTRI
-// ============================================================================
-
-export const getPengecualianTagihanList = async (req, res) => {
-  try {
-    await ensureKeuanganAdvancedTables();
-    const { search = '', status = 'semua', kategori = 'Semua' } = req.query;
-
-    let sql = `
-      SELECT 
-        p.*,
-        s.nama_santri,
-        s.nis,
-        s.kode_santri,
-        s.status as status_santri_aktif,
-        COALESCE(sk.nama_sekolah, s.nama_sekolah) as nama_sekolah,
-        a.nama_asrama,
-        k.nama_kamar,
-        kb.nama_komponen
-      FROM keuangan_pengecualian_tagihan p
-      JOIN santri s ON p.santri_id = s.id
-      LEFT JOIN sekolah sk ON s.sekolah_id = sk.id
-      LEFT JOIN asrama a ON s.asrama_id = a.id
-      LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
-      LEFT JOIN keuangan_komponen_biaya kb ON p.komponen_id = kb.id
-      WHERE 1=1
-    `;
-    const params = [];
-
-    if (status === 'aktif') {
-      sql += ' AND p.is_active = 1';
-    } else if (status === 'nonaktif') {
-      sql += ' AND p.is_active = 0';
-    }
-
-    if (kategori && kategori !== 'Semua') {
-      sql += ' AND p.kategori = ?';
-      params.push(kategori);
-    }
-
-    if (search && search.trim() !== '') {
-      const q = `%${search.trim()}%`;
-      sql += ' AND (s.nama_santri LIKE ? OR s.nis LIKE ? OR p.alasan LIKE ? OR COALESCE(kb.nama_komponen, "") LIKE ?)';
-      params.push(q, q, q, q);
-    }
-
-    sql += ' ORDER BY p.is_active DESC, p.created_at DESC';
-
-    const [rows] = await pool.query(sql, params);
-    const [komponenRows] = await pool.query('SELECT id, nama_komponen, kategori, nominal_default FROM keuangan_komponen_biaya WHERE is_active = 1 ORDER BY id ASC');
-
-    const totalAktif = (rows || []).filter(r => Number(r.is_active) === 1).length;
-    const totalNonaktif = (rows || []).length - totalAktif;
-    const uniqueSantriAktif = new Set((rows || []).filter(r => Number(r.is_active) === 1).map(r => r.santri_id)).size;
-
-    return sendSuccess(res, 'Data pengecualian tagihan santri berhasil dimuat', {
-      summary: {
-        total: (rows || []).length,
-        aktif: totalAktif,
-        nonaktif: totalNonaktif,
-        santriUnikAktif: uniqueSantriAktif
-      },
-      rows: rows || [],
-      komponenList: deduplicateKomponenList(komponenRows)
-    });
-  } catch (err) {
-    return sendError(res, `Gagal memuat pengecualian tagihan: ${err.message}`, 500);
-  }
-};
-
-export const createPengecualianTagihan = async (req, res) => {
-  const connection = await pool.getConnection();
-  try {
-    await ensureKeuanganAdvancedTables();
-    const {
-      santri_id,
-      komponen_id = null,
-      kategori = 'Bulanan',
-      alasan = 'Santri Yatim / Beasiswa Pesantren',
-      periode_mulai = null,
-      periode_selesai = null,
-      catatan = '',
-      is_active = 1,
-      batalkan_tagihan_belum_bayar = true
-    } = req.body;
-
-    if (!santri_id) {
-      return sendError(res, 'Santri wajib dipilih', 400);
-    }
-
-    await connection.beginTransaction();
-
-    const cleanKompId = komponen_id ? parseInt(komponen_id, 10) : null;
-    let resolvedKategori = kategori || 'Bulanan';
-    let exNamaKomponen = null;
-    if (cleanKompId) {
-      const [kRows] = await connection.query('SELECT nama_komponen, kategori FROM keuangan_komponen_biaya WHERE id = ? LIMIT 1', [cleanKompId]);
-      if (kRows && kRows.length > 0) {
-        resolvedKategori = kRows[0].kategori || resolvedKategori;
-        exNamaKomponen = kRows[0].nama_komponen || null;
-      }
-    }
-
-    const cleanStart = periode_mulai && String(periode_mulai).trim() !== '' ? String(periode_mulai).trim().slice(0, 7) : null;
-    const cleanEnd = periode_selesai && String(periode_selesai).trim() !== '' ? String(periode_selesai).trim().slice(0, 7) : null;
-    const createdBy = req.user?.nama || req.user?.username || 'Admin';
-
-    const [ins] = await connection.query(`
-      INSERT INTO keuangan_pengecualian_tagihan
-      (santri_id, komponen_id, kategori, alasan, periode_mulai, periode_selesai, is_active, catatan, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [santri_id, cleanKompId, resolvedKategori, alasan, cleanStart, cleanEnd, is_active ? 1 : 0, catatan || null, createdBy]);
-
-    // Opsional: Bersihkan tagihan belum dibayar (sudah_dibayar = 0) yang cocok dengan pengecualian ini
-    // Riwayat yang sudah dibayar / lunas TIDAK disentuh sama sekali.
-    let removedUnpaidCount = 0;
-    if (batalkan_tagihan_belum_bayar && Number(is_active) === 1) {
-      const exObj = {
-        santri_id,
-        komponen_id: cleanKompId,
-        ex_nama_komponen: exNamaKomponen,
-        kategori: resolvedKategori,
-        periode_mulai: cleanStart,
-        periode_selesai: cleanEnd,
-        is_active: 1
-      };
-
-      const [unpaidBills] = await connection.query(`
-        SELECT id, santri_id, komponen_id, judul_tagihan, kategori, periode_bulan, jatuh_tempo
-        FROM keuangan_tagihan
-        WHERE santri_id = ? AND status = 'Belum Dibayar' AND COALESCE(sudah_dibayar, 0) = 0
-      `, [santri_id]);
-
-      for (const bill of unpaidBills || []) {
-        const matched = checkIsSantriExempt([exObj], {
-          santriId: bill.santri_id,
-          komponenId: bill.komponen_id,
-          judulTagihan: bill.judul_tagihan,
-          kategori: bill.kategori,
-          periodeBulan: bill.periode_bulan,
-          jatuhTempo: bill.jatuh_tempo
-        });
-        if (matched) {
-          await connection.query('DELETE FROM keuangan_tagihan WHERE id = ?', [bill.id]);
-          removedUnpaidCount++;
-        }
-      }
-    }
-
-    await connection.commit();
-    return sendSuccess(
-      res,
-      `Pengecualian tagihan berhasil ditambahkan.${removedUnpaidCount > 0 ? ` ${removedUnpaidCount} tagihan belum bayar terkait otomatis dibatalkan.` : ''}`,
-      { id: ins.insertId, removed_unpaid_count: removedUnpaidCount }
-    );
-  } catch (err) {
-    await connection.rollback();
-    return sendError(res, `Gagal menambahkan pengecualian tagihan: ${err.message}`, 500);
-  } finally {
-    connection.release();
-  }
-};
-
-export const updatePengecualianTagihan = async (req, res) => {
-  try {
-    await ensureKeuanganAdvancedTables();
-    const { id } = req.params;
-    const {
-      komponen_id = null,
-      kategori = 'Bulanan',
-      alasan,
-      periode_mulai = null,
-      periode_selesai = null,
-      is_active,
-      catatan
-    } = req.body;
-
-    const [existing] = await pool.query('SELECT * FROM keuangan_pengecualian_tagihan WHERE id = ? LIMIT 1', [id]);
-    if (!existing || existing.length === 0) {
-      return sendError(res, 'Data pengecualian tidak ditemukan', 404);
-    }
-    const cur = existing[0];
-
-    const cleanKompId = komponen_id !== undefined ? (komponen_id ? parseInt(komponen_id, 10) : null) : cur.komponen_id;
-    let resolvedKategori = kategori !== undefined ? kategori : cur.kategori;
-    if (cleanKompId) {
-      const [kRows] = await pool.query('SELECT kategori FROM keuangan_komponen_biaya WHERE id = ? LIMIT 1', [cleanKompId]);
-      if (kRows && kRows.length > 0) resolvedKategori = kRows[0].kategori || resolvedKategori;
-    }
-
-    const cleanStart = periode_mulai !== undefined
-      ? (periode_mulai && String(periode_mulai).trim() !== '' ? String(periode_mulai).trim().slice(0, 7) : null)
-      : cur.periode_mulai;
-    const cleanEnd = periode_selesai !== undefined
-      ? (periode_selesai && String(periode_selesai).trim() !== '' ? String(periode_selesai).trim().slice(0, 7) : null)
-      : cur.periode_selesai;
-    const nextActive = is_active !== undefined ? (is_active ? 1 : 0) : cur.is_active;
-
-    await pool.query(`
-      UPDATE keuangan_pengecualian_tagihan
-      SET komponen_id = ?, kategori = ?, alasan = ?, periode_mulai = ?, periode_selesai = ?, is_active = ?, catatan = ?
-      WHERE id = ?
-    `, [
-      cleanKompId,
-      resolvedKategori,
-      alasan !== undefined ? alasan : cur.alasan,
-      cleanStart,
-      cleanEnd,
-      nextActive,
-      catatan !== undefined ? catatan : cur.catatan,
-      id
-    ]);
-
-    return sendSuccess(res, 'Data pengecualian tagihan berhasil diperbarui');
-  } catch (err) {
-    return sendError(res, `Gagal memperbarui pengecualian tagihan: ${err.message}`, 500);
-  }
-};
-
-export const deletePengecualianTagihan = async (req, res) => {
-  try {
-    await ensureKeuanganAdvancedTables();
-    const { id } = req.params;
-    const [del] = await pool.query('DELETE FROM keuangan_pengecualian_tagihan WHERE id = ?', [id]);
-    if (!del || del.affectedRows === 0) {
-      return sendError(res, 'Data pengecualian tidak ditemukan', 404);
-    }
-    return sendSuccess(res, 'Santri berhasil dihapus dari daftar pengecualian tagihan');
-  } catch (err) {
-    return sendError(res, `Gagal menghapus pengecualian tagihan: ${err.message}`, 500);
   }
 };
 
@@ -832,7 +451,7 @@ export const getStatusPembayaranSantri = async (req, res) => {
   try {
     await ensureKeuanganAdvancedTables();
     const {
-      status = 'semua', // 'semua' | 'sudah_bayar' | 'belum_bayar' | 'sebagian' | 'dikecualikan'
+      status = 'semua', // 'semua' | 'sudah_bayar' | 'belum_bayar' | 'sebagian'
       kategori = 'Bulanan', // 'Semua' | 'Bulanan' | 'Biaya Masuk' | 'Lainnya'
       komponen_id = '',
       bulan = '', // '1'..'12' atau ''
@@ -938,21 +557,13 @@ export const getStatusPembayaranSantri = async (req, res) => {
       tagihanBySantri[t.santri_id].push(t);
     }
 
-    // 3. Ambil pengecualian aktif
-    const activeExemptions = await getActiveExemptions(null, pool);
-
-    // 4. Evaluasi status per santri
+    // 3. Evaluasi status per santri
     const evaluated = [];
     let countSudahBayar = 0;
     let countBelumBayar = 0;
     let countSebagian = 0;
-    let countDikecualikan = 0;
     let totalTerbayarAll = 0;
     let totalSisaAll = 0;
-
-    const targetYM = (bulan && tahun && !isNaN(Number(bulan)) && !isNaN(Number(tahun)))
-      ? `${tahun}-${String(parseInt(bulan, 10)).padStart(2, '0')}`
-      : '';
 
     for (const s of santriRows || []) {
       const bills = tagihanBySantri[s.id] || [];
@@ -965,23 +576,10 @@ export const getStatusPembayaranSantri = async (req, res) => {
         .sort()
         .pop() || null;
 
-      // Cek apakah santri masuk pengecualian untuk kategori/komponen & periode ini
-      const exemptMatch = checkIsSantriExempt(activeExemptions, {
-        santriId: s.id,
-        komponenId: komponen_id ? parseInt(komponen_id, 10) : null,
-        kategori: kategori === 'Semua' ? 'Bulanan' : kategori,
-        periodeBulan: targetPeriodeLabel,
-        jatuhTempo: targetYM ? `${targetYM}-10` : ''
-      });
-
       let statusBayar = 'belum_bayar';
       let statusLabel = 'Belum Membayar';
 
-      if (exemptMatch && totalDibayar <= 0) {
-        statusBayar = 'dikecualikan';
-        statusLabel = `Dikecualikan (${exemptMatch.alasan || 'Bebas Biaya'})`;
-        countDikecualikan++;
-      } else if (bills.length > 0 && totalSisa <= 0 && totalTagihan > 0) {
+      if (bills.length > 0 && totalSisa <= 0 && totalTagihan > 0) {
         statusBayar = 'sudah_bayar';
         statusLabel = 'Sudah Membayar';
         countSudahBayar++;
@@ -1010,8 +608,6 @@ export const getStatusPembayaranSantri = async (req, res) => {
         nama_kamar: s.nama_kamar || '-',
         status_bayar: statusBayar,
         status_label: statusLabel,
-        is_dikecualikan: statusBayar === 'dikecualikan',
-        alasan_pengecualian: exemptMatch?.alasan || null,
         jumlah_tagihan: bills.length,
         total_tagihan: totalTagihan,
         sudah_dibayar: totalDibayar,
@@ -1038,8 +634,6 @@ export const getStatusPembayaranSantri = async (req, res) => {
       filtered = evaluated.filter(r => r.status_bayar === 'belum_bayar' || r.status_bayar === 'sebagian');
     } else if (status === 'sebagian') {
       filtered = evaluated.filter(r => r.status_bayar === 'sebagian');
-    } else if (status === 'dikecualikan') {
-      filtered = evaluated.filter(r => r.status_bayar === 'dikecualikan');
     }
 
     const totalFiltered = filtered.length;
@@ -1058,7 +652,6 @@ export const getStatusPembayaranSantri = async (req, res) => {
         sudahBayar: countSudahBayar,
         belumBayar: countBelumBayar,
         sebagian: countSebagian,
-        dikecualikan: countDikecualikan,
         totalTerbayar: totalTerbayarAll,
         totalTunggakan: totalSisaAll
       },

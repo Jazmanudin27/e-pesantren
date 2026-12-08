@@ -15,6 +15,7 @@ import { ensureInformasiTable } from './src/controllers/informasiKegiatan.contro
 import { ensureWhatsAppTables } from './src/services/whatsapp.service.js';
 import { ensureSekolahTablesAndMapping } from './src/controllers/sekolah.controller.js';
 import { ensureSiklusSppTable } from './src/controllers/keuangan.controller.js';
+import { ensureKeuanganAdvancedTables } from './src/controllers/keuanganAdvanced.controller.js';
 import { ensureOwnerAccount } from './src/controllers/owner.controller.js';
 import { ensureDatabaseIndexes } from './src/config/ensureDatabaseIndexes.js';
 import { ensureKelasColumns } from './src/controllers/kelas.controller.js';
@@ -86,6 +87,7 @@ const server = app.listen(PORT, '0.0.0.0', async () => {
     await ensureInformasiTable();
     await ensureWhatsAppTables();
     await ensureSiklusSppTable();
+    await ensureKeuanganAdvancedTables();
     await ensureSekolahTablesAndMapping();
     await ensureOwnerAccount();
     await ensureDatabaseIndexes();

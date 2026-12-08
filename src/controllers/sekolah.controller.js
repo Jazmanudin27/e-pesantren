@@ -1,6 +1,5 @@
 import pool from '../config/database.js';
 import { sendSuccess, sendError } from '../utils/response.util.js';
-import { getActiveExemptions, checkIsSantriExempt } from './keuanganAdvanced.controller.js';
 
 let isSekolahDbInitialized = false;
 
@@ -296,9 +295,6 @@ export const ensureSekolahTablesAndMapping = async () => {
             const ph = dupIds.map(() => '?').join(',');
             try {
               await pool.query(`UPDATE keuangan_tagihan SET komponen_id = ? WHERE komponen_id IN (${ph})`, [keepId, ...dupIds]);
-            } catch (_) {}
-            try {
-              await pool.query(`UPDATE keuangan_pengecualian_tagihan SET komponen_id = ? WHERE komponen_id IN (${ph})`, [keepId, ...dupIds]);
             } catch (_) {}
             try {
               await pool.query(`UPDATE keuangan_komponen_alokasi SET komponen_id = ? WHERE komponen_id IN (${ph})`, [keepId, ...dupIds]);
@@ -659,21 +655,7 @@ export const generateTagihanAwalMasukSekolah = async (req, res) => {
       return fallbackKomp?.id || 1;
     };
 
-    const allActiveExemptions = await getActiveExemptions(null, connection);
-
     for (const santri of targetSantri) {
-      const isExemptBiayaMasuk = checkIsSantriExempt(allActiveExemptions, {
-        santriId: santri.id,
-        komponenId: null,
-        kategori: 'Biaya Masuk',
-        periodeBulan: `TA ${tahun_ajaran}`,
-        jatuhTempo: ''
-      });
-      if (isExemptBiayaMasuk) {
-        totalSkipped++;
-        continue;
-      }
-
       const jKey = (santri.jenjang || (santri.nama_sekolah?.includes('SMA') ? 'SMA' : santri.nama_sekolah?.includes('SMK') ? 'SMK' : 'SMP')).toUpperCase();
       const master = getTotalsForJenjang(jKey);
 

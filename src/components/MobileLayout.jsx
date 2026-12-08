@@ -70,9 +70,6 @@ const RekapKategoriKeuanganView = lazySafe(
 const StatusPembayaranSantriView = lazySafe(
   () => import("../views/keuangan/StatusPembayaranSantriView"),
 );
-const PengecualianTagihanView = lazySafe(
-  () => import("../views/keuangan/PengecualianTagihanView"),
-);
 const TransferManualAdminView = lazySafe(
   () => import("../views/keuangan/TransferManualAdminView"),
 );
@@ -502,8 +499,6 @@ export default function MobileLayout() {
         return "Rekap Pemasukan Kategori";
       case "status-pembayaran":
         return "Status Pembayaran Santri";
-      case "pengecualian-tagihan":
-        return "Pengecualian Tagihan Santri";
       case "transfer-manual":
       case "approval-transfer":
         return "Approval Transfer Manual";
@@ -784,13 +779,6 @@ export default function MobileLayout() {
         return (
           <div style={{ padding: "0 12px 24px" }}>
             <StatusPembayaranSantriView />
-          </div>
-        );
-      case "pengecualian-tagihan":
-        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
-        return (
-          <div style={{ padding: "0 12px 24px" }}>
-            <PengecualianTagihanView />
           </div>
         );
       case "transfer-manual":
@@ -1250,30 +1238,6 @@ export default function MobileLayout() {
                         }}
                       >
                         <Users size={16} color="#0284c7" /> Status Bayar
-                      </button>
-                      <button
-                        onClick={() => handleSelectTab("pengecualian-tagihan")}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          padding: "10px",
-                          background:
-                            mobileTab === "pengecualian-tagihan"
-                              ? "#f3e8ff"
-                              : "#f8fafc",
-                          border:
-                            mobileTab === "pengecualian-tagihan"
-                              ? "1px solid #7c3aed"
-                              : "1px solid #e2e8f0",
-                          borderRadius: "10px",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          color: "#1e293b",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <Award size={16} color="#7c3aed" /> Pengecualian
                       </button>
                       <button
                         onClick={() => handleSelectTab("transfer-manual")}

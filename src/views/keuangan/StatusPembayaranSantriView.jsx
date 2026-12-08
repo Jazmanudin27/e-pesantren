@@ -4,7 +4,6 @@ import {
   Users,
   CheckCircle2,
   AlertTriangle,
-  ShieldCheck,
   Search,
   RotateCw,
   X,
@@ -51,7 +50,7 @@ const formatTgl = (val) => {
 
 export default function StatusPembayaranSantriView() {
   const [loading, setLoading] = useState(true);
-  const [statusTab, setStatusTab] = useState('semua'); // 'semua' | 'sudah_bayar' | 'belum_bayar' | 'sebagian' | 'dikecualikan'
+  const [statusTab, setStatusTab] = useState('semua'); // 'semua' | 'sudah_bayar' | 'belum_bayar' | 'sebagian'
   const [kategori, setKategori] = useState('Bulanan');
   const [komponenId, setKomponenId] = useState('Semua');
   const [bulan, setBulan] = useState(String(new Date().getMonth() + 1));
@@ -68,7 +67,6 @@ export default function StatusPembayaranSantriView() {
       sudahBayar: 0,
       belumBayar: 0,
       sebagian: 0,
-      dikecualikan: 0,
       totalTerbayar: 0,
       totalTunggakan: 0
     },
@@ -119,9 +117,6 @@ export default function StatusPembayaranSantriView() {
     if (row.status_bayar === 'sebagian') {
       return { bg: '#fffbeb', color: '#b45309', border: '#fde68a', dot: '#f59e0b', text: 'Bayar Sebagian' };
     }
-    if (row.status_bayar === 'dikecualikan') {
-      return { bg: '#f3e8ff', color: '#7e22ce', border: '#d8b4fe', dot: '#9333ea', text: 'Dikecualikan' };
-    }
     return { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca', dot: '#ef4444', text: 'Belum Membayar' };
   };
 
@@ -161,11 +156,13 @@ export default function StatusPembayaranSantriView() {
 
         <div className="stat-card-colored stat-card-purple">
           <div>
-            <div className="stat-colored-title">DIKECUALIKAN (BEBAS BIAYA)</div>
-            <div className="stat-colored-number">{data.summary.dikecualikan} Santri</div>
+            <div className="stat-colored-title">TOTAL TERBAYAR</div>
+            <div className="stat-colored-number" style={{ fontSize: '1.1rem' }}>
+              {formatRp(data.summary.totalTerbayar)}
+            </div>
           </div>
           <div className="stat-colored-icon-box">
-            <ShieldCheck size={22} />
+            <CreditCard size={22} />
           </div>
         </div>
       </div>
@@ -176,7 +173,7 @@ export default function StatusPembayaranSantriView() {
           <CreditCard size={22} className="page-title-icon" style={{ color: '#0284c7' }} />
           <div>
             <h2>Filter Status Pembayaran Santri</h2>
-            <p>Pantau daftar santri yang sudah membayar, belum membayar, maupun penerima pengecualian berdasarkan jenis tagihan &amp; periode</p>
+            <p>Pantau daftar santri yang sudah membayar maupun belum membayar berdasarkan jenis tagihan &amp; periode</p>
           </div>
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -208,9 +205,6 @@ export default function StatusPembayaranSantriView() {
         </button>
         <button type="button" className={`tab-btn ${statusTab === 'sebagian' ? 'active' : ''}`} onClick={() => setStatusTab('sebagian')}>
           <Clock size={14} /> Bayar Sebagian ({data.summary.sebagian})
-        </button>
-        <button type="button" className={`tab-btn ${statusTab === 'dikecualikan' ? 'active' : ''}`} onClick={() => setStatusTab('dikecualikan')}>
-          <ShieldCheck size={14} /> Dikecualikan ({data.summary.dikecualikan})
         </button>
       </div>
 
@@ -336,11 +330,6 @@ export default function StatusPembayaranSantriView() {
                           <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: badge.dot }} />
                           {badge.text}
                         </span>
-                        {row.alasan_pengecualian && (
-                          <div style={{ fontSize: '0.68rem', color: '#7e22ce', marginTop: '2px' }}>
-                            {row.alasan_pengecualian}
-                          </div>
-                        )}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 700, color: '#047857' }}>
                         {formatRp(row.sudah_dibayar)}
@@ -445,12 +434,6 @@ export default function StatusPembayaranSantriView() {
             </div>
 
             <div style={{ padding: '18px 22px', overflowY: 'auto', background: '#ffffff' }}>
-              {detailSantri.is_dikecualikan && (
-                <div style={{ background: '#f3e8ff', border: '1px solid #d8b4fe', color: '#6b21a8', padding: '12px 14px', borderRadius: '12px', marginBottom: '14px', fontSize: '0.8rem', fontWeight: 700 }}>
-                  Santri ini masuk daftar pengecualian tagihan: {detailSantri.alasan_pengecualian}
-                </div>
-              )}
-
               {(detailSantri.rincian_tagihan || []).length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontSize: '0.82rem' }}>
                   Belum ada tagihan yang diterbitkan pada filter jenis &amp; periode ini.
