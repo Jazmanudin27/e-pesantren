@@ -625,7 +625,6 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
                     <th className="td-center" style={{ width: '42px' }}>NO</th>
                     <th>TANGGAL &amp; NO. TRX</th>
                     <th>SANTRI</th>
-                    <th>TAGIHAN YANG DIPILIH</th>
                     <th>REKENING TUJUAN</th>
                     <th style={{ textAlign: 'right' }}>TOTAL TRANSFER</th>
                     <th className="td-center">BUKTI</th>
@@ -636,7 +635,7 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
                 <tbody>
                   {rows.length === 0 ? (
                     <tr>
-                      <td colSpan="9" style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b' }}>
+                      <td colSpan="8" style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b' }}>
                         Tidak ada transaksi transfer manual pada filter status "{statusFilter}".
                       </td>
                     </tr>
@@ -667,24 +666,26 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
                             )}
                           </td>
                           <td>
-                            {(trx.items || []).length === 0 ? (
-                              <span style={{ fontSize: '0.74rem', color: '#64748b' }}>{trx.keterangan || '-'}</span>
-                            ) : (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                                {trx.items.map((it, i) => (
-                                  <div key={i} style={{ fontSize: '0.73rem', color: '#334155' }}>
-                                    • <strong>{it.judul_tagihan}</strong> ({it.periode_bulan}) — {formatRp(it.nominal_alokasi)}
+                            {(() => {
+                              const rawRek = trx.rekening_tujuan_label || trx.channel_pembayaran || 'Transfer Bank';
+                              const match = String(rawRek).match(/^(.*?)\s*\(a\.n\.\s*(.*?)\)\s*$/i);
+                              const bankLine = match ? match[1].trim() : rawRek;
+                              const anLine = match ? match[2].trim() : '';
+                              return (
+                                <>
+                                  <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0f172a' }}>
+                                    {bankLine}
                                   </div>
-                                ))}
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0f172a' }}>
-                              {trx.rekening_tujuan_label || trx.channel_pembayaran || 'Transfer Bank'}
-                            </div>
+                                  {anLine && (
+                                    <div style={{ fontSize: '0.71rem', color: '#475569', marginTop: '2px' }}>
+                                      AN {anLine}
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
                             {trx.catatan_wali && (
-                              <div style={{ fontSize: '0.69rem', color: '#64748b', fontStyle: 'italic' }}>
+                              <div style={{ fontSize: '0.69rem', color: '#64748b', fontStyle: 'italic', marginTop: '2px' }}>
                                 "{trx.catatan_wali}"
                               </div>
                             )}
