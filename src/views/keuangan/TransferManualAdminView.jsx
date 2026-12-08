@@ -595,7 +595,7 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
               <Search size={15} color="#94a3b8" />
               <input
                 type="text"
-                placeholder="Cari santri, NIS, no transaksi, pengirim, bank..."
+                placeholder="Cari santri, NIS, no transaksi, bank..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') fetchList(); }}
@@ -624,7 +624,7 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
                   <tr>
                     <th className="td-center" style={{ width: '42px' }}>NO</th>
                     <th>TANGGAL &amp; NO. TRX</th>
-                    <th>SANTRI &amp; PENGIRIM</th>
+                    <th>SANTRI</th>
                     <th>TAGIHAN YANG DIPILIH</th>
                     <th>REKENING TUJUAN</th>
                     <th style={{ textAlign: 'right' }}>TOTAL TRANSFER</th>
@@ -658,11 +658,11 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
                           <td>
                             <div style={{ fontWeight: 800, color: '#0f172a' }}>{trx.nama_santri}</div>
                             <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                              NIS: {trx.nis || '-'} • {trx.nama_sekolah || '-'}
+                              NIS: {trx.nis || '-'}
                             </div>
-                            {trx.nama_pengirim && (
-                              <div style={{ fontSize: '0.7rem', color: '#0284c7', fontWeight: 700, marginTop: '2px' }}>
-                                Pengirim: {trx.nama_pengirim}
+                            {trx.nama_sekolah && (
+                              <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                {trx.nama_sekolah}
                               </div>
                             )}
                           </td>
@@ -1232,13 +1232,10 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
 
                 <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '12px 14px' }}>
                   <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
-                    Rekening Tujuan &amp; Pengirim
+                    Rekening Tujuan
                   </div>
                   <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a', marginTop: '3px' }}>
                     {selectedTrx.rekening_tujuan_label || selectedTrx.channel_pembayaran}
-                  </div>
-                  <div style={{ fontSize: '0.74rem', color: '#0284c7', fontWeight: 700, marginTop: '2px' }}>
-                    Pengirim: {selectedTrx.nama_pengirim || '-'}
                   </div>
                   {selectedTrx.catatan_wali && (
                     <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '2px', fontStyle: 'italic' }}>

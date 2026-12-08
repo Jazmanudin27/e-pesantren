@@ -1702,24 +1702,10 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
                   )}
                 </div>
 
-                {/* Nama Pengirim & Catatan */}
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#0f172a', marginBottom: '5px' }}>
-                    2. Nama Pemilik Rekening Pengirim
-                  </label>
-                  <input
-                    type="text"
-                    value={namaPengirim}
-                    onChange={(e) => setNamaPengirim(e.target.value)}
-                    placeholder="Contoh: Bpk. Ahmad Fauzi"
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', boxSizing: 'border-box' }}
-                  />
-                </div>
-
                 {/* Upload Bukti Transfer */}
                 <div>
                   <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#0f172a', marginBottom: '5px' }}>
-                    3. Upload Foto / Screenshot Bukti Transfer <span style={{ color: '#ef4444' }}>*</span>
+                    2. Upload Foto / Screenshot Bukti Transfer <span style={{ color: '#ef4444' }}>*</span>
                   </label>
                   <label
                     style={{
