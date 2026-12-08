@@ -108,12 +108,84 @@ export const parsePeriodeToYM = (periodeBulan = '', jatuhTempo = '') => {
 };
 
 /**
+ * Helper: Normalisasi nama komponen agar konsisten (SPP Bulanan -> Biaya Makan Bulanan)
+ */
+const normalizeKomponenName = (str = '') => {
+  return String(str || '').replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan').trim();
+};
+
+/**
+ * Helper: Deduplikasi daftar master komponen berdasarkan (nama_komponen, kategori)
+ * Mengambil baris id paling awal sebagai canonical dan menggabungkan alokasi dari sibling IDs.
+ */
+const deduplicateKomponenList = (rows = [], alokasiByKomp = null) => {
+  const sortedById = [...(rows || [])].sort((a, b) => Number(a.id) - Number(b.id));
+  const map = new Map();
+
+  for (const k of sortedById) {
+    const normName = normalizeKomponenName(k.nama_komponen);
+    const key = `${normName.toLowerCase()}|${String(k.kategori || '').toLowerCase()}`;
+    const existing = map.get(key);
+    const itemAlokasi = alokasiByKomp ? (alokasiByKomp[k.id] || []) : undefined;
+
+    if (!existing) {
+      const entry = {
+        ...k,
+        nama_komponen: normName
+      };
+      if (alokasiByKomp) entry.alokasi = [...itemAlokasi];
+      map.set(key, entry);
+    } else if (alokasiByKomp && itemAlokasi.length > 0 && existing.alokasi.length === 0) {
+      existing.alokasi = [...itemAlokasi];
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => {
+    const katCmp = String(a.kategori || '').localeCompare(String(b.kategori || ''));
+    if (katCmp !== 0) return katCmp;
+    return String(a.nama_komponen || '').localeCompare(String(b.nama_komponen || ''));
+  });
+};
+
+/**
+ * Helper: Ambil semua ID saudara (duplikat nama & kategori) dari sebuah komponen_id
+ */
+const getSiblingKomponenIds = async (komponenId, connectionOrPool = pool) => {
+  const parsedId = parseInt(komponenId, 10);
+  if (isNaN(parsedId)) return [];
+  try {
+    const [targetRows] = await connectionOrPool.query(
+      'SELECT id, nama_komponen, kategori FROM keuangan_komponen_biaya WHERE id = ? LIMIT 1',
+      [parsedId]
+    );
+    if (!targetRows || targetRows.length === 0) return [parsedId];
+    const targetName = normalizeKomponenName(targetRows[0].nama_komponen).toLowerCase();
+    const targetKat = String(targetRows[0].kategori || '').toLowerCase();
+
+    const [allRows] = await connectionOrPool.query(
+      'SELECT id, nama_komponen, kategori FROM keuangan_komponen_biaya WHERE is_active = 1'
+    );
+    const matches = (allRows || [])
+      .filter(r =>
+        normalizeKomponenName(r.nama_komponen).toLowerCase() === targetName &&
+        String(r.kategori || '').toLowerCase() === targetKat
+      )
+      .map(r => r.id);
+
+    return matches.length > 0 ? matches : [parsedId];
+  } catch (_) {
+    return [parsedId];
+  }
+};
+
+/**
  * Helper: Cek apakah santri mendapat pengecualian untuk jenis tagihan & periode tertentu
  */
-export const checkIsSantriExempt = (exemptions = [], { santriId, komponenId = null, kategori = '', periodeBulan = '', jatuhTempo = '' }) => {
+export const checkIsSantriExempt = (exemptions = [], { santriId, komponenId = null, kategori = '', periodeBulan = '', jatuhTempo = '', judulTagihan = '', namaKomponen = '' }) => {
   if (!exemptions || exemptions.length === 0) return null;
   const targetYM = parsePeriodeToYM(periodeBulan, jatuhTempo);
   const katLower = String(kategori || '').toLowerCase();
+  const targetNameNorm = normalizeKomponenName(namaKomponen || judulTagihan).toLowerCase();
 
   for (const ex of exemptions) {
     if (!ex || Number(ex.is_active) !== 1) continue;
@@ -121,11 +193,16 @@ export const checkIsSantriExempt = (exemptions = [], { santriId, komponenId = nu
 
     // 1. Cek kecocokan jenis pembayaran
     const exKat = String(ex.kategori || 'Semua').toLowerCase();
+    const exNameNorm = ex.ex_nama_komponen ? normalizeKomponenName(ex.ex_nama_komponen).toLowerCase() : '';
     let matchType = false;
     if (exKat === 'semua' && !ex.komponen_id) {
       matchType = true;
-    } else if (ex.komponen_id && komponenId && String(ex.komponen_id) === String(komponenId)) {
-      matchType = true;
+    } else if (ex.komponen_id) {
+      if (komponenId && String(ex.komponen_id) === String(komponenId)) {
+        matchType = true;
+      } else if (exNameNorm && targetNameNorm && (targetNameNorm === exNameNorm || targetNameNorm.startsWith(exNameNorm))) {
+        matchType = true;
+      }
     } else if (!ex.komponen_id && exKat === katLower) {
       matchType = true;
     }
@@ -167,13 +244,19 @@ export const getActiveExemptions = async (santriId = null, connectionOrPool = po
   try {
     if (santriId) {
       const [rows] = await connectionOrPool.query(
-        'SELECT * FROM keuangan_pengecualian_tagihan WHERE is_active = 1 AND santri_id = ?',
+        `SELECT p.*, kb.nama_komponen as ex_nama_komponen
+         FROM keuangan_pengecualian_tagihan p
+         LEFT JOIN keuangan_komponen_biaya kb ON p.komponen_id = kb.id
+         WHERE p.is_active = 1 AND p.santri_id = ?`,
         [santriId]
       );
       return rows || [];
     }
     const [rows] = await connectionOrPool.query(
-      'SELECT * FROM keuangan_pengecualian_tagihan WHERE is_active = 1'
+      `SELECT p.*, kb.nama_komponen as ex_nama_komponen
+       FROM keuangan_pengecualian_tagihan p
+       LEFT JOIN keuangan_komponen_biaya kb ON p.komponen_id = kb.id
+       WHERE p.is_active = 1`
     );
     return rows || [];
   } catch (err) {
@@ -232,7 +315,7 @@ export const getPengecualianTagihanList = async (req, res) => {
     sql += ' ORDER BY p.is_active DESC, p.created_at DESC';
 
     const [rows] = await pool.query(sql, params);
-    const [komponenRows] = await pool.query('SELECT id, nama_komponen, kategori, nominal_default FROM keuangan_komponen_biaya WHERE is_active = 1 ORDER BY kategori ASC, nama_komponen ASC');
+    const [komponenRows] = await pool.query('SELECT id, nama_komponen, kategori, nominal_default FROM keuangan_komponen_biaya WHERE is_active = 1 ORDER BY id ASC');
 
     const totalAktif = (rows || []).filter(r => Number(r.is_active) === 1).length;
     const totalNonaktif = (rows || []).length - totalAktif;
@@ -246,10 +329,7 @@ export const getPengecualianTagihanList = async (req, res) => {
         santriUnikAktif: uniqueSantriAktif
       },
       rows: rows || [],
-      komponenList: (komponenRows || []).map(k => ({
-        ...k,
-        nama_komponen: k.nama_komponen ? k.nama_komponen.replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan') : k.nama_komponen
-      }))
+      komponenList: deduplicateKomponenList(komponenRows)
     });
   } catch (err) {
     return sendError(res, `Gagal memuat pengecualian tagihan: ${err.message}`, 500);
@@ -280,10 +360,12 @@ export const createPengecualianTagihan = async (req, res) => {
 
     const cleanKompId = komponen_id ? parseInt(komponen_id, 10) : null;
     let resolvedKategori = kategori || 'Bulanan';
+    let exNamaKomponen = null;
     if (cleanKompId) {
-      const [kRows] = await connection.query('SELECT kategori FROM keuangan_komponen_biaya WHERE id = ? LIMIT 1', [cleanKompId]);
+      const [kRows] = await connection.query('SELECT nama_komponen, kategori FROM keuangan_komponen_biaya WHERE id = ? LIMIT 1', [cleanKompId]);
       if (kRows && kRows.length > 0) {
         resolvedKategori = kRows[0].kategori || resolvedKategori;
+        exNamaKomponen = kRows[0].nama_komponen || null;
       }
     }
 
@@ -304,6 +386,7 @@ export const createPengecualianTagihan = async (req, res) => {
       const exObj = {
         santri_id,
         komponen_id: cleanKompId,
+        ex_nama_komponen: exNamaKomponen,
         kategori: resolvedKategori,
         periode_mulai: cleanStart,
         periode_selesai: cleanEnd,
@@ -311,7 +394,7 @@ export const createPengecualianTagihan = async (req, res) => {
       };
 
       const [unpaidBills] = await connection.query(`
-        SELECT id, santri_id, komponen_id, kategori, periode_bulan, jatuh_tempo
+        SELECT id, santri_id, komponen_id, judul_tagihan, kategori, periode_bulan, jatuh_tempo
         FROM keuangan_tagihan
         WHERE santri_id = ? AND status = 'Belum Dibayar' AND COALESCE(sudah_dibayar, 0) = 0
       `, [santri_id]);
@@ -320,6 +403,7 @@ export const createPengecualianTagihan = async (req, res) => {
         const matched = checkIsSantriExempt([exObj], {
           santriId: bill.santri_id,
           komponenId: bill.komponen_id,
+          judulTagihan: bill.judul_tagihan,
           kategori: bill.kategori,
           periodeBulan: bill.periode_bulan,
           jatuhTempo: bill.jatuh_tempo
@@ -522,8 +606,17 @@ export const getRekapPemasukanKategori = async (req, res) => {
 
     // 2. Ambil daftar master komponen
     const [komponenRows] = await pool.query(
-      'SELECT id, kode_komponen, nama_komponen, kategori, nominal_default FROM keuangan_komponen_biaya WHERE is_active = 1 ORDER BY kategori ASC, nama_komponen ASC'
+      'SELECT id, nama_komponen, kategori, nominal_default FROM keuangan_komponen_biaya WHERE is_active = 1 ORDER BY id ASC'
     );
+
+    const alokasiByName = {};
+    for (const k of komponenRows || []) {
+      const subs = alokasiByKomp[k.id] || [];
+      if (subs.length > 0) {
+        const normKey = normalizeKomponenName(k.nama_komponen).toLowerCase();
+        if (!alokasiByName[normKey]) alokasiByName[normKey] = subs;
+      }
+    }
 
     // 3. Query detail transaksi yang SAH (Berhasil)
     let sql = `
@@ -587,8 +680,15 @@ export const getRekapPemasukanKategori = async (req, res) => {
     if (jenis_pembayaran && jenis_pembayaran !== 'Semua') {
       if (String(jenis_pembayaran).startsWith('KOMP:')) {
         const kId = parseInt(String(jenis_pembayaran).replace('KOMP:', ''), 10);
-        sql += ' AND t.komponen_id = ?';
-        params.push(kId);
+        const siblingIds = await getSiblingKomponenIds(kId);
+        if (siblingIds.length > 1) {
+          const ph = siblingIds.map(() => '?').join(',');
+          sql += ` AND t.komponen_id IN (${ph})`;
+          params.push(...siblingIds);
+        } else {
+          sql += ' AND t.komponen_id = ?';
+          params.push(kId);
+        }
       } else {
         sql += ' AND t.kategori = ?';
         params.push(jenis_pembayaran);
@@ -650,10 +750,8 @@ export const getRekapPemasukanKategori = async (req, res) => {
       const paidAmount = parseFloat(row.nominal_dibayar || 0);
       if (paidAmount <= 0) continue;
       const totalTagihan = parseFloat(row.total_tagihan || paidAmount) || paidAmount;
-      const subs = alokasiByKomp[row.komponen_id] || [];
-      const parentName = ((row.nama_komponen || row.judul_tagihan || row.kategori_tagihan || 'Lainnya') + '')
-        .replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan')
-        .trim();
+      const parentName = normalizeKomponenName(row.nama_komponen || row.judul_tagihan || row.kategori_tagihan || 'Lainnya');
+      const subs = alokasiByKomp[row.komponen_id] || alokasiByName[parentName.toLowerCase()] || [];
 
       if (subs.length > 0) {
         const sumSub = subs.reduce((acc, s) => acc + parseFloat(s.nominal_alokasi || 0), 0);
@@ -719,11 +817,7 @@ export const getRekapPemasukanKategori = async (req, res) => {
       },
       rekapKategori,
       availableKategoriAlokasi,
-      komponenList: (komponenRows || []).map(k => ({
-        ...k,
-        nama_komponen: k.nama_komponen ? k.nama_komponen.replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan') : k.nama_komponen,
-        alokasi: alokasiByKomp[k.id] || []
-      }))
+      komponenList: deduplicateKomponenList(komponenRows, alokasiByKomp)
     });
   } catch (err) {
     return sendError(res, `Gagal memuat rekap kategori: ${err.message}`, 500);
@@ -803,8 +897,15 @@ export const getStatusPembayaranSantri = async (req, res) => {
     const tagihanParams = [];
 
     if (komponen_id && komponen_id !== 'Semua' && !isNaN(Number(komponen_id))) {
-      tagihanSql += ' AND t.komponen_id = ?';
-      tagihanParams.push(parseInt(komponen_id, 10));
+      const siblingIds = await getSiblingKomponenIds(komponen_id);
+      if (siblingIds.length > 1) {
+        const ph = siblingIds.map(() => '?').join(',');
+        tagihanSql += ` AND t.komponen_id IN (${ph})`;
+        tagihanParams.push(...siblingIds);
+      } else {
+        tagihanSql += ' AND t.komponen_id = ?';
+        tagihanParams.push(parseInt(komponen_id, 10));
+      }
     } else if (kategori && kategori !== 'Semua') {
       tagihanSql += ' AND t.kategori = ?';
       tagihanParams.push(kategori);
@@ -947,7 +1048,7 @@ export const getStatusPembayaranSantri = async (req, res) => {
     const paginatedRows = filtered.slice(offset, offset + limitNum);
 
     const [komponenList] = await pool.query(
-      'SELECT id, nama_komponen, kategori, nominal_default FROM keuangan_komponen_biaya WHERE is_active = 1 ORDER BY kategori ASC, nama_komponen ASC'
+      'SELECT id, nama_komponen, kategori, nominal_default FROM keuangan_komponen_biaya WHERE is_active = 1 ORDER BY id ASC'
     );
     const [asramaList] = await pool.query('SELECT DISTINCT nama_asrama FROM asrama ORDER BY nama_asrama ASC');
 
@@ -968,10 +1069,7 @@ export const getStatusPembayaranSantri = async (req, res) => {
         totalPages
       },
       rows: paginatedRows,
-      komponenList: (komponenList || []).map(k => ({
-        ...k,
-        nama_komponen: k.nama_komponen ? k.nama_komponen.replace(/SPP Bulanan/gi, 'Biaya Makan Bulanan') : k.nama_komponen
-      })),
+      komponenList: deduplicateKomponenList(komponenList),
       asramaList: (asramaList || []).map(a => a.nama_asrama).filter(Boolean)
     });
   } catch (err) {

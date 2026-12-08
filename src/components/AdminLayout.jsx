@@ -60,9 +60,9 @@ import PerizinanView from '../views/admin/PerizinanView';
 import TataTertibView from '../views/admin/TataTertibView';
 import AbsensiFingerprintView from '../views/admin/AbsensiFingerprintView';
 import KeuanganAdminView from '../views/keuangan/KeuanganAdminView';
-import BukuKasView from '../views/keuangan/BukuKasView';
-import TabunganSantriAdminView from '../views/keuangan/TabunganSantriAdminView';
-import LaporanInfakAdminView from '../views/keuangan/LaporanInfakAdminView';
+import BukuKasDesktopView from '../views/keuangan/BukuKasDesktopView';
+import TabunganSantriDesktopView from '../views/keuangan/TabunganSantriDesktopView';
+import LaporanInfakDesktopView from '../views/keuangan/LaporanInfakDesktopView';
 import RekapKategoriKeuanganView from '../views/keuangan/RekapKategoriKeuanganView';
 import StatusPembayaranSantriView from '../views/keuangan/StatusPembayaranSantriView';
 import PengecualianTagihanView from '../views/keuangan/PengecualianTagihanView';
@@ -516,19 +516,19 @@ export default function AdminLayout() {
         if (!canAccessKeuangan(currentUser)) {
           return null;
         }
-        return <BukuKasView />;
+        return <BukuKasDesktopView />;
       case 'tabungan-santri':
       case 'tabungan':
         if (!canAccessKeuangan(currentUser)) {
           return null;
         }
-        return <TabunganSantriAdminView />;
+        return <TabunganSantriDesktopView />;
       case 'laporan-infak':
       case 'infak':
         if (!canAccessKeuangan(currentUser)) {
           return null;
         }
-        return <LaporanInfakAdminView />;
+        return <LaporanInfakDesktopView />;
       case 'rekap-kategori':
         if (!canAccessKeuangan(currentUser)) {
           return null;
