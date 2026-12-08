@@ -205,6 +205,16 @@ export default function AdminLayout() {
   }, [currentUser]);
 
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
+  const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState(false);
+  const [notifCounts, setNotifCounts] = useState({
+    perizinan_pending: 0,
+    transfer_pending: 0,
+    setoran_pending: 0,
+    pesan_unread: 0,
+    keuangan_total: 0,
+    settings_total: 0,
+    grand_total: 0
+  });
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -216,6 +226,59 @@ export default function AdminLayout() {
   const [passwordForm, setPasswordForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordNotice, setPasswordNotice] = useState(null);
   const userDropdownRef = useRef(null);
+  const notifDropdownRef = useRef(null);
+
+  const fetchNotifCounts = async () => {
+    try {
+      const res = await axios.get('/api/dashboard/notif-counts');
+      if (res.data?.success && res.data.data) {
+        setNotifCounts(res.data.data);
+      }
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    if (!currentUser) return;
+    fetchNotifCounts();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifCounts();
+      }
+    }, 25000);
+    return () => clearInterval(timer);
+  }, [currentUser, activeTab]);
+
+  const visibleNotifTotal =
+    (canAccessKeuangan(currentUser) ? Number(notifCounts.keuangan_total || 0) : 0) +
+    (!isPureBendahara ? Number(notifCounts.perizinan_pending || 0) + Number(notifCounts.pesan_unread || 0) : 0);
+
+  const renderNavBadge = (count, bg = '#ef4444') => {
+    const n = Number(count || 0);
+    if (n <= 0) return null;
+    return (
+      <span
+        style={{
+          marginLeft: 'auto',
+          minWidth: '18px',
+          height: '18px',
+          padding: '0 5px',
+          borderRadius: '99px',
+          background: bg,
+          color: '#ffffff',
+          fontSize: '0.64rem',
+          fontWeight: 900,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          lineHeight: 1,
+          flexShrink: 0,
+          boxShadow: '0 1px 4px rgba(0,0,0,0.28)'
+        }}
+      >
+        {n > 99 ? '99+' : n}
+      </span>
+    );
+  };
 
   // Close dropdown on click outside & Escape key
   useEffect(() => {
@@ -223,12 +286,16 @@ export default function AdminLayout() {
       if (userDropdownRef.current && !userDropdownRef.current.contains(event.target)) {
         setIsUserDropdownOpen(false);
       }
+      if (notifDropdownRef.current && !notifDropdownRef.current.contains(event.target)) {
+        setIsNotifDropdownOpen(false);
+      }
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setIsMenuModalOpen(false);
         setMenuSearch('');
         setIsUserDropdownOpen(false);
+        setIsNotifDropdownOpen(false);
         setIsProfileModalOpen(false);
         setIsPasswordModalOpen(false);
       }
@@ -816,6 +883,7 @@ export default function AdminLayout() {
             <DoorOpen size={15} style={{ color: '#f59e0b' }} />
             <span>Perizinan Santri</span>
           </div>
+          {renderNavBadge(notifCounts.perizinan_pending, '#ef4444')}
         </button>
 
         {/* 5. Tata Tertib & Ta'zir */}
@@ -872,7 +940,10 @@ export default function AdminLayout() {
                 <CreditCard size={15} style={{ color: '#10b981' }} />
                 <span>Keuangan &amp; SPP</span>
               </div>
-              <ChevronDown size={13} className={`nav-chevron ${isKeuanganOpen ? 'open' : ''}`} />
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                {renderNavBadge(notifCounts.keuangan_total, '#ef4444')}
+                <ChevronDown size={13} className={`nav-chevron ${isKeuanganOpen ? 'open' : ''}`} />
+              </div>
             </button>
 
             {isKeuanganOpen && (
@@ -915,6 +986,7 @@ export default function AdminLayout() {
                 >
                   <FileCheck2 size={13} style={{ marginRight: '6px', color: '#34d399' }} />
                   <span>Transfer Manual &amp; Rekening</span>
+                  {renderNavBadge(notifCounts.transfer_pending, '#ef4444')}
                 </button>
 
                 <button 
@@ -931,6 +1003,7 @@ export default function AdminLayout() {
                 >
                   <Scale size={13} style={{ marginRight: '6px', color: '#0d9488' }} />
                   <span>Setoran Kas &amp; Rekonsiliasi</span>
+                  {renderNavBadge(notifCounts.setoran_pending, '#f59e0b')}
                 </button>
 
                 <button 
@@ -965,7 +1038,10 @@ export default function AdminLayout() {
             <Settings size={15} style={{ color: '#94a3b8' }} />
             <span>Settings</span>
           </div>
-          <ChevronDown size={13} className={`nav-chevron ${isSettingsOpen ? 'open' : ''}`} />
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            {renderNavBadge(notifCounts.settings_total, '#ef4444')}
+            <ChevronDown size={13} className={`nav-chevron ${isSettingsOpen ? 'open' : ''}`} />
+          </div>
         </button>
 
         {isSettingsOpen && (
@@ -986,6 +1062,7 @@ export default function AdminLayout() {
             >
               <MessageSquare size={13} style={{ marginRight: '6px', color: '#0d9488' }} />
               <span>Pesan Wali Santri</span>
+              {renderNavBadge(notifCounts.pesan_unread, '#ef4444')}
             </button>
 
             {/* Informasi & Pengumuman */}
@@ -1199,8 +1276,32 @@ export default function AdminLayout() {
               className="btn-hamburger"
               onClick={toggleSidebar}
               title="Tampilkan Menu Sistem (Modal)"
+              style={{ position: 'relative' }}
             >
               <Menu size={18} />
+              {visibleNotifTotal > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-4px',
+                    right: '-4px',
+                    minWidth: '16px',
+                    height: '16px',
+                    padding: '0 4px',
+                    borderRadius: '99px',
+                    background: '#ef4444',
+                    color: '#ffffff',
+                    fontSize: '0.6rem',
+                    fontWeight: 900,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: '1.5px solid #ffffff'
+                  }}
+                >
+                  {visibleNotifTotal > 99 ? '99+' : visibleNotifTotal}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -1234,10 +1335,187 @@ export default function AdminLayout() {
               <span>{currentTime || '8 Oktober 2026 • 05:22:53'}</span>
             </div>
 
-            {/* Notification Button */}
-            <div className="header-notif-btn" title="Notifikasi Sistem">
-              <Bell size={15} />
-              <div className="header-notif-badge">3</div>
+            {/* Notification Button + Dropdown */}
+            <div style={{ position: 'relative' }} ref={notifDropdownRef}>
+              <button
+                type="button"
+                className="header-notif-btn"
+                title="Notifikasi & Antrean Approval"
+                onClick={() => {
+                  setIsNotifDropdownOpen((prev) => !prev);
+                  fetchNotifCounts();
+                }}
+                style={{ cursor: 'pointer', border: 'none' }}
+              >
+                <Bell size={15} />
+                {visibleNotifTotal > 0 && (
+                  <div className="header-notif-badge">
+                    {visibleNotifTotal > 99 ? '99+' : visibleNotifTotal}
+                  </div>
+                )}
+              </button>
+
+              {isNotifDropdownOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    right: 0,
+                    width: '300px',
+                    background: '#ffffff',
+                    borderRadius: '14px',
+                    border: '1px solid #cbd5e1',
+                    boxShadow: '0 18px 36px -8px rgba(15, 23, 42, 0.28)',
+                    zIndex: 9999,
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div style={{ padding: '11px 14px', background: '#0f172a', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800 }}>Antrean Perlu Dicek / Approve</span>
+                    <span style={{ fontSize: '0.68rem', fontWeight: 800, background: visibleNotifTotal > 0 ? '#ef4444' : '#334155', padding: '2px 8px', borderRadius: '99px' }}>
+                      {visibleNotifTotal} Pending
+                    </span>
+                  </div>
+
+                  <div style={{ padding: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    {canAccessKeuangan(currentUser) && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            changeTab('transfer-manual');
+                            setIsNotifDropdownOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '9px 10px',
+                            borderRadius: '9px',
+                            border: 'none',
+                            background: notifCounts.transfer_pending > 0 ? '#fef2f2' : '#f8fafc',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            textAlign: 'left'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <FileCheck2 size={15} color="#059669" />
+                            <div>
+                              <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0f172a' }}>Transfer Manual Pending</div>
+                              <div style={{ fontSize: '0.66rem', color: '#64748b' }}>Cek bukti transfer wali santri</div>
+                            </div>
+                          </div>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 900, padding: '2px 8px', borderRadius: '99px', background: notifCounts.transfer_pending > 0 ? '#ef4444' : '#e2e8f0', color: notifCounts.transfer_pending > 0 ? '#fff' : '#64748b' }}>
+                            {notifCounts.transfer_pending}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            changeTab('setoran-kas');
+                            setIsNotifDropdownOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '9px 10px',
+                            borderRadius: '9px',
+                            border: 'none',
+                            background: notifCounts.setoran_pending > 0 ? '#fffbeb' : '#f8fafc',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            textAlign: 'left'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <Scale size={15} color="#0d9488" />
+                            <div>
+                              <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0f172a' }}>Setoran Kas Pending</div>
+                              <div style={{ fontSize: '0.66rem', color: '#64748b' }}>Menunggu approval Owner</div>
+                            </div>
+                          </div>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 900, padding: '2px 8px', borderRadius: '99px', background: notifCounts.setoran_pending > 0 ? '#f59e0b' : '#e2e8f0', color: notifCounts.setoran_pending > 0 ? '#fff' : '#64748b' }}>
+                            {notifCounts.setoran_pending}
+                          </span>
+                        </button>
+                      </>
+                    )}
+
+                    {!isPureBendahara && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            changeTab('perizinan');
+                            setIsNotifDropdownOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '9px 10px',
+                            borderRadius: '9px',
+                            border: 'none',
+                            background: notifCounts.perizinan_pending > 0 ? '#fef2f2' : '#f8fafc',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            textAlign: 'left'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <DoorOpen size={15} color="#f59e0b" />
+                            <div>
+                              <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0f172a' }}>Pengajuan Perizinan</div>
+                              <div style={{ fontSize: '0.66rem', color: '#64748b' }}>Menunggu persetujuan pengurus</div>
+                            </div>
+                          </div>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 900, padding: '2px 8px', borderRadius: '99px', background: notifCounts.perizinan_pending > 0 ? '#ef4444' : '#e2e8f0', color: notifCounts.perizinan_pending > 0 ? '#fff' : '#64748b' }}>
+                            {notifCounts.perizinan_pending}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            changeTab('pesan-komunikasi');
+                            setIsNotifDropdownOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '9px 10px',
+                            borderRadius: '9px',
+                            border: 'none',
+                            background: notifCounts.pesan_unread > 0 ? '#fef2f2' : '#f8fafc',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            textAlign: 'left'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <MessageSquare size={15} color="#0d9488" />
+                            <div>
+                              <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0f172a' }}>Pesan Wali Santri</div>
+                              <div style={{ fontSize: '0.66rem', color: '#64748b' }}>Pesan masuk belum dibaca</div>
+                            </div>
+                          </div>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 900, padding: '2px 8px', borderRadius: '99px', background: notifCounts.pesan_unread > 0 ? '#ef4444' : '#e2e8f0', color: notifCounts.pesan_unread > 0 ? '#fff' : '#64748b' }}>
+                            {notifCounts.pesan_unread}
+                          </span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* User Profile & Tenant Dropdown (Interactive) */}

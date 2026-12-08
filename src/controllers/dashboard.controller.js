@@ -141,3 +141,47 @@ export const getDashboardStats = async (req, res) => {
     return sendError(res, err.message, 500);
   }
 };
+
+/**
+ * GET /api/dashboard/notif-counts
+ * Menghitung jumlah antrean approval & pesan belum dibaca untuk badge sidebar + lonceng header Admin Desktop
+ */
+export const getAdminNotifCounts = async (req, res) => {
+  try {
+    const [izinRes, transferRes, setoranRes, pesanRes] = await Promise.all([
+      pool.query(
+        "SELECT COUNT(*) AS cnt FROM santri_perizinan WHERE status = 'Menunggu Persetujuan'"
+      ).catch(() => [[{ cnt: 0 }]]),
+      pool.query(
+        "SELECT COUNT(*) AS cnt FROM keuangan_transaksi_pembayaran WHERE status_pembayaran = 'Pending' AND (metode_pembayaran = 'Transfer' OR LOWER(COALESCE(channel_pembayaran, '')) LIKE '%transfer%')"
+      ).catch(() => [[{ cnt: 0 }]]),
+      pool.query(
+        "SELECT COUNT(*) AS cnt FROM keuangan_setoran_kas WHERE status_approval = 'Menunggu Approval'"
+      ).catch(() => [[{ cnt: 0 }]]),
+      pool.query(
+        "SELECT COUNT(*) AS cnt FROM pesantren_pesan_komunikasi WHERE pengirim_role = 'wali' AND is_read_admin = 0"
+      ).catch(() => [[{ cnt: 0 }]])
+    ]);
+
+    const perizinan_pending = Number(izinRes?.[0]?.[0]?.cnt || 0);
+    const transfer_pending = Number(transferRes?.[0]?.[0]?.cnt || 0);
+    const setoran_pending = Number(setoranRes?.[0]?.[0]?.cnt || 0);
+    const pesan_unread = Number(pesanRes?.[0]?.[0]?.cnt || 0);
+
+    const keuangan_total = transfer_pending + setoran_pending;
+    const settings_total = pesan_unread;
+    const grand_total = perizinan_pending + keuangan_total + pesan_unread;
+
+    return sendSuccess(res, 'Notif counts retrieved', {
+      perizinan_pending,
+      transfer_pending,
+      setoran_pending,
+      pesan_unread,
+      keuangan_total,
+      settings_total,
+      grand_total
+    });
+  } catch (err) {
+    return sendError(res, err.message, 500);
+  }
+};
