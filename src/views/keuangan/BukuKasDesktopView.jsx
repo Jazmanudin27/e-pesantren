@@ -23,6 +23,7 @@ import {
 import { toastSuccess, showError, showConfirm } from '../../utils/alert.util';
 import { useMidtransEnabled } from '../../utils/paymentConfig.util';
 import LaporanBukuKasTable, { getMutasiNominalForKantong } from './components/LaporanBukuKasTable';
+import SearchableSelect from '../../components/SearchableSelect';
 
 const DEFAULT_KATEGORI_PENGELUARAN = [
   'Konsumsi & Dapur Pesantren',
@@ -702,6 +703,28 @@ export default function BukuKasDesktopView() {
           <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#475569', display: 'inline-flex', alignItems: 'center', gap: '5px', marginRight: '2px' }}>
             <Building2 size={13} color="#059669" /> Kantong Bank:
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('bank');
+              setSelectedBankFilter('semua');
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '4px 10px',
+              borderRadius: '999px',
+              border: activeTab === 'bank' && selectedBankFilter === 'semua' ? '1px solid #0284c7' : '1px solid #cbd5e1',
+              background: activeTab === 'bank' && selectedBankFilter === 'semua' ? '#eff6ff' : '#ffffff',
+              color: activeTab === 'bank' && selectedBankFilter === 'semua' ? '#1d4ed8' : '#334155',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
+          >
+            Semua Bank
+          </button>
           {rekeningBankList.map((b) => {
             const isSelected = activeTab === 'bank' && String(selectedBankFilter) === String(b.id);
             return (
@@ -799,63 +822,6 @@ export default function BukuKasDesktopView() {
         </div>
       ) : (
         <>
-          {activeTab === 'bank' && (rekeningBankList.length > 0 || Math.abs(Number(kantong.saldo_rekening_bank_umum || 0)) > 0) && (
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={() => setSelectedBankFilter('semua')}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: '8px',
-                  fontSize: '0.73rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: selectedBankFilter === 'semua' ? '1px solid #0284c7' : '1px solid #cbd5e1',
-                  background: selectedBankFilter === 'semua' ? '#0284c7' : '#ffffff',
-                  color: selectedBankFilter === 'semua' ? '#ffffff' : '#334155'
-                }}
-              >
-                Semua Rekening
-              </button>
-              {rekeningBankList.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => setSelectedBankFilter(String(b.id))}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    fontSize: '0.73rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: String(selectedBankFilter) === String(b.id) ? '1px solid #059669' : '1px solid #cbd5e1',
-                    background: String(selectedBankFilter) === String(b.id) ? '#059669' : '#ffffff',
-                    color: String(selectedBankFilter) === String(b.id) ? '#ffffff' : '#334155'
-                  }}
-                >
-                  {b.nama_bank} - {b.nomor_rekening}
-                </button>
-              ))}
-              {Math.abs(Number(kantong.saldo_rekening_bank_umum || 0)) > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedBankFilter('umum')}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    fontSize: '0.73rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: selectedBankFilter === 'umum' ? '1px solid #475569' : '1px solid #cbd5e1',
-                    background: selectedBankFilter === 'umum' ? '#475569' : '#ffffff',
-                    color: selectedBankFilter === 'umum' ? '#ffffff' : '#475569'
-                  }}
-                >
-                  Rekening Umum
-                </button>
-              )}
-            </div>
-          )}
           <div className="filter-search-box" style={{ gap: '8px', flexWrap: 'wrap' }}>
             <div className="filter-search-input" style={{ minWidth: '220px' }}>
               <Search size={15} color="#94a3b8" />
@@ -875,11 +841,20 @@ export default function BukuKasDesktopView() {
             <input type="date" className="filter-select" value={tanggalDari} onChange={(e) => setTanggalDari(e.target.value)} title="Dari Tanggal" />
             <input type="date" className="filter-select" value={tanggalSampai} onChange={(e) => setTanggalSampai(e.target.value)} title="Sampai Tanggal" />
 
-            <select className="filter-select" value={filterArah} onChange={(e) => setFilterArah(e.target.value)}>
-              <option value="semua">Semua Arus Kas</option>
-              <option value="masuk">Penerimaan Saja</option>
-              <option value="keluar">Pengeluaran Saja</option>
-            </select>
+            <SearchableSelect
+              value={filterArah}
+              onChange={setFilterArah}
+              allowClear={false}
+              usePortal={true}
+              searchPlaceholder="Cari arus kas..."
+              style={{ width: '175px' }}
+              triggerStyle={{ padding: '7px 10px', borderRadius: '8px', fontSize: '0.78rem' }}
+              options={[
+                { value: 'semua', label: 'Semua Arus Kas' },
+                { value: 'masuk', label: 'Penerimaan Saja' },
+                { value: 'keluar', label: 'Pengeluaran Saja' }
+              ]}
+            />
 
             {(search || tanggalDari || tanggalSampai || filterArah !== 'semua') && (
               <button
@@ -1180,59 +1155,76 @@ export default function BukuKasDesktopView() {
                               ? 'Rekening Bank Tujuan'
                               : 'Ambil dari Rekening Bank'}
                       </label>
-                      {isOutOrIn ? (
-                        <select
-                          value={unifiedPocketVal}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (val === 'TUNAI') {
-                              setFormModal(prev =>
-                                jenis === 'Pengeluaran'
-                                  ? { ...prev, kantong_sumber: 'Kas Tunai', rekening_bank_id: '' }
-                                  : { ...prev, kantong_tujuan: 'Kas Tunai', rekening_bank_id: '' }
-                              );
-                            } else {
-                              const bankIdStr = val.replace('BANK:', '');
-                              const cleanBankId = bankIdStr === '0' ? '' : bankIdStr;
-                              setFormModal(prev =>
-                                jenis === 'Pengeluaran'
-                                  ? { ...prev, kantong_sumber: 'Rekening Bank', rekening_bank_id: cleanBankId }
-                                  : { ...prev, kantong_tujuan: 'Rekening Bank', rekening_bank_id: cleanBankId }
-                              );
-                            }
-                          }}
-                          style={controlStyle}
-                        >
-                          <option value="TUNAI">Kas Tunai — Saldo {formatRp(kantong.saldo_kas_tunai)}</option>
-                          {rekeningBankList.map((b) => (
-                            <option key={b.id} value={`BANK:${b.id}`}>
-                              {b.nama_bank} ({b.nomor_rekening}) — Saldo {formatRp(b.saldo)}
-                            </option>
-                          ))}
-                          {(rekeningBankList.length === 0 || (formModal.mode === 'edit' && activePocketType === 'Rekening Bank' && !formModal.rekening_bank_id)) && (
-                            <option value="BANK:0">
-                              Rekening Bank (Umum) — Saldo {formatRp(kantong.saldo_rekening_bank)}
-                            </option>
-                          )}
-                        </select>
-                      ) : (
-                        <select
-                          value={formModal.rekening_bank_id || ''}
-                          onChange={(e) => setFormModal(prev => ({ ...prev, rekening_bank_id: e.target.value }))}
-                          style={controlStyle}
-                        >
-                          {rekeningBankList.map((b) => (
-                            <option key={b.id} value={String(b.id)}>
-                              {b.nama_bank} ({b.nomor_rekening}) — Saldo {formatRp(b.saldo)}
-                            </option>
-                          ))}
-                          {(rekeningBankList.length === 0 || (formModal.mode === 'edit' && !formModal.rekening_bank_id)) && (
-                            <option value="">
-                              Rekening Bank (Umum) — Saldo {formatRp(kantong.saldo_rekening_bank)}
-                            </option>
-                          )}
-                        </select>
-                      )}
+                      {isOutOrIn ? (() => {
+                        const pocketOptions = [
+                          { value: 'TUNAI', label: 'Kas Tunai', sublabel: formatRp(kantong.saldo_kas_tunai) },
+                          ...rekeningBankList.map((b) => ({
+                            value: `BANK:${b.id}`,
+                            label: `${b.nama_bank} (${b.nomor_rekening})`,
+                            sublabel: formatRp(b.saldo),
+                            searchText: `${b.nama_bank} ${b.nomor_rekening} ${b.atas_nama || ''}`
+                          }))
+                        ];
+                        if (rekeningBankList.length === 0 || (formModal.mode === 'edit' && activePocketType === 'Rekening Bank' && !formModal.rekening_bank_id)) {
+                          pocketOptions.push({
+                            value: 'BANK:0',
+                            label: 'Rekening Bank (Umum)',
+                            sublabel: formatRp(kantong.saldo_rekening_bank)
+                          });
+                        }
+                        return (
+                          <SearchableSelect
+                            value={unifiedPocketVal}
+                            onChange={(val) => {
+                              if (val === 'TUNAI') {
+                                setFormModal(prev =>
+                                  jenis === 'Pengeluaran'
+                                    ? { ...prev, kantong_sumber: 'Kas Tunai', rekening_bank_id: '' }
+                                    : { ...prev, kantong_tujuan: 'Kas Tunai', rekening_bank_id: '' }
+                                );
+                              } else {
+                                const bankIdStr = String(val || '').replace('BANK:', '');
+                                const cleanBankId = bankIdStr === '0' ? '' : bankIdStr;
+                                setFormModal(prev =>
+                                  jenis === 'Pengeluaran'
+                                    ? { ...prev, kantong_sumber: 'Rekening Bank', rekening_bank_id: cleanBankId }
+                                    : { ...prev, kantong_tujuan: 'Rekening Bank', rekening_bank_id: cleanBankId }
+                                );
+                              }
+                            }}
+                            options={pocketOptions}
+                            allowClear={false}
+                            usePortal={true}
+                            searchPlaceholder="Cari kantong / bank..."
+                            triggerStyle={{ padding: '7px 10px', borderRadius: '8px', fontSize: '0.79rem' }}
+                          />
+                        );
+                      })() : (() => {
+                        const bankOnlyOptions = rekeningBankList.map((b) => ({
+                          value: String(b.id),
+                          label: `${b.nama_bank} (${b.nomor_rekening})`,
+                          sublabel: formatRp(b.saldo),
+                          searchText: `${b.nama_bank} ${b.nomor_rekening} ${b.atas_nama || ''}`
+                        }));
+                        if (rekeningBankList.length === 0 || (formModal.mode === 'edit' && !formModal.rekening_bank_id)) {
+                          bankOnlyOptions.push({
+                            value: '',
+                            label: 'Rekening Bank (Umum)',
+                            sublabel: formatRp(kantong.saldo_rekening_bank)
+                          });
+                        }
+                        return (
+                          <SearchableSelect
+                            value={formModal.rekening_bank_id || ''}
+                            onChange={(val) => setFormModal(prev => ({ ...prev, rekening_bank_id: val }))}
+                            options={bankOnlyOptions}
+                            allowClear={false}
+                            usePortal={true}
+                            searchPlaceholder="Cari nama / no rekening bank..."
+                            triggerStyle={{ padding: '7px 10px', borderRadius: '8px', fontSize: '0.79rem' }}
+                          />
+                        );
+                      })()}
                     </div>
 
                     <div>
@@ -1251,15 +1243,15 @@ export default function BukuKasDesktopView() {
                     <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr', gap: '8px', alignItems: 'end' }}>
                       <div>
                         <label style={labelStyle}>Kategori</label>
-                        <select
+                        <SearchableSelect
                           value={formModal.kategori}
-                          onChange={(e) => setFormModal(prev => ({ ...prev, kategori: e.target.value }))}
-                          style={controlStyle}
-                        >
-                          {(jenis === 'Pengeluaran' ? kategoriPengeluaranList : kategoriPemasukanList).map(k => (
-                            <option key={k} value={k}>{k}</option>
-                          ))}
-                        </select>
+                          onChange={(val) => setFormModal(prev => ({ ...prev, kategori: val }))}
+                          options={(jenis === 'Pengeluaran' ? kategoriPengeluaranList : kategoriPemasukanList).map(k => ({ value: k, label: k }))}
+                          allowClear={false}
+                          usePortal={true}
+                          searchPlaceholder="Cari kategori..."
+                          triggerStyle={{ padding: '7px 10px', borderRadius: '8px', fontSize: '0.79rem' }}
+                        />
                       </div>
                       <div>
                         <label style={labelStyle}>Tambah Kategori Baru</label>
