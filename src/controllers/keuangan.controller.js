@@ -1138,7 +1138,8 @@ export const getDashboardKeuanganWali = async (req, res) => {
       LIMIT 20
     `, [santriId]);
 
-    // 3. Ambil Transaksi Aktif yang Masih Pending (Menunggu Pembayaran dalam 24 jam terakhir, atau Transfer Manual menunggu verifikasi admin)
+    // 3. Ambil Transaksi Gateway (Midtrans) yang Masih Pending dalam 24 jam terakhir
+    // Transfer Manual (yang sudah transfer & upload bukti) TIDAK dimasukkan ke popup "Menunggu Pembayaran"
     const [pendingTrxRows] = await pool.query(`
       SELECT 
         p.*,
@@ -1150,7 +1151,10 @@ export const getDashboardKeuanganWali = async (req, res) => {
       FROM keuangan_transaksi_pembayaran p
       WHERE p.santri_id = ? 
         AND p.status_pembayaran = 'Pending'
-        AND (p.created_at >= NOW() - INTERVAL 1 DAY OR p.metode_pembayaran = 'Transfer')
+        AND p.created_at >= NOW() - INTERVAL 1 DAY
+        AND COALESCE(p.metode_pembayaran, '') != 'Transfer'
+        AND (p.bukti_transfer IS NULL OR p.bukti_transfer = '')
+        AND LOWER(COALESCE(p.channel_pembayaran, '')) NOT LIKE '%transfer manual%'
       ORDER BY p.id DESC LIMIT 1
     `, [santriId]);
 

@@ -668,12 +668,17 @@ export const getTransferManualListAdmin = async (req, res) => {
         a.nama_asrama,
         k.nama_kamar
       FROM keuangan_transaksi_pembayaran p
-      JOIN santri s ON p.santri_id = s.id
+      LEFT JOIN santri s ON p.santri_id = s.id
       LEFT JOIN sekolah sk ON s.sekolah_id = sk.id
       LEFT JOIN asrama a ON s.asrama_id = a.id
       LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
-      WHERE (p.metode_pembayaran = 'Transfer' OR p.bukti_transfer IS NOT NULL OR p.rekening_tujuan_id IS NOT NULL)
-        AND p.snap_token IS NULL
+      WHERE (
+          p.metode_pembayaran = 'Transfer'
+          OR (p.bukti_transfer IS NOT NULL AND p.bukti_transfer != '')
+          OR p.rekening_tujuan_id IS NOT NULL
+          OR LOWER(COALESCE(p.channel_pembayaran, '')) LIKE '%transfer%'
+        )
+        AND (p.snap_token IS NULL OR p.snap_token = '')
       ORDER BY
         CASE WHEN p.status_pembayaran = 'Pending' THEN 0 ELSE 1 END ASC,
         p.created_at DESC,

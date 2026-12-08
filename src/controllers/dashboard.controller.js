@@ -153,7 +153,15 @@ export const getAdminNotifCounts = async (req, res) => {
         "SELECT COUNT(*) AS cnt FROM santri_perizinan WHERE status = 'Menunggu Persetujuan'"
       ).catch(() => [[{ cnt: 0 }]]),
       pool.query(
-        "SELECT COUNT(*) AS cnt FROM keuangan_transaksi_pembayaran WHERE status_pembayaran = 'Pending' AND (metode_pembayaran = 'Transfer' OR LOWER(COALESCE(channel_pembayaran, '')) LIKE '%transfer%')"
+        `SELECT COUNT(*) AS cnt FROM keuangan_transaksi_pembayaran p
+         WHERE p.status_pembayaran = 'Pending'
+           AND (
+             p.metode_pembayaran = 'Transfer'
+             OR (p.bukti_transfer IS NOT NULL AND p.bukti_transfer != '')
+             OR p.rekening_tujuan_id IS NOT NULL
+             OR LOWER(COALESCE(p.channel_pembayaran, '')) LIKE '%transfer%'
+           )
+           AND (p.snap_token IS NULL OR p.snap_token = '')`
       ).catch(() => [[{ cnt: 0 }]]),
       pool.query(
         "SELECT COUNT(*) AS cnt FROM keuangan_setoran_kas WHERE status_approval = 'Menunggu Approval'"

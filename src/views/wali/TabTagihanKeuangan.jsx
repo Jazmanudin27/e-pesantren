@@ -117,8 +117,18 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
       const url = santriId ? `/api/keuangan/wali/dashboard?santri_id=${santriId}` : '/api/keuangan/wali/dashboard';
       const res = await axios.get(url);
       if (res.data?.success) {
-        setData(res.data.data);
-        if (res.data.data?.transaksiPending) {
+        const rawPending = res.data.data?.transaksiPending || null;
+        const isManualPending =
+          rawPending &&
+          (rawPending.metode_pembayaran === 'Transfer' ||
+            Boolean(rawPending.bukti_transfer) ||
+            String(rawPending.channel_pembayaran || '').toLowerCase().includes('transfer manual'));
+        const cleanData = {
+          ...res.data.data,
+          transaksiPending: isManualPending ? null : rawPending
+        };
+        setData(cleanData);
+        if (cleanData.transaksiPending) {
           setIsPendingModalOpen(true);
         }
       }
@@ -1595,6 +1605,9 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
                     </div>
                     <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#0f172a', marginTop: '2px' }}>
                       {formatRp(totalSelectedBayar)}
+                    </div>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#059669', marginTop: '2px' }}>
+                      Tanpa Biaya Admin (Rp 0)
                     </div>
                   </div>
                   <button

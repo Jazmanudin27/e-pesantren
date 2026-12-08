@@ -290,7 +290,13 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
       const res = await axios.get(url);
       if (res.data?.success) {
         setKeuanganSummary(res.data.data.summary);
-        const pending = res.data.data.transaksiPending || null;
+        const rawPending = res.data.data.transaksiPending || null;
+        const isManualTransferPending =
+          rawPending &&
+          (rawPending.metode_pembayaran === "Transfer" ||
+            Boolean(rawPending.bukti_transfer) ||
+            String(rawPending.channel_pembayaran || "").toLowerCase().includes("transfer manual"));
+        const pending = isManualTransferPending ? null : rawPending;
         setTransaksiPending(pending);
         if (pending) {
           setIsPendingModalOpen(true);
