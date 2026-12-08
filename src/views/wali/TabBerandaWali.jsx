@@ -1008,7 +1008,7 @@ const TabBerandaWali = ({
               }}>
                 <CreditCard size={23} strokeWidth={2.3} color="#ffffff" />
               </div>
-              <span style={menuLabelStyle}>Bayar SPP</span>
+              <span style={menuLabelStyle}>Pembayaran</span>
             </div>
 
             {/* 3. Presensi Sholat / Berjamaah */}
