@@ -320,44 +320,41 @@ export default function SetoranKasDesktopView() {
   };
 
   return (
-    <div style={{ padding: '4px 0 24px' }}>
-      {/* HEADER */}
-      <div className="page-header-row" style={{ marginBottom: '14px' }}>
-        <div>
-          <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-            <Scale size={21} color="#0d766e" />
-            <span>Setoran Kas &amp; Rekonsiliasi Fisik</span>
-          </h2>
-          <p className="page-subtitle" style={{ margin: '3px 0 0' }}>
-            Bandingkan total inputan tunai sistem vs uang fisik riil, lalu ajukan untuk di-approve Owner di Mobile
-          </p>
+    <div>
+      {/* 1. HEADER STRIP STANDAR DATA MASTER */}
+      <div className="page-title-strip">
+        <div className="page-title-left">
+          <Scale size={22} className="page-title-icon" style={{ color: '#0d9488' }} />
+          <div>
+            <h2>Setoran Kas &amp; Rekonsiliasi Fisik</h2>
+            <p>
+              Bandingkan total inputan tunai sistem vs uang fisik riil, lalu ajukan untuk di-approve Owner di Mobile
+            </p>
+          </div>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
-            className="btn-secondary-outline"
+            className="btn btn-outline"
             onClick={fetchList}
             disabled={loading}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} />
-            Refresh
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
           <button
             type="button"
-            className="btn-primary-gradient"
+            className="btn btn-primary"
             onClick={openFormModal}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)', color: '#fff', border: 'none', padding: '8px 15px', borderRadius: '9px', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer' }}
+            style={{ background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)', borderColor: '#0d9488' }}
           >
-            <Plus size={15} />
-            Ajukan Setoran Kas
+            <Plus size={14} /> Ajukan Setoran Kas
           </button>
         </div>
       </div>
 
-      {/* 4 KPI SUMMARY CARDS */}
-      <div className="stat-cards-grid" style={{ marginBottom: '14px' }}>
+      {/* 2. 4 KPI SUMMARY CARDS */}
+      <div className="top-stats-grid">
         <div className="stat-card-colored stat-card-amber">
           <div>
             <div className="stat-colored-title">MENUNGGU APPROVAL OWNER</div>

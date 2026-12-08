@@ -623,13 +623,13 @@ export default function TransferManualAdminView({ initialTab = 'approval' }) {
                 <thead>
                   <tr>
                     <th className="td-center" style={{ width: '42px' }}>NO</th>
-                    <th>TANGGAL &amp; NO. TRX</th>
-                    <th>SANTRI</th>
-                    <th>REKENING TUJUAN</th>
-                    <th style={{ textAlign: 'right' }}>TOTAL TRANSFER</th>
-                    <th className="td-center">BUKTI</th>
-                    <th className="td-center">STATUS</th>
-                    <th className="td-center" style={{ width: '130px' }}>AKSI</th>
+                    <th style={{ width: '175px', whiteSpace: 'nowrap' }}>TANGGAL &amp; NO. TRX</th>
+                    <th style={{ minWidth: '230px', width: '24%' }}>SANTRI</th>
+                    <th style={{ minWidth: '210px' }}>REKENING TUJUAN</th>
+                    <th style={{ textAlign: 'right', width: '140px', whiteSpace: 'nowrap' }}>TOTAL TRANSFER</th>
+                    <th className="td-center" style={{ width: '76px' }}>BUKTI</th>
+                    <th className="td-center" style={{ width: '110px' }}>STATUS</th>
+                    <th className="td-center" style={{ width: '125px' }}>AKSI</th>
                   </tr>
                 </thead>
                 <tbody>

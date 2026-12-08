@@ -69,6 +69,7 @@ import StatusPembayaranSantriView from '../views/keuangan/StatusPembayaranSantri
 import PengecualianTagihanView from '../views/keuangan/PengecualianTagihanView';
 import TransferManualAdminView from '../views/keuangan/TransferManualAdminView';
 import SetoranKasDesktopView from '../views/keuangan/SetoranKasDesktopView';
+import LaporanKeuanganDesktopView from '../views/keuangan/LaporanKeuanganDesktopView';
 import PesanKomunikasiAdminView from '../views/admin/PesanKomunikasiAdminView';
 import KurikulumPengajianView from '../views/admin/KurikulumPengajianView';
 import LaporanPerkembanganAdminView from '../views/admin/LaporanPerkembanganAdminView';
@@ -91,7 +92,7 @@ export default function AdminLayout() {
   const isMasterTab = (tab) => ['master-santri', 'master-asrama', 'master-kelas', 'master-asatidz', 'master-materi', 'setting-shalat', 'setting-kegiatan', 'master-kegiatan'].includes(tab);
   const isSettingsTab = (tab) => ['master-device', 'manajemen-user', 'users', 'whatsapp-gateway', 'whatsapp', 'wa-broadcast', 'maintenance-setting', 'setting-maintenance', 'maintenance'].includes(tab);
   const isLaporanTab = (tab) => ['laporan-presensi'].includes(tab);
-  const isKeuanganTab = (tab) => ['keuangan-admin', 'keuangan', 'keuangan-kasir', 'keuangan-rekap', 'keuangan-spp', 'tagihan', 'buku-kas', 'kantong-kas', 'kantong-saldo', 'tabungan-santri', 'tabungan', 'laporan-infak', 'infak', 'rekap-kategori', 'status-pembayaran', 'pengecualian-tagihan', 'transfer-manual', 'approval-transfer', 'setoran-kas', 'setoran'].includes(tab);
+  const isKeuanganTab = (tab) => ['keuangan-admin', 'keuangan', 'keuangan-kasir', 'keuangan-rekap', 'keuangan-spp', 'tagihan', 'buku-kas', 'kantong-kas', 'kantong-saldo', 'tabungan-santri', 'tabungan', 'laporan-infak', 'infak', 'rekap-kategori', 'status-pembayaran', 'pengecualian-tagihan', 'transfer-manual', 'approval-transfer', 'setoran-kas', 'setoran', 'laporan-keuangan'].includes(tab);
 
   // Get initial tab from URL hash
   const getInitialTab = () => {
@@ -625,6 +626,11 @@ export default function AdminLayout() {
           return null;
         }
         return <SetoranKasDesktopView />;
+      case 'laporan-keuangan':
+        if (!canAccessKeuangan(currentUser)) {
+          return null;
+        }
+        return <LaporanKeuanganDesktopView />;
       case 'pesan-komunikasi':
       case 'pesan-admin':
       case 'pesan':
@@ -712,11 +718,13 @@ export default function AdminLayout() {
         { tab: 'informasi-kegiatan', label: 'Informasi & Pengumuman', cat: 'Settings', icon: <Bell size={14} style={{ color: '#f59e0b' }} /> },
         { tab: 'master-device', label: 'Mesin Fingerprint (ADMS)', cat: 'Settings', icon: <HardDrive size={14} style={{ color: '#a855f7' }} /> },
         { tab: 'laporan-perkembangan', label: 'Laporan Perkembangan', cat: 'Laporan', icon: <FileText size={14} style={{ color: '#0284c7' }} /> },
+        { tab: 'laporan-keuangan', label: 'Laporan Keuangan', cat: 'Laporan', icon: <BarChart3 size={14} style={{ color: '#10b981' }} /> },
         { tab: 'keuangan-admin', label: 'Keuangan & Kasir SPP', cat: 'Keuangan', icon: <CreditCard size={14} style={{ color: '#10b981' }} /> },
         { tab: 'rekap-kategori', label: 'Rekap Pemasukan Kategori', cat: 'Keuangan', icon: <PieChart size={14} style={{ color: '#059669' }} /> },
         { tab: 'status-pembayaran', label: 'Status Pembayaran Santri', cat: 'Keuangan', icon: <CheckCircle2 size={14} style={{ color: '#0284c7' }} /> },
         { tab: 'pengecualian-tagihan', label: 'Pengecualian Tagihan Santri', cat: 'Keuangan', icon: <ShieldCheck size={14} style={{ color: '#7c3aed' }} /> },
         { tab: 'transfer-manual', label: 'Transfer Manual & Rekening', cat: 'Keuangan', icon: <FileCheck2 size={14} style={{ color: '#059669' }} /> },
+        { tab: 'setoran-kas', label: 'Setoran Kas & Rekonsiliasi', cat: 'Keuangan', icon: <Scale size={14} style={{ color: '#0d9488' }} /> },
         { tab: 'keuangan-rekap', label: 'Rekap & Laporan Keuangan', cat: 'Keuangan', icon: <BarChart3 size={14} style={{ color: '#059669' }} /> },
         { tab: 'buku-kas', label: 'Buku Kas & Kantong Saldo', cat: 'Keuangan', icon: <Wallet size={14} style={{ color: '#0284c7' }} /> },
         { tab: 'tabungan-santri', label: 'Tabungan Santri', cat: 'Keuangan', icon: <HeartHandshake size={14} style={{ color: '#065f46' }} /> },
@@ -1107,6 +1115,19 @@ export default function AdminLayout() {
             <span>Laporan Perkembangan</span>
           </div>
         </button>
+
+        {/* Laporan Keuangan */}
+        {canAccessKeuangan(currentUser) && (
+          <button 
+            className={`nav-link ${activeTab === 'laporan-keuangan' ? 'active' : ''}`}
+            onClick={() => handleTabClick('laporan-keuangan')}
+          >
+            <div className="nav-link-left">
+              <BarChart3 size={15} style={{ color: '#10b981' }} />
+              <span>Laporan Keuangan</span>
+            </div>
+          </button>
+        )}
       </nav>
     );
   };

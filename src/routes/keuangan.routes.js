@@ -71,6 +71,7 @@ import {
   rejectSetoranKas,
   deleteSetoranKas
 } from '../controllers/keuanganSetoran.controller.js';
+import { getLaporanKeuanganLengkap, getLaporanFilterOptions } from '../controllers/keuanganLaporan.controller.js';
 
 const router = express.Router();
 
@@ -193,6 +194,12 @@ router.post('/setoran-kas/:id/reject', rejectSetoranKas);
 router.post('/owner/setoran-kas/:id/reject', rejectSetoranKas);
 router.delete('/setoran-kas/:id', deleteSetoranKas);
 router.delete('/admin/setoran-kas/:id', deleteSetoranKas);
+
+// Endpoint Laporan Keuangan Lengkap (Desktop)
+router.get('/admin/laporan-filter-options', getLaporanFilterOptions);
+router.get('/laporan-filter-options', getLaporanFilterOptions);
+router.get('/admin/laporan-lengkap', getLaporanKeuanganLengkap);
+router.get('/laporan-lengkap', getLaporanKeuanganLengkap);
 
 export default router;
 
