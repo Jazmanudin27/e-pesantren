@@ -1249,333 +1249,313 @@ export default function SantriView() {
       </div>
 
       {/* ==================================================== */}
-      {/* MODAL DETAIL SANTRI & BIODATA LENGKAP (FULL SCREEN)  */}
+      {/* MODAL DETAIL SANTRI (COMPACT & MODERN CARD)          */}
       {/* ==================================================== */}
       {isModalOpen && selectedSantri && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          width: '100vw',
-          height: '100vh',
-          backgroundColor: '#f1f5f9',
-          zIndex: 9999,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden'
-        }}>
-          {/* Modal Header (Full Width) */}
-          <div style={{
-            padding: '14px 28px',
+        <div
+          onClick={closeModal}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 9999,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-            color: '#ffffff',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '720px',
+              maxHeight: '90vh',
+              background: '#ffffff',
+              borderRadius: '16px',
+              boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.3)',
+              border: '1px solid #e2e8f0',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}
+          >
+            {/* 1. Unified Profile Header */}
+            <div style={{
+              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0c4a6e 100%)',
+              color: '#ffffff',
+              padding: '18px 22px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px',
+              position: 'relative'
+            }}>
+              {/* Avatar */}
               <div style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                background: 'rgba(255, 255, 255, 0.2)',
+                width: '64px',
+                height: '64px',
+                borderRadius: '14px',
+                background: 'linear-gradient(135deg, #0284c7, #0ea5e9)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '1px solid rgba(255, 255, 255, 0.3)'
-              }}>
-                <User size={20} color="#ffffff" />
-              </div>
-              <div>
-                <h3 style={{ fontSize: '1.02rem', fontWeight: 800, color: '#ffffff', margin: 0 }}>
-                  Biodata & Riwayat Santri
-                </h3>
-                <p style={{ fontSize: '0.72rem', color: 'rgba(255, 255, 255, 0.85)', margin: 0 }}>
-                  NIS: {selectedSantri.nis} • Kode: {selectedSantri.kode_santri || `STR-26-${selectedSantri.id}`} • Pondok Pesantren Nurul Wafa
-                </p>
-              </div>
-            </div>
-            <button 
-              type="button"
-              onClick={closeModal}
-              style={{
-                background: 'rgba(255, 255, 255, 0.18)',
-                border: 'none',
-                cursor: 'pointer',
                 color: '#ffffff',
-                padding: '6px 14px',
-                borderRadius: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '0.78rem',
-                fontWeight: 700
-              }}
-              title="Tutup Modal"
-            >
-              <X size={16} /> Tutup
-            </button>
-          </div>
+                fontSize: '1.45rem',
+                fontWeight: 800,
+                border: '2px solid rgba(255, 255, 255, 0.25)',
+                overflow: 'hidden',
+                flexShrink: 0,
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)'
+              }}>
+                {selectedSantri.foto || selectedSantri.foto_santri ? (
+                  <img
+                    src={selectedSantri.foto || selectedSantri.foto_santri}
+                    alt={selectedSantri.nama_santri}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <span>{selectedSantri.nama_santri?.charAt(0).toUpperCase()}</span>
+                )}
+              </div>
 
-          {/* Modal Body (Scrollable, Centered Card Content) */}
-          <div style={{ padding: '24px 32px', background: '#f1f5f9', overflowY: 'auto', flex: 1 }}>
-            <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              
-              {/* 1. Hero Profile Banner */}
-              <div style={{
-                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-                color: '#ffffff',
-                borderRadius: '12px',
-                padding: '16px 18px',
-                marginBottom: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '16px',
-                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.15)',
-                border: '1px solid #334155'
-              }}>
-                {/* Avatar Photo */}
-                <div style={{
-                  width: '68px',
-                  height: '68px',
-                  borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+              {/* Identity */}
+              <div style={{ flex: 1, minWidth: 0, paddingRight: '32px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h3 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#ffffff', margin: 0, lineHeight: 1.25 }}>
+                    {selectedSantri.nama_santri}
+                  </h3>
+                  <span style={{
+                    background: 'rgba(16, 185, 129, 0.2)',
+                    color: '#6ee7b7',
+                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    fontSize: '0.66rem',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '999px'
+                  }}>
+                    {selectedSantri.status || 'Aktif'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.74rem', color: '#cbd5e1', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <span>NIS: <strong style={{ color: '#38bdf8' }}>{selectedSantri.nis || '-'}</strong></span>
+                  <span style={{ opacity: 0.4 }}>|</span>
+                  <span>Kode: <strong style={{ color: '#e2e8f0' }}>{selectedSantri.kode_santri || `STR-26-${selectedSantri.id}`}</strong></span>
+                </div>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginTop: '8px' }}>
+                  {selectedSantri.nama_kelas && (
+                    <span style={{
+                      background: 'rgba(255, 255, 255, 0.12)',
+                      color: '#f8fafc',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      padding: '2px 9px',
+                      borderRadius: '6px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)'
+                    }}>
+                      {selectedSantri.nama_kelas}
+                    </span>
+                  )}
+                  <span style={{
+                    background: selectedSantri.jk === 'L' ? 'rgba(14, 165, 233, 0.25)' : 'rgba(236, 72, 153, 0.25)',
+                    color: selectedSantri.jk === 'L' ? '#bae6fd' : '#fbcfe8',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    padding: '2px 9px',
+                    borderRadius: '6px'
+                  }}>
+                    {selectedSantri.jk === 'L' ? 'Ikhwan (L)' : 'Akhwat (P)'}
+                  </span>
+                  <span style={{
+                    background: selectedSantri.status_santri === 'Mukim' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(245, 158, 11, 0.22)',
+                    color: selectedSantri.status_santri === 'Mukim' ? '#a7f3d0' : '#fde68a',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    padding: '2px 9px',
+                    borderRadius: '6px'
+                  }}>
+                    Santri {selectedSantri.status_santri || 'Mukim'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Close Button */}
+              <button
+                type="button"
+                onClick={closeModal}
+                style={{
+                  position: 'absolute',
+                  top: '14px',
+                  right: '14px',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  background: 'rgba(255, 255, 255, 0.12)',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
+                  color: '#ffffff',
+                  cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ffffff',
-                  fontSize: '1.4rem',
-                  fontWeight: 800,
-                  border: '2px solid rgba(255, 255, 255, 0.4)',
-                  overflow: 'hidden',
-                  flexShrink: 0
-                }}>
-                  {selectedSantri.foto || selectedSantri.foto_santri ? (
-                    <img 
-                      src={selectedSantri.foto || selectedSantri.foto_santri} 
-                      alt={selectedSantri.nama_santri} 
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
-                    />
-                  ) : (
-                    <span>{selectedSantri.nama_santri?.charAt(0).toUpperCase()}</span>
-                  )}
-                </div>
+                  justifyContent: 'center'
+                }}
+                title="Tutup"
+              >
+                <X size={16} />
+              </button>
+            </div>
 
-                {/* Profil Detail */}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.2 }}>
-                    {selectedSantri.nama_santri}
-                  </div>
-                  <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: '4px' }}>
-                    NIS: <strong style={{ color: '#38bdf8' }}>{selectedSantri.nis}</strong> • {selectedSantri.kode_santri || 'STR-2026'}
-                  </div>
-                  
-                  {/* Badges Pill */}
-                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginTop: '8px' }}>
-                    <span style={{
-                      background: '#065f46',
-                      color: '#a7f3d0',
-                      border: '1px solid #059669',
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: '6px'
-                    }}>
-                      {selectedSantri.nama_kelas || selectedSantri.tingkat_diniyah || 'Kelas 1'}
-                    </span>
-                    <span style={{
-                      background: selectedSantri.jk === 'L' ? '#0369a1' : '#be185d',
-                      color: '#ffffff',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '6px'
-                    }}>
-                      {selectedSantri.jk === 'L' ? 'Ikhwan (Boys)' : 'Akhwat (Girls)'}
-                    </span>
-                    <span style={{
-                      background: selectedSantri.status_santri === 'Mukim' ? '#047857' : '#b45309',
-                      color: '#ffffff',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '6px'
-                    }}>
-                      Santri {selectedSantri.status_santri || 'Mukim'}
-                    </span>
-                    <span style={{
-                      background: '#16a34a',
-                      color: '#ffffff',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '6px'
-                    }}>
-                      {selectedSantri.status || 'Aktif'}
-                    </span>
-                  </div>
-                </div>
-              </div>
+            {/* 2. Compact Body */}
+            <div style={{ padding: '16px 20px', background: '#f8fafc', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '12px' }}>
 
-              {/* 2. Bento Grid 2 Kolom */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
-                
-                {/* Box 1: Asrama & Kobong */}
-                <div style={{
-                  background: '#ffffff',
-                  borderRadius: '10px',
-                  padding: '14px 16px',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-                }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: '#059669', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Home size={14} /> Asrama & Kamar Kobong
+              {/* Info Grid 2x2 */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
+                {/* Asrama & Kobong */}
+                <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#059669', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
+                    <Home size={13} /> Asrama & Kobong
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a' }}>
+                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
                     {selectedSantri.nama_asrama || (selectedSantri.jk === 'L' ? 'Asrama Putra' : 'Asrama Putri')}
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: '#059669', fontWeight: 700, marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '2px' }}>
                     {selectedSantri.nama_kamar || 'Kobong Santri'}
                   </div>
                 </div>
 
-                {/* Box 2: Akademik & Hafalan */}
-                <div style={{
-                  background: '#ffffff',
-                  borderRadius: '10px',
-                  padding: '14px 16px',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-                }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: '#0284c7', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Award size={14} /> Capaian Diniyah & Tahfidz
+                {/* Sekolah Formal */}
+                <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0284c7', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
+                    <GraduationCap size={13} /> Sekolah Formal
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0284c7' }}>
-                      {selectedSantri.capaian_hafalan_juz || 0} Juz
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                      (Tingkat {selectedSantri.tingkat_diniyah || 'Wustho'})
-                    </span>
+                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+                    {selectedSantri.nama_sekolah || '-'}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '2px' }}>
-                    Kelas: <strong>{selectedSantri.nama_kelas || '-'}</strong>
+                  <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '2px' }}>
+                    Tingkat / Kelas: <strong style={{ color: '#334155' }}>{selectedSantri.tingkat_sekolah || '-'}</strong>
                   </div>
                 </div>
 
-                {/* Box 3: Biometrik & Presensi */}
-                <div style={{
-                  background: '#ffffff',
-                  borderRadius: '10px',
-                  padding: '14px 16px',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-                }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: '#7c3aed', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Fingerprint size={14} /> Biometrik & Presensi
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: '#0f172a', fontWeight: 700 }}>
-                    PIN Fingerprint: <code style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', color: '#0284c7' }}>{selectedSantri.fingerprint_pin || '-'}</code>
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '3px' }}>
-                    Wajah AI: {selectedSantri.foto ? <span style={{ color: '#059669', fontWeight: 700 }}>✓ Terdaftar</span> : 'Belum Ada Foto'}
-                  </div>
-                </div>
-
-                {/* Box 4: TTL & Tahun Masuk */}
-                <div style={{
-                  background: '#ffffff',
-                  borderRadius: '10px',
-                  padding: '14px 16px',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-                }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: '#d97706', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Calendar size={14} /> TTL & Angkatan
+                {/* TTL & Angkatan */}
+                <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#d97706', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
+                    <Calendar size={13} /> TTL & Angkatan
                   </div>
                   <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
-                    {selectedSantri.tempat_lahir || ''}{selectedSantri.tempat_lahir && selectedSantri.tgl_lahir ? ', ' : ''}{selectedSantri.tgl_lahir ? String(selectedSantri.tgl_lahir).split('T')[0] : ''}
+                    {(selectedSantri.tempat_lahir || selectedSantri.tgl_lahir)
+                      ? `${selectedSantri.tempat_lahir || ''}${selectedSantri.tempat_lahir && selectedSantri.tgl_lahir ? ', ' : ''}${selectedSantri.tgl_lahir ? String(selectedSantri.tgl_lahir).split('T')[0] : ''}`
+                      : <span style={{ color: '#94a3b8', fontWeight: 500 }}>Belum diisi</span>}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '3px' }}>
-                    Tahun Masuk: <strong>{selectedSantri.tahun_masuk || ''}</strong>
+                  <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '2px' }}>
+                    Tahun Masuk: <strong style={{ color: '#334155' }}>{selectedSantri.tahun_masuk || '-'}</strong>
                   </div>
                 </div>
 
-                {/* Box 5: Wali & Mahrom (Col-span 2) */}
+                {/* Biometrik & Presensi */}
+                <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#7c3aed', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
+                    <Fingerprint size={13} /> Biometrik & Presensi
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#0f172a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span>PIN:</span>
+                    <code style={{ background: '#f1f5f9', padding: '1px 7px', borderRadius: '5px', color: '#0284c7', fontWeight: 800 }}>
+                      {selectedSantri.fingerprint_pin || '-'}
+                    </code>
+                    {selectedSantri.fp_count > 0 && (
+                      <span style={{ fontSize: '0.68rem', color: '#059669', background: '#ecfdf5', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                        {selectedSantri.fp_count} Jari
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '3px' }}>
+                    Wajah AI: {selectedSantri.foto ? <strong style={{ color: '#059669' }}>Terdaftar</strong> : <span style={{ color: '#94a3b8' }}>Belum Ada Foto</span>}
+                  </div>
+                </div>
+              </div>
+
+              {/* Wali & Portal Login Unified Card */}
+              <div style={{
+                background: '#ffffff',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                border: '1px solid #e2e8f0',
+                display: 'grid',
+                gridTemplateColumns: '1.35fr 1fr',
+                gap: '14px',
+                alignItems: 'start'
+              }}>
+                {/* Left: Data Wali */}
+                <div>
+                  <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f172a', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '8px' }}>
+                    <Phone size={13} color="#059669" /> Data Mahrom & Wali Santri
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.78rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                      <span style={{ color: '#64748b' }}>Nama Wali</span>
+                      <strong style={{ color: '#0f172a', textAlign: 'right' }}>
+                        {selectedSantri.nama_wali && selectedSantri.nama_wali !== '-'
+                          ? `${selectedSantri.nama_wali}${selectedSantri.hubungan_wali ? ` (${selectedSantri.hubungan_wali})` : ''}`
+                          : '-'}
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                      <span style={{ color: '#64748b' }}>WhatsApp</span>
+                      <strong style={{ color: '#0f172a' }}>
+                        {selectedSantri.no_wa_wali && selectedSantri.no_wa_wali !== '-' ? selectedSantri.no_wa_wali : '-'}
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                      <span style={{ color: '#64748b', flexShrink: 0 }}>Alamat</span>
+                      <span style={{ color: '#334155', textAlign: 'right' }}>
+                        {selectedSantri.alamat_asal && selectedSantri.alamat_asal.toLowerCase() !== 'pondok pesantren nurul wafa' && selectedSantri.alamat_asal !== '-'
+                          ? selectedSantri.alamat_asal
+                          : '-'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Portal Login Wali */}
                 <div style={{
-                  gridColumn: 'span 2',
-                  background: '#ffffff',
-                  borderRadius: '10px',
-                  padding: '14px 16px',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+                  background: '#f0f9ff',
+                  border: '1px solid #bae6fd',
+                  borderRadius: '8px',
+                  padding: '10px 12px'
                 }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: '#0f172a', fontWeight: 800, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Phone size={14} color="#059669" /> Data Mahrom & Wali Santri
+                  <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0369a1', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '8px' }}>
+                    <Lock size={12} /> Akun Portal Wali
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '10px', fontSize: '0.78rem' }}>
-                    <div>
-                      <span style={{ color: '#64748b' }}>Nama Wali:</span> <strong>{selectedSantri.nama_wali && selectedSantri.nama_wali !== '-' ? selectedSantri.nama_wali : ''}</strong> {selectedSantri.nama_wali && selectedSantri.hubungan_wali ? `(${selectedSantri.hubungan_wali})` : ''}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem' }}>
+                      <span style={{ color: '#64748b' }}>Username</span>
+                      <code style={{ background: '#ffffff', border: '1px solid #bae6fd', padding: '1px 7px', borderRadius: '4px', color: '#0f172a', fontWeight: 700 }}>
+                        {selectedSantri.username || selectedSantri.nisn || selectedSantri.nis || '-'}
+                      </code>
                     </div>
-                    <div>
-                      <span style={{ color: '#64748b' }}>WhatsApp:</span> <strong>{selectedSantri.no_wa_wali && selectedSantri.no_wa_wali !== '-' ? selectedSantri.no_wa_wali : ''}</strong>
-                    </div>
-                    <div style={{ gridColumn: 'span 2' }}>
-                      <span style={{ color: '#64748b' }}>Alamat Asal:</span> <span>{selectedSantri.alamat_asal && selectedSantri.alamat_asal.toLowerCase() !== 'pondok pesantren nurul wafa' && selectedSantri.alamat_asal !== '-' ? selectedSantri.alamat_asal : ''}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem' }}>
+                      <span style={{ color: '#64748b' }}>Password</span>
+                      <strong style={{ color: '#059669', letterSpacing: '0.1em' }}>******</strong>
                     </div>
                   </div>
                 </div>
-
-                {/* Box 6: Kredensial Login Wali (Col-span 2) */}
-                <div style={{
-                  gridColumn: 'span 2',
-                  background: '#eff6ff',
-                  border: '1.5px solid #bfdbfe',
-                  borderRadius: '10px',
-                  padding: '14px 16px'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#1e40af', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Lock size={14} color="#2563eb" /> Kredensial Portal Orang Tua (Wali)
-                    </div>
-                    <span style={{ fontSize: '0.65rem', background: '#dbeafe', color: '#1e40af', padding: '2px 8px', borderRadius: '10px', fontWeight: 700 }}>
-                      Tersimpan di Database
-                    </span>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '0.78rem' }}>
-                    <div style={{ background: '#ffffff', padding: '8px 12px', borderRadius: '6px', border: '1px solid #bfdbfe' }}>
-                      <span style={{ color: '#64748b', fontSize: '0.68rem', display: 'block' }}>Username Login Wali:</span>
-                      <strong style={{ color: '#0f172a', fontSize: '0.85rem' }}>{selectedSantri.username || selectedSantri.nisn || selectedSantri.nis || '-'}</strong>
-                    </div>
-                    <div style={{ background: '#ffffff', padding: '8px 12px', borderRadius: '6px', border: '1px solid #bfdbfe' }}>
-                      <span style={{ color: '#64748b', fontSize: '0.68rem', display: 'block' }}>Password Login Wali:</span>
-                      <strong style={{ color: '#059669', fontSize: '0.85rem' }}>******</strong>
-                    </div>
-                  </div>
-                </div>
-
               </div>
             </div>
-          </div>
 
-          {/* Modal Footer (Full Width with Centered Inner) */}
-          <div style={{
-            padding: '14px 28px',
-            borderTop: '1px solid #e2e8f0',
-            background: '#ffffff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <div style={{ maxWidth: '1100px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+            {/* 3. Clean Footer */}
+            <div style={{
+              padding: '12px 20px',
+              borderTop: '1px solid #e2e8f0',
+              background: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap'
+            }}>
               <div>
-                {selectedSantri.no_wa_wali && (
-                  <a 
-                    href={`https://wa.me/${selectedSantri.no_wa_wali.replace(/[^0-9]/g, '')}`} 
-                    target="_blank" 
+                {selectedSantri.no_wa_wali && selectedSantri.no_wa_wali !== '-' && (
+                  <a
+                    href={`https://wa.me/${selectedSantri.no_wa_wali.replace(/[^0-9]/g, '')}`}
+                    target="_blank"
                     rel="noreferrer"
                     className="btn btn-sm"
                     style={{ background: '#25D366', color: '#ffffff', border: 'none', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
@@ -1594,7 +1574,7 @@ export default function SantriView() {
                   }}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                 >
-                  <Edit3 size={13} /> Edit Santri Ini
+                  <Edit3 size={13} /> Edit Santri
                 </button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={closeModal}>
                   Tutup
