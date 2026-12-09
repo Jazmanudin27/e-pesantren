@@ -921,13 +921,6 @@ export default function SantriView() {
           ]}
         />
         <SearchableSelect 
-          style={{ minWidth: '130px', flex: '1 1 120px', maxWidth: '180px' }}
-          value={filterTingkat}
-          onChange={(val) => { setFilterTingkat(val || 'Semua Tingkat'); setPage(1); }}
-          placeholder="Semua Tingkat"
-          options={['Semua Tingkat', 'Wustho', 'Ulya', 'Ula']}
-        />
-        <SearchableSelect 
           style={{ minWidth: '140px', flex: '1 1 130px', maxWidth: '190px' }}
           value={filterTahun}
           onChange={(val) => { setFilterTahun(val || 'Semua Tahun'); setPage(1); }}

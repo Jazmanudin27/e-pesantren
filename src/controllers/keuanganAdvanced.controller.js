@@ -488,8 +488,12 @@ export const getStatusPembayaranSantri = async (req, res) => {
       santriParams.push(q, q, q);
     }
     if (sekolah && sekolah !== 'Semua' && sekolah.trim() !== '') {
-      santriSql += ' AND (UPPER(COALESCE(sk.jenjang, "")) = UPPER(?) OR UPPER(COALESCE(s.nama_sekolah, "")) LIKE UPPER(?))';
-      santriParams.push(sekolah.trim(), `%${sekolah.trim()}%`);
+      if (sekolah.trim().toLowerCase() === 'kuliah') {
+        santriSql += ` AND (UPPER(COALESCE(sk.jenjang, "")) = 'KULIAH' OR LOWER(COALESCE(s.nama_sekolah, "")) LIKE '%kuliah%' OR LOWER(COALESCE(s.nama_sekolah, "")) LIKE '%perguruan tinggi%' OR LOWER(COALESCE(s.nama_sekolah, "")) LIKE '%mahasiswa%' OR LOWER(COALESCE(s.tingkat_sekolah, "")) LIKE '%kuliah%')`;
+      } else {
+        santriSql += ' AND (UPPER(COALESCE(sk.jenjang, "")) = UPPER(?) OR UPPER(COALESCE(s.nama_sekolah, "")) LIKE UPPER(?))';
+        santriParams.push(sekolah.trim(), `%${sekolah.trim()}%`);
+      }
     }
     if (asrama && asrama !== 'Semua' && asrama.trim() !== '') {
       santriSql += ' AND a.nama_asrama = ?';

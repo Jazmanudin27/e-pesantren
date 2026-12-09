@@ -645,14 +645,27 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     }
   };
 
+  const isSantriMatchJenjang = (s, jenjang) => {
+    if (!jenjang || jenjang === 'Semua') return true;
+    const jUpper = String(jenjang).toUpperCase();
+    const namaSek = String(s.nama_sekolah || '').toUpperCase();
+    const sekJenj = String(s.sekolah_jenjang || s.jenjang || '').toUpperCase();
+    const tktSek = String(s.tingkat_sekolah || '').toUpperCase();
+    if (jUpper === 'KULIAH') {
+      return (
+        sekJenj === 'KULIAH' ||
+        namaSek.includes('KULIAH') ||
+        namaSek.includes('PERGURUAN TINGGI') ||
+        namaSek.includes('MAHASISWA') ||
+        tktSek.includes('KULIAH')
+      );
+    }
+    return namaSek.includes(jUpper) || sekJenj === jUpper;
+  };
+
   const countSantriByJenjang = (jenjang) => {
     if (!jenjang) return santriList.length;
-    const jUpper = String(jenjang).toUpperCase();
-    return santriList.filter(
-      (s) =>
-        String(s.nama_sekolah || '').toUpperCase().includes(jUpper) ||
-        String(s.sekolah_jenjang || s.jenjang || '').toUpperCase() === jUpper
-    ).length;
+    return santriList.filter((s) => isSantriMatchJenjang(s, jenjang)).length;
   };
 
   // Handler Buka Modal Generate Tagihan SPP Bulanan
@@ -1004,9 +1017,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   // Filter santri untuk autocomplete search bar
   const filteredSantriDropdown = santriList.filter((s) => {
     if (filterSekolahKasir !== 'Semua') {
-      const matchSekolah = String(s.nama_sekolah || '').toUpperCase().includes(filterSekolahKasir) ||
-                           String(s.sekolah_jenjang || '').toUpperCase() === filterSekolahKasir;
-      if (!matchSekolah) return false;
+      if (!isSantriMatchJenjang(s, filterSekolahKasir)) return false;
     }
     if (!santriSearchText.trim()) return true;
     const q = santriSearchText.toLowerCase();

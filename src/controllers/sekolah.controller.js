@@ -180,12 +180,25 @@ export const ensureSekolahTablesAndMapping = async () => {
       `);
     }
 
-    // Pastikan baris jenjang 'Kuliah' selalu tersedia pada tabel sekolah
+    // Pastikan baris jenjang 'Kuliah' selalu tersedia pada tabel sekolah & sinkronkan santri Kuliah
     try {
       await pool.query(`
         INSERT IGNORE INTO sekolah (id, kode_sekolah, nama_sekolah, jenjang, nominal_spp, nominal_adm_sekolah, nominal_adm_pesantren, total_masuk, keterangan)
         VALUES (4, 'KULIAH-NWF', 'Kuliah', 'Kuliah', 0.00, 0.00, 0.00, 0.00, 'Santri Mahasiswa / Kuliah')
       `);
+      const [kuliahRows] = await pool.query("SELECT id FROM sekolah WHERE jenjang = 'Kuliah' LIMIT 1");
+      const kuliahId = kuliahRows?.[0]?.id || 4;
+      await pool.query(`
+        UPDATE santri
+        SET sekolah_id = ?,
+            nama_sekolah = 'Kuliah',
+            tingkat_sekolah = COALESCE(NULLIF(TRIM(tingkat_sekolah), ''), 'Kuliah')
+        WHERE LOWER(COALESCE(nama_sekolah, '')) LIKE '%perguruan tinggi%'
+           OR LOWER(COALESCE(nama_sekolah, '')) LIKE '%mahasiswa%'
+           OR LOWER(COALESCE(nama_sekolah, '')) LIKE '%kuliah%'
+           OR LOWER(COALESCE(tingkat_sekolah, '')) LIKE '%kuliah%'
+           OR LOWER(COALESCE(tingkat_sekolah, '')) LIKE '%mahasiswa%'
+      `, [kuliahId]);
     } catch (e) {}
 
     // 5. Seed Rincian Biaya Item Masuk jika masih kosong

@@ -2803,6 +2803,8 @@ export const generateAutoTagihanAdmin = async (req, res) => {
       if (isNum) {
         santriQuery += ' AND s.sekolah_id = ?';
         queryParams.push(Number(filter_sekolah));
+      } else if (String(filter_sekolah).trim().toLowerCase() === 'kuliah') {
+        santriQuery += ` AND (UPPER(COALESCE(sk.jenjang, "")) = 'KULIAH' OR LOWER(COALESCE(s.nama_sekolah, "")) LIKE '%kuliah%' OR LOWER(COALESCE(s.nama_sekolah, "")) LIKE '%perguruan tinggi%' OR LOWER(COALESCE(s.nama_sekolah, "")) LIKE '%mahasiswa%' OR LOWER(COALESCE(s.tingkat_sekolah, "")) LIKE '%kuliah%')`;
       } else {
         santriQuery += ' AND (UPPER(COALESCE(sk.jenjang, "")) = UPPER(?) OR UPPER(COALESCE(s.nama_sekolah, "")) LIKE UPPER(?) OR UPPER(COALESCE(sk.nama_sekolah, "")) LIKE UPPER(?))';
         queryParams.push(filter_sekolah, `%${filter_sekolah}%`, `%${filter_sekolah}%`);

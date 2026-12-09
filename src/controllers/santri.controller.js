@@ -141,11 +141,19 @@ export const getAllSantri = async (req, res) => {
       whereConditions.push("s.sekolah_id = ?");
       params.push(sekolah_id);
     } else if (sekolah && sekolah !== 'Semua Sekolah' && sekolah !== 'Semua') {
-      whereConditions.push("(s.nama_sekolah LIKE ? OR sk.nama_sekolah LIKE ? OR sk.jenjang = ?)");
-      params.push(`%${sekolah}%`, `%${sekolah}%`, sekolah);
+      if (String(sekolah).toLowerCase().includes('kuliah')) {
+        whereConditions.push("(sk.jenjang = 'Kuliah' OR LOWER(COALESCE(s.nama_sekolah, '')) LIKE '%kuliah%' OR LOWER(COALESCE(s.nama_sekolah, '')) LIKE '%perguruan tinggi%' OR LOWER(COALESCE(s.nama_sekolah, '')) LIKE '%mahasiswa%' OR LOWER(COALESCE(s.tingkat_sekolah, '')) LIKE '%kuliah%')");
+      } else {
+        whereConditions.push("(s.nama_sekolah LIKE ? OR sk.nama_sekolah LIKE ? OR sk.jenjang = ?)");
+        params.push(`%${sekolah}%`, `%${sekolah}%`, sekolah);
+      }
     } else if (jenjang && jenjang !== 'Semua') {
-      whereConditions.push("(sk.jenjang = ? OR s.nama_sekolah LIKE ?)");
-      params.push(jenjang, `%${jenjang}%`);
+      if (String(jenjang).toLowerCase().includes('kuliah')) {
+        whereConditions.push("(sk.jenjang = 'Kuliah' OR LOWER(COALESCE(s.nama_sekolah, '')) LIKE '%kuliah%' OR LOWER(COALESCE(s.nama_sekolah, '')) LIKE '%perguruan tinggi%' OR LOWER(COALESCE(s.nama_sekolah, '')) LIKE '%mahasiswa%' OR LOWER(COALESCE(s.tingkat_sekolah, '')) LIKE '%kuliah%')");
+      } else {
+        whereConditions.push("(sk.jenjang = ? OR s.nama_sekolah LIKE ?)");
+        params.push(jenjang, `%${jenjang}%`);
+      }
     }
 
     const whereClause = whereConditions.length > 0 ? ` WHERE ${whereConditions.join(' AND ')} ` : '';
