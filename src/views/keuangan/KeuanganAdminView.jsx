@@ -687,7 +687,9 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         : `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai} s/d ${NAMA_BULAN_MAP[autoGenForm.bulan_selesai]} ${autoGenForm.tahun_selesai}`;
 
     const jenjangLabel = !autoGenForm.filter_sekolah
-      ? 'Semua Sekolah (SMP, SMA, SMK)'
+      ? 'Semua Sekolah (SMP, SMA, SMK, Kuliah)'
+      : autoGenForm.filter_sekolah === 'Kuliah'
+      ? 'Kuliah'
       : `${autoGenForm.filter_sekolah} Nurul Wafa`;
     const targetCount = countSantriByJenjang(autoGenForm.filter_sekolah);
     const filterLabel = `Santri ${jenjangLabel} (${targetCount} Santri)`;
@@ -1451,10 +1453,11 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               </label>
               <SearchableSelect
                 options={[
-                  { value: '', label: 'Semua Sekolah (SMP, SMA, SMK)', sublabel: `${santriList.length} Santri` },
+                  { value: '', label: 'Semua Sekolah (SMP, SMA, SMK, Kuliah)', sublabel: `${santriList.length} Santri` },
                   { value: 'SMP', label: 'SMP Nurul Wafa', sublabel: `${countSantriByJenjang('SMP')} Santri` },
                   { value: 'SMA', label: 'SMA Nurul Wafa', sublabel: `${countSantriByJenjang('SMA')} Santri` },
-                  { value: 'SMK', label: 'SMK Nurul Wafa', sublabel: `${countSantriByJenjang('SMK')} Santri` }
+                  { value: 'SMK', label: 'SMK Nurul Wafa', sublabel: `${countSantriByJenjang('SMK')} Santri` },
+                  { value: 'Kuliah', label: 'Kuliah', sublabel: `${countSantriByJenjang('Kuliah')} Santri` }
                 ]}
                 value={autoGenForm.filter_sekolah}
                 onChange={(val) => setAutoGenForm({ ...autoGenForm, filter_sekolah: val })}
@@ -1465,7 +1468,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 triggerStyle={{ padding: '8px 10px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700 }}
               />
               <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '6px' }}>
-                Target: <strong>{countSantriByJenjang(autoGenForm.filter_sekolah)} santri</strong> ({autoGenForm.filter_sekolah ? `${autoGenForm.filter_sekolah} Nurul Wafa` : 'Semua Sekolah'})
+                Target: <strong>{countSantriByJenjang(autoGenForm.filter_sekolah)} santri</strong> ({autoGenForm.filter_sekolah === 'Kuliah' ? 'Kuliah' : autoGenForm.filter_sekolah ? `${autoGenForm.filter_sekolah} Nurul Wafa` : 'Semua Sekolah'})
               </div>
             </div>
 
@@ -1542,6 +1545,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 <option value="SMP">SMP Nurul Wafa</option>
                 <option value="SMA">SMA Nurul Wafa</option>
                 <option value="SMK">SMK Nurul Wafa</option>
+                <option value="Kuliah">Kuliah</option>
               </select>
             </div>
 

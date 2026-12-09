@@ -2845,13 +2845,8 @@ export const generateAutoTagihanAdmin = async (req, res) => {
         const randSuffix = String(s.id).padStart(2, '0') + String(i + 1).padStart(2, '0');
         const invCode = `INV-${p.prefix}${randSuffix}`;
 
-        let targetNominal = nominal;
-        let targetJudul = komp.nama_komponen;
-        if (komp.kategori === 'Bulanan' && (String(komp.nama_komponen).toLowerCase().includes('spp') || String(komp.nama_komponen).toLowerCase().includes('biaya makan'))) {
-          const isSmp = s.jenjang === 'SMP' || String(s.nama_sekolah || '').toUpperCase().includes('SMP');
-          targetNominal = isSmp ? 505000 : 565000;
-          targetJudul = isSmp ? 'Biaya Makan Bulanan SMP' : (s.jenjang === 'SMK' ? 'Biaya Makan Bulanan SMK' : 'Biaya Makan Bulanan SMA');
-        }
+        const targetNominal = nominal;
+        const targetJudul = komp.nama_komponen;
 
         await connection.query(
           `INSERT INTO keuangan_tagihan

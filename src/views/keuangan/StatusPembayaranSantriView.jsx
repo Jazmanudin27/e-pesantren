@@ -257,6 +257,7 @@ export default function StatusPembayaranSantriView() {
           <option value="SMP">SMP</option>
           <option value="SMA">SMA</option>
           <option value="SMK">SMK</option>
+          <option value="Kuliah">Kuliah</option>
         </select>
 
         <select className="filter-select" value={asrama} onChange={(e) => setAsrama(e.target.value)}>

@@ -113,7 +113,7 @@ export const ensureSekolahTablesAndMapping = async () => {
         \`id\` INT AUTO_INCREMENT PRIMARY KEY,
         \`kode_sekolah\` VARCHAR(50) NOT NULL UNIQUE,
         \`nama_sekolah\` VARCHAR(150) NOT NULL,
-        \`jenjang\` ENUM('SMP', 'SMA', 'SMK') NOT NULL DEFAULT 'SMP',
+        \`jenjang\` ENUM('SMP', 'SMA', 'SMK', 'Kuliah') NOT NULL DEFAULT 'SMP',
         \`nominal_spp\` DECIMAL(12,2) NOT NULL DEFAULT 500000.00,
         \`nominal_adm_sekolah\` DECIMAL(12,2) NOT NULL DEFAULT 1000000.00,
         \`nominal_adm_pesantren\` DECIMAL(12,2) NOT NULL DEFAULT 1000000.00,
@@ -130,7 +130,7 @@ export const ensureSekolahTablesAndMapping = async () => {
       CREATE TABLE IF NOT EXISTS \`sekolah_rincian_biaya\` (
         \`id\` INT AUTO_INCREMENT PRIMARY KEY,
         \`sekolah_id\` INT NOT NULL,
-        \`jenjang\` ENUM('SMP', 'SMA', 'SMK') NOT NULL,
+        \`jenjang\` ENUM('SMP', 'SMA', 'SMK', 'Kuliah') NOT NULL,
         \`kategori_komponen\` ENUM('Adm Sekolah', 'Adm Pesantren', 'SPP') NOT NULL,
         \`uraian\` VARCHAR(150) NOT NULL,
         \`biaya\` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
@@ -140,6 +140,14 @@ export const ensureSekolahTablesAndMapping = async () => {
         INDEX \`idx_srb_sekolah\` (\`sekolah_id\`)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+    // Pastikan ENUM jenjang sudah mencakup 'Kuliah' pada DB existing
+    try {
+      await pool.query("ALTER TABLE sekolah MODIFY COLUMN jenjang ENUM('SMP', 'SMA', 'SMK', 'Kuliah') NOT NULL DEFAULT 'SMP'");
+    } catch (e) {}
+    try {
+      await pool.query("ALTER TABLE sekolah_rincian_biaya MODIFY COLUMN jenjang ENUM('SMP', 'SMA', 'SMK', 'Kuliah') NOT NULL");
+    } catch (e) {}
 
     // 3. Tambah Kolom Sekolah di Tabel Santri jika belum ada
     try {
@@ -171,6 +179,14 @@ export const ensureSekolahTablesAndMapping = async () => {
           total_masuk = VALUES(total_masuk);
       `);
     }
+
+    // Pastikan baris jenjang 'Kuliah' selalu tersedia pada tabel sekolah
+    try {
+      await pool.query(`
+        INSERT IGNORE INTO sekolah (id, kode_sekolah, nama_sekolah, jenjang, nominal_spp, nominal_adm_sekolah, nominal_adm_pesantren, total_masuk, keterangan)
+        VALUES (4, 'KULIAH-NWF', 'Kuliah', 'Kuliah', 0.00, 0.00, 0.00, 0.00, 'Santri Mahasiswa / Kuliah')
+      `);
+    } catch (e) {}
 
     // 5. Seed Rincian Biaya Item Masuk jika masih kosong
     const [countRincian] = await pool.query('SELECT COUNT(*) as cnt FROM sekolah_rincian_biaya');

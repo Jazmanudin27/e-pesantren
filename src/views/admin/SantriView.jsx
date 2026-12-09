@@ -946,7 +946,7 @@ export default function SantriView() {
           value={filterSekolah}
           onChange={(val) => { setFilterSekolah(val || 'Semua Sekolah'); setPage(1); }}
           placeholder="Semua Sekolah"
-          options={['Semua Sekolah', 'SMP Nurul Wafa', 'SMA Nurul Wafa', 'SMK Nurul Wafa']}
+          options={['Semua Sekolah', 'SMP Nurul Wafa', 'SMA Nurul Wafa', 'SMK Nurul Wafa', 'Kuliah']}
         />
       </div>
 
@@ -2004,11 +2004,12 @@ export default function SantriView() {
                           options={[
                             { value: 'SMP Nurul Wafa', label: 'SMP Nurul Wafa', sublabel: 'Jenjang SMP' },
                             { value: 'SMA Nurul Wafa', label: 'SMA Nurul Wafa', sublabel: 'Jenjang SMA' },
-                            { value: 'SMK Nurul Wafa', label: 'SMK Nurul Wafa', sublabel: 'Jenjang SMK' }
+                            { value: 'SMK Nurul Wafa', label: 'SMK Nurul Wafa', sublabel: 'Jenjang SMK' },
+                            { value: 'Kuliah', label: 'Kuliah', sublabel: 'Jenjang Kuliah' }
                           ]}
                           value={formData.nama_sekolah}
                           onChange={(val) => {
-                            const sId = val.includes('SMP') ? 1 : val.includes('SMA') ? 2 : 3;
+                            const sId = val.includes('SMP') ? 1 : val.includes('SMA') ? 2 : val.includes('SMK') ? 3 : 4;
                             setFormData({
                               ...formData,
                               nama_sekolah: val,
@@ -2029,7 +2030,8 @@ export default function SantriView() {
                             { value: 'Kelas 9', label: 'Kelas 9 (SMP)' },
                             { value: 'Kelas 10', label: 'Kelas 10 (SMA/SMK)' },
                             { value: 'Kelas 11', label: 'Kelas 11 (SMA/SMK)' },
-                            { value: 'Kelas 12', label: 'Kelas 12 (SMA/SMK)' }
+                            { value: 'Kelas 12', label: 'Kelas 12 (SMA/SMK)' },
+                            { value: 'Kuliah', label: 'Kuliah / Mahasiswa' }
                           ]}
                           value={formData.tingkat_sekolah}
                           onChange={(val) => setFormData({ ...formData, tingkat_sekolah: val })}
