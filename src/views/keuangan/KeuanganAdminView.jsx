@@ -645,6 +645,16 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     }
   };
 
+  const countSantriByJenjang = (jenjang) => {
+    if (!jenjang) return santriList.length;
+    const jUpper = String(jenjang).toUpperCase();
+    return santriList.filter(
+      (s) =>
+        String(s.nama_sekolah || '').toUpperCase().includes(jUpper) ||
+        String(s.sekolah_jenjang || s.jenjang || '').toUpperCase() === jUpper
+    ).length;
+  };
+
   // Handler Buka Modal Generate Tagihan SPP Bulanan
   const openGenerateModal = () => {
     const defaultKomp =
@@ -652,6 +662,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       dataRekap.komponenBiaya?.[0];
     setAutoGenForm((prev) => ({
       ...prev,
+      filter_kamar: '',
       komponen_id: prev.komponen_id || (defaultKomp ? String(defaultKomp.id) : '')
     }));
     setIsGenerateModalOpen(true);
@@ -675,11 +686,11 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         ? `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai}`
         : `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai} s/d ${NAMA_BULAN_MAP[autoGenForm.bulan_selesai]} ${autoGenForm.tahun_selesai}`;
 
-    const filterLabel = !autoGenForm.filter_kamar
-      ? 'Seluruh Santri Aktif'
-      : autoGenForm.filter_kamar.startsWith('SANTRI:')
-      ? `Santri: ${activeSantriObj?.nama_santri || 'Terpilih'}`
-      : `Kamar/Asrama: ${autoGenForm.filter_kamar}`;
+    const jenjangLabel = !autoGenForm.filter_sekolah
+      ? 'Semua Sekolah (SMP, SMA, SMK)'
+      : `${autoGenForm.filter_sekolah} Nurul Wafa`;
+    const targetCount = countSantriByJenjang(autoGenForm.filter_sekolah);
+    const filterLabel = `Santri ${jenjangLabel} (${targetCount} Santri)`;
 
     const ok = await showConfirm(
       'Konfirmasi Generate Tagihan',
@@ -700,7 +711,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         tahun_selesai: parseInt(autoGenForm.tahun_selesai),
         periode_label: autoGenForm.periode_label || 'TA 2026/2027',
         jatuh_tempo_custom: autoGenForm.jatuh_tempo_sekali || '',
-        filter_kamar: autoGenForm.filter_kamar,
+        filter_kamar: '',
         filter_sekolah: autoGenForm.filter_sekolah
       });
 
@@ -1433,56 +1444,29 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               </div>
             </div>
 
-            {/* 3. Filter Sasaran Santri */}
+            {/* 3. Filter Berdasarkan Jenjang Sekolah */}
             <div>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
-                3. Sasaran Santri
+                3. Filter Jenjang Sekolah
               </label>
               <SearchableSelect
                 options={[
-                  { value: '', label: 'Semua Santri Aktif (Massal)', sublabel: `${santriList.length} Santri` },
-                  ...Array.from(
-                    new Set(
-                      santriList
-                        .map((s) => s.nama_asrama || s.nama_kamar)
-                        .filter(Boolean)
-                    )
-                  ).map((kmr) => ({
-                    value: kmr,
-                    label: `Kamar / Asrama: ${kmr}`,
-                    sublabel: 'Filter kelompok asrama'
-                  })),
-                  ...(activeSantriObj?.id
-                    ? [
-                        {
-                          value: `SANTRI:${activeSantriObj.id}`,
-                          label: `Khusus Santri: ${activeSantriObj.nama_santri}`,
-                          sublabel: `NIS: ${activeSantriObj.nis || '-'}`
-                        }
-                      ]
-                    : [])
+                  { value: '', label: 'Semua Sekolah (SMP, SMA, SMK)', sublabel: `${santriList.length} Santri` },
+                  { value: 'SMP', label: 'SMP Nurul Wafa', sublabel: `${countSantriByJenjang('SMP')} Santri` },
+                  { value: 'SMA', label: 'SMA Nurul Wafa', sublabel: `${countSantriByJenjang('SMA')} Santri` },
+                  { value: 'SMK', label: 'SMK Nurul Wafa', sublabel: `${countSantriByJenjang('SMK')} Santri` }
                 ]}
-                value={autoGenForm.filter_kamar}
-                onChange={(val) => setAutoGenForm({ ...autoGenForm, filter_kamar: val })}
-                placeholder="Pilih sasaran santri..."
-              />
-            </div>
-
-            {/* 3b. Filter Berdasarkan Jenjang Sekolah */}
-            <div style={{ marginTop: '12px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
-                4. Filter Jenjang Sekolah
-              </label>
-              <select
                 value={autoGenForm.filter_sekolah}
-                onChange={(e) => setAutoGenForm({ ...autoGenForm, filter_sekolah: e.target.value })}
-                style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 700, background: '#fff' }}
-              >
-                <option value="">Semua Sekolah (SMP, SMA, SMK)</option>
-                <option value="SMP">Hanya SMP Nurul Wafa (Tarif SPP: Rp 505.000)</option>
-                <option value="SMA">Hanya SMA Nurul Wafa (Tarif SPP: Rp 565.000)</option>
-                <option value="SMK">Hanya SMK Nurul Wafa (Tarif SPP: Rp 565.000)</option>
-              </select>
+                onChange={(val) => setAutoGenForm({ ...autoGenForm, filter_sekolah: val })}
+                allowClear={false}
+                usePortal={true}
+                searchPlaceholder="Cari jenjang sekolah..."
+                placeholder="Pilih jenjang sekolah..."
+                triggerStyle={{ padding: '8px 10px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700 }}
+              />
+              <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '6px' }}>
+                Target: <strong>{countSantriByJenjang(autoGenForm.filter_sekolah)} santri</strong> ({autoGenForm.filter_sekolah ? `${autoGenForm.filter_sekolah} Nurul Wafa` : 'Semua Sekolah'})
+              </div>
             </div>
 
             {/* 5. Tombol Aksi */}
