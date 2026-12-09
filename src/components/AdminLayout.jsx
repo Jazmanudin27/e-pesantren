@@ -92,6 +92,7 @@ export default function AdminLayout() {
   const isSettingsTab = (tab) => ['master-device', 'manajemen-user', 'users', 'whatsapp-gateway', 'whatsapp', 'wa-broadcast', 'maintenance-setting', 'setting-maintenance', 'maintenance'].includes(tab);
   const isLaporanTab = (tab) => ['laporan-presensi'].includes(tab);
   const isKeuanganTab = (tab) => ['keuangan-admin', 'keuangan', 'keuangan-kasir', 'keuangan-rekap', 'keuangan-spp', 'tagihan', 'buku-kas', 'kantong-kas', 'kantong-saldo', 'tabungan-santri', 'tabungan', 'laporan-infak', 'infak', 'rekap-kategori', 'status-pembayaran', 'transfer-manual', 'approval-transfer', 'setoran-kas', 'setoran', 'laporan-keuangan'].includes(tab);
+  const isChatTab = (tab) => ['pesan-komunikasi', 'pesan-admin', 'pesan'].includes(tab);
 
   // Get initial tab from URL hash
   const getInitialTab = () => {
@@ -105,8 +106,11 @@ export default function AdminLayout() {
     return 'dashboard';
   };
 
-  const initialTab = getInitialTab();
+  const rawInitialTab = getInitialTab();
+  const initialChatOpen = isChatTab(rawInitialTab);
+  const initialTab = initialChatOpen ? 'dashboard' : rawInitialTab;
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [isChatModalOpen, setIsChatModalOpen] = useState(initialChatOpen);
   const [isAbsensiOpen, setIsAbsensiOpen] = useState(() => isAbsensiTab(initialTab));
   const [isPengembanganOpen, setIsPengembanganOpen] = useState(() => isPengembanganTab(initialTab));
   const [isMasterOpen, setIsMasterOpen] = useState(() => isMasterTab(initialTab));
@@ -298,6 +302,10 @@ export default function AdminLayout() {
         setIsNotifDropdownOpen(false);
         setIsProfileModalOpen(false);
         setIsPasswordModalOpen(false);
+        setIsChatModalOpen(false);
+        if (isChatTab(window.location.hash.replace('#', ''))) {
+          window.location.hash = localStorage.getItem('epesantren_tab') || 'dashboard';
+        }
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -405,6 +413,14 @@ export default function AdminLayout() {
 
   // Tab switcher with URL Hash and LocalStorage sync
   const changeTab = (tab) => {
+    if (isChatTab(tab)) {
+      setIsChatModalOpen(true);
+      setIsMenuModalOpen(false);
+      setIsNotifDropdownOpen(false);
+      setMenuSearch('');
+      return;
+    }
+
     setActiveTab(tab);
     window.location.hash = tab;
     localStorage.setItem('epesantren_tab', tab);
@@ -423,6 +439,10 @@ export default function AdminLayout() {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '');
       const current = hash || 'dashboard';
+      if (isChatTab(current)) {
+        setIsChatModalOpen(true);
+        return;
+      }
       setActiveTab(current);
       localStorage.setItem('epesantren_tab', current);
       setIsAbsensiOpen(isAbsensiTab(current));
@@ -625,10 +645,6 @@ export default function AdminLayout() {
           return null;
         }
         return <LaporanKeuanganDesktopView />;
-      case 'pesan-komunikasi':
-      case 'pesan-admin':
-      case 'pesan':
-        return <PesanKomunikasiAdminView />;
       case 'perkembangan-santri-laki':
       case 'perkembangan-ikhwan':
         return <PerkembanganSantriLakiView />;
@@ -1050,7 +1066,7 @@ export default function AdminLayout() {
 
             {/* Pesan Wali Santri */}
             <button 
-              className={`nav-sublink ${['pesan-komunikasi', 'pesan-admin', 'pesan'].includes(activeTab) ? 'active' : ''}`}
+              className={`nav-sublink ${isChatModalOpen ? 'active' : ''}`}
               onClick={() => handleTabClick('pesan-komunikasi')}
             >
               <MessageSquare size={13} style={{ marginRight: '6px', color: '#0d9488' }} />
@@ -1895,6 +1911,34 @@ export default function AdminLayout() {
               </form>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Full-Screen Modal Pusat Pesan & Komunikasi Wali Santri */}
+      {isChatModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99990,
+            background: '#ffffff',
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100vw',
+            height: '100vh',
+            overflow: 'hidden'
+          }}
+        >
+          <PesanKomunikasiAdminView
+            isModal={true}
+            onClose={() => {
+              setIsChatModalOpen(false);
+              fetchNotifCounts();
+              if (isChatTab(window.location.hash.replace('#', ''))) {
+                window.location.hash = activeTab || 'dashboard';
+              }
+            }}
+          />
         </div>
       )}
     </div>

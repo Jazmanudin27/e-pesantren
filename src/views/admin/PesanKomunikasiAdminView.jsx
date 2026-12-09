@@ -9,7 +9,6 @@ import {
   Clock,
   CheckCheck,
   Inbox,
-  Sparkles,
   PhoneCall,
   ChevronRight,
   Smile,
@@ -30,15 +29,7 @@ import {
 } from 'lucide-react';
 import { toastSuccess, showError } from '../../utils/alert.util';
 
-const QUICK_REPLIES = [
-  { label: 'Salam Resmi', text: "Wa'alaikumussalam Warahmatullahi Wabarakatuh. Ada yang bisa kami bantu Bapak/Ibu?", topik: 'Tanggapan Admin' },
-  { label: 'Segera Ditindaklanjuti', text: "Baik Bapak/Ibu, pesan dan laporan telah kami terima dengan baik. Segera kami koordinasikan dengan pihak pengasuhan/asrama.", topik: 'Tanggapan Admin' },
-  { label: 'Konfirmasi SPP Lunas', text: "Alhamdulillah, bukti transfer/pembayaran SPP & Syahriah telah kami verifikasi dan status pembayaran sudah tercatat LUNAS di sistem.", topik: 'Konfirmasi Keuangan' },
-  { label: 'Izin Disetujui', text: "Permohonan perizinan santri telah disetujui oleh pengasuhan. Harap santri dijemput tepat waktu sesuai jadwal yang tertera pada aplikasi.", topik: 'Persetujuan Izin' },
-  { label: 'Kondisi Santri Sehat', text: "Alhamdulillah ananda santri saat ini dalam keadaan sehat wal afiat, aktif mengikuti kegiatan ibadah dan pelajaran di pondok.", topik: 'Informasi Kesehatan' }
-];
-
-export default function PesanKomunikasiAdminView() {
+export default function PesanKomunikasiAdminView({ isModal = false, onClose = null }) {
   const [threads, setThreads] = useState([]);
   const [loadingThreads, setLoadingThreads] = useState(true);
   const [activeSantriId, setActiveSantriId] = useState(null);
@@ -47,7 +38,6 @@ export default function PesanKomunikasiAdminView() {
   const [messages, setMessages] = useState([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [replyText, setReplyText] = useState('');
-  const [replyTopik, setReplyTopik] = useState('Tanggapan Admin');
   const [sendingReply, setSendingReply] = useState(false);
   const [searchThread, setSearchThread] = useState('');
   const [filterCategory, setFilterCategory] = useState('semua'); // 'semua' | 'unread' | 'keuangan' | 'izin'
@@ -133,7 +123,7 @@ export default function PesanKomunikasiAdminView() {
       setSendingReply(true);
       const res = await axios.post('/api/pesan/admin/reply', {
         santri_id: activeSantriId,
-        topik: replyTopik,
+        topik: 'Tanggapan Admin',
         isi_pesan: replyText.trim()
       });
 
@@ -149,11 +139,6 @@ export default function PesanKomunikasiAdminView() {
     } finally {
       setSendingReply(false);
     }
-  };
-
-  const handleQuickReply = (qr) => {
-    setReplyText(qr.text);
-    if (qr.topik) setReplyTopik(qr.topik);
   };
 
   const totalUnreadCount = threads.reduce((acc, th) => acc + (parseInt(th.unread_count) || 0), 0);
@@ -230,127 +215,22 @@ export default function PesanKomunikasiAdminView() {
     : null;
 
   return (
-    <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 75px)', boxSizing: 'border-box', gap: '10px' }}>
-      
-      {/* 1. TOP HEADER BANNER DENGAN LIVE STATS */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        background: '#ffffff',
-        padding: '12px 18px',
-        borderRadius: '14px',
-        border: '1px solid #e2e8f0',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-        flexShrink: 0,
-        gap: '12px',
-        flexWrap: 'wrap'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{
-            width: '42px',
-            height: '42px',
-            borderRadius: '12px',
-            background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-            color: '#ffffff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 6px 14px rgba(5, 150, 105, 0.28)'
-          }}>
-            <MessageSquare size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h1 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                Pusat Pesan &amp; Komunikasi Wali Santri
-              </h1>
-              <span style={{ fontSize: '0.62rem', background: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0', padding: '2px 8px', borderRadius: '999px', fontWeight: 800 }}>
-                Kanal Dua Arah Real-Time
-              </span>
-            </div>
-            <p style={{ color: '#64748b', fontSize: '0.72rem', margin: '2px 0 0 0' }}>
-              Layanan konsultasi, konfirmasi pembayaran, perizinan, dan laporan perkembangan santri dengan orang tua.
-            </p>
-          </div>
-        </div>
-
-        {/* Live Counters & Action */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            padding: '5px 12px',
-            borderRadius: '8px',
-            fontSize: '0.74rem',
-            fontWeight: 700,
-            color: '#334155',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}>
-            <MessageSquare size={13} color="#059669" />
-            <span>{threads.length} Percakapan</span>
-          </div>
-
-          <div style={{
-            background: totalUnreadCount > 0 ? '#fef2f2' : '#f8fafc',
-            border: totalUnreadCount > 0 ? '1px solid #fecaca' : '1px solid #e2e8f0',
-            padding: '5px 12px',
-            borderRadius: '8px',
-            fontSize: '0.74rem',
-            fontWeight: 700,
-            color: totalUnreadCount > 0 ? '#dc2626' : '#64748b',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}>
-            <span style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              background: totalUnreadCount > 0 ? '#ef4444' : '#94a3b8',
-              display: 'inline-block'
-            }} />
-            <span>{totalUnreadCount} Belum Dibalas</span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              fetchThreads();
-              if (activeSantriId) fetchMessagesForSantri(activeSantriId);
-            }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: '#f8fafc',
-              border: '1px solid #cbd5e1',
-              padding: '6px 14px',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              fontSize: '0.74rem',
-              fontWeight: 700,
-              color: '#334155'
-            }}
-            title="Segarkan Chat"
-          >
-            <RotateCw size={13} className={loadingThreads ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. CHAT WORKSPACE (SPLIT COLUMNS MODERN SAAS / WHATSAPP WEB STYLE) */}
+    <div
+      style={
+        isModal
+          ? { padding: 0, display: 'flex', flexDirection: 'column', height: '100vh', width: '100%', boxSizing: 'border-box' }
+          : { padding: '10px 14px', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 75px)', boxSizing: 'border-box' }
+      }
+    >
+      {/* CHAT WORKSPACE (FULL SCREEN MODAL) */}
       <div style={{
         display: 'flex',
         flex: 1,
         minHeight: 0,
         background: '#ffffff',
-        borderRadius: '16px',
-        border: '1px solid #e2e8f0',
-        boxShadow: '0 8px 24px rgba(0,0,0,0.03)',
+        borderRadius: isModal ? 0 : '16px',
+        border: isModal ? 'none' : '1px solid #e2e8f0',
+        boxShadow: isModal ? 'none' : '0 8px 24px rgba(0,0,0,0.03)',
         overflow: 'hidden'
       }}>
         
@@ -368,40 +248,65 @@ export default function PesanKomunikasiAdminView() {
         }}>
           {/* Search Box Kontak */}
           <div style={{ padding: '12px 14px', borderBottom: '1px solid #e2e8f0', background: '#ffffff', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              background: '#f1f5f9',
-              borderRadius: '10px',
-              border: '1px solid #e2e8f0',
-              padding: '0 10px'
-            }}>
-              <Search size={14} color="#94a3b8" />
-              <input
-                type="text"
-                value={searchThread}
-                onChange={(e) => setSearchThread(e.target.value)}
-                placeholder="Cari santri, wali, NIS..."
-                style={{
-                  border: 'none',
-                  outline: 'none',
-                  background: 'transparent',
-                  padding: '7px 8px',
-                  fontSize: '0.76rem',
-                  color: '#1e293b',
-                  fontWeight: 600,
-                  width: '100%'
-                }}
-              />
-              {searchThread && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {onClose && (
                 <button
-                  onClick={() => setSearchThread('')}
-                  style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                  type="button"
+                  onClick={onClose}
+                  title="Tutup Chat (Esc)"
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '9px',
+                    border: '1px solid #fecaca',
+                    background: '#fef2f2',
+                    color: '#dc2626',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0
+                  }}
                 >
-                  <X size={13} />
+                  <X size={16} />
                 </button>
               )}
+              <div style={{
+                flex: 1,
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                background: '#f1f5f9',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                padding: '0 10px'
+              }}>
+                <Search size={14} color="#94a3b8" />
+                <input
+                  type="text"
+                  value={searchThread}
+                  onChange={(e) => setSearchThread(e.target.value)}
+                  placeholder="Cari santri, wali, NIS..."
+                  style={{
+                    border: 'none',
+                    outline: 'none',
+                    background: 'transparent',
+                    padding: '7px 8px',
+                    fontSize: '0.76rem',
+                    color: '#1e293b',
+                    fontWeight: 600,
+                    width: '100%'
+                  }}
+                />
+                {searchThread && (
+                  <button
+                    onClick={() => setSearchThread('')}
+                    style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Filter Pills */}
@@ -605,7 +510,33 @@ export default function PesanKomunikasiAdminView() {
           position: 'relative'
         }}>
           {!activeSantriId ? (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '30px', color: '#94a3b8' }}>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '30px', color: '#94a3b8', position: 'relative' }}>
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  title="Tutup Chat (Esc)"
+                  style={{
+                    position: 'absolute',
+                    top: '14px',
+                    right: '16px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    background: '#fef2f2',
+                    color: '#dc2626',
+                    border: '1px solid #fecaca',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <X size={14} />
+                  <span>Tutup</span>
+                </button>
+              )}
               <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
                 <MessageSquare size={32} color="#64748b" />
               </div>
@@ -711,6 +642,30 @@ export default function PesanKomunikasiAdminView() {
                     <Info size={13} />
                     <span>Info Profil</span>
                   </button>
+
+                  {onClose && (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      title="Tutup Chat (Esc)"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        background: '#fef2f2',
+                        color: '#dc2626',
+                        border: '1px solid #fecaca',
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <X size={14} />
+                      <span>Tutup</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -875,91 +830,19 @@ export default function PesanKomunikasiAdminView() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* QUICK REPLIES / TEMPLATE CHIPS BAR */}
-              <div style={{
-                background: '#ffffff',
-                borderTop: '1px solid #e2e8f0',
-                padding: '8px 18px 4px 18px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                overflowX: 'auto',
-                flexShrink: 0
-              }}>
-                <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#64748b', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Sparkles size={12} color="#059669" /> Template Balas:
-                </span>
-                {QUICK_REPLIES.map((qr, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleQuickReply(qr)}
-                    style={{
-                      background: '#f1f5f9',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '16px',
-                      padding: '4px 10px',
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      color: '#334155',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      transition: 'all 0.15s ease'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = '#e0f2fe';
-                      e.currentTarget.style.color = '#0284c7';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = '#f1f5f9';
-                      e.currentTarget.style.color = '#334155';
-                    }}
-                    title={qr.text}
-                  >
-                    {qr.label}
-                  </button>
-                ))}
-              </div>
-
               {/* FORM BALAS PESAN / COMPOSER */}
               <form
                 onSubmit={handleSendReply}
                 style={{
                   background: '#ffffff',
-                  padding: '10px 18px 14px 18px',
+                  borderTop: '1px solid #e2e8f0',
+                  padding: '10px 16px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
                   flexShrink: 0
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748b' }}>
-                    Kategori Balasan:
-                  </span>
-                  <select
-                    value={replyTopik}
-                    onChange={(e) => setReplyTopik(e.target.value)}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      background: '#f8fafc',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      color: '#334155',
-                      outline: 'none',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <option value="Tanggapan Admin">💬 Tanggapan Umum Admin</option>
-                    <option value="Konfirmasi Keuangan">💰 Konfirmasi Keuangan & SPP</option>
-                    <option value="Persetujuan Izin">📋 Persetujuan Izin Santri</option>
-                    <option value="Informasi Kesehatan">🩺 Informasi Kesehatan Santri</option>
-                    <option value="Laporan Belajar">📖 Laporan Belajar & Tahfidz</option>
-                  </select>
-                </div>
-
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <input
                     type="text"
