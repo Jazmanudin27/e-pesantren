@@ -2646,11 +2646,35 @@ const ensureKomponenColumns = async () => {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
   } catch (_) {}
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS \`keuangan_komponen_biaya\` (
+        \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+        \`kode_komponen\` VARCHAR(50) NULL DEFAULT NULL,
+        \`nama_komponen\` VARCHAR(180) NOT NULL,
+        \`kategori\` VARCHAR(50) NOT NULL DEFAULT 'Biaya Masuk',
+        \`master_komponen_id\` INT NULL DEFAULT NULL,
+        \`kode_grup_komponen\` VARCHAR(40) NULL DEFAULT NULL,
+        \`kelompok_komponen\` VARCHAR(120) NULL DEFAULT NULL,
+        \`jenjang\` VARCHAR(30) NULL DEFAULT NULL,
+        \`nominal_default\` DECIMAL(15,2) NOT NULL DEFAULT 0,
+        \`deskripsi\` TEXT NULL DEFAULT NULL,
+        \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
+        \`created_at\` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        \`updated_at\` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+  } catch (_) {}
   const alters = [
-    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN master_komponen_id INT NULL DEFAULT NULL AFTER kategori',
-    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN kode_grup_komponen VARCHAR(40) NULL DEFAULT NULL AFTER master_komponen_id',
-    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN kelompok_komponen VARCHAR(120) NULL DEFAULT NULL AFTER kode_grup_komponen',
-    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN jenjang VARCHAR(30) NULL DEFAULT NULL AFTER kelompok_komponen'
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN kode_komponen VARCHAR(50) NULL DEFAULT NULL',
+    "ALTER TABLE keuangan_komponen_biaya ADD COLUMN kategori VARCHAR(50) NOT NULL DEFAULT 'Biaya Masuk'",
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN master_komponen_id INT NULL DEFAULT NULL',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN kode_grup_komponen VARCHAR(40) NULL DEFAULT NULL',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN kelompok_komponen VARCHAR(120) NULL DEFAULT NULL',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN jenjang VARCHAR(30) NULL DEFAULT NULL',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN nominal_default DECIMAL(15,2) NOT NULL DEFAULT 0',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN deskripsi TEXT NULL DEFAULT NULL',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1'
   ];
   for (const sql of alters) {
     try {
