@@ -16,6 +16,10 @@ import {
   deleteAllTagihanAdmin,
   getPinHapusStatus,
   updatePinHapusTagihan,
+  getMasterKomponenList,
+  createMasterKomponen,
+  updateMasterKomponen,
+  deleteMasterKomponen,
   createKomponenAdmin,
   updateKomponenAdmin,
   deleteKomponenAdmin,
@@ -120,7 +124,11 @@ router.post('/admin/bayar-langsung', bayarTagihanLangsungAdmin);
 router.post('/admin/cek-status-midtrans', cekStatusMidtransAdmin);
 router.post('/admin/bersihkan-fake-data', bersihkanFakeDataKeuangan);
 
-// Endpoint Master Komponen Biaya
+// Endpoint Master Komponen Biaya & Master Kode Komponen
+router.get('/admin/master-komponen', getMasterKomponenList);
+router.post('/admin/master-komponen', createMasterKomponen);
+router.put('/admin/master-komponen/:id', updateMasterKomponen);
+router.delete('/admin/master-komponen/:id', deleteMasterKomponen);
 router.post('/admin/komponen', createKomponenAdmin);
 router.put('/admin/komponen/:id', updateKomponenAdmin);
 router.delete('/admin/komponen/:id', deleteKomponenAdmin);

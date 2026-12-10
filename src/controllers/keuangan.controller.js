@@ -2108,6 +2108,8 @@ export const getRekapKeuanganAdmin = async (req, res) => {
       return sendError(res, 'Akses Ditolak: Fitur keuangan khusus untuk Admin Keuangan / Bendahara.', 403);
     }
 
+    await ensureKomponenColumns();
+
     const [
       [summaryRows],
       [kasMasukRows],
@@ -2116,6 +2118,7 @@ export const getRekapKeuanganAdmin = async (req, res) => {
       [transaksiMidtrans],
       [tunggakanSantri],
       [komponenBiaya],
+      [masterKomponenRows],
       [semuaTagihan],
       siklusSpp,
       kantong,
@@ -2250,8 +2253,9 @@ export const getRekapKeuanganAdmin = async (req, res) => {
         LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
       `),
 
-      // 4. Master Komponen Biaya
+      // 4. Master Komponen Biaya & Master Kode Komponen
       pool.query(`SELECT * FROM keuangan_komponen_biaya ORDER BY id ASC`),
+      pool.query(`SELECT * FROM keuangan_master_komponen ORDER BY kode_komponen ASC, id ASC`).catch(() => [[]]),
 
       // 5. Semua Daftar Tagihan Santri
       pool.query(`
@@ -2321,6 +2325,7 @@ export const getRekapKeuanganAdmin = async (req, res) => {
       })),
       tunggakanSantri: tunggakanSantri || [],
       komponenBiaya: komponenBiaya || [],
+      masterKomponenList: masterKomponenRows || [],
       semuaTagihan: semuaTagihan || []
     });
   } catch (err) {
@@ -2626,13 +2631,33 @@ export const deleteAllTagihanAdmin = async (req, res) => {
   }
 };
 
+let isKomponenSchemaReady = false;
+
 const ensureKomponenColumns = async () => {
+  if (isKomponenSchemaReady) return;
   try {
-    await pool.query('ALTER TABLE keuangan_komponen_biaya ADD COLUMN kelompok_komponen VARCHAR(120) NULL DEFAULT NULL AFTER kategori');
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS \`keuangan_master_komponen\` (
+        \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+        \`kode_komponen\` VARCHAR(40) NOT NULL UNIQUE,
+        \`nama_komponen\` VARCHAR(120) NOT NULL,
+        \`created_at\` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        \`updated_at\` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
   } catch (_) {}
-  try {
-    await pool.query('ALTER TABLE keuangan_komponen_biaya ADD COLUMN jenjang VARCHAR(30) NULL DEFAULT NULL AFTER kelompok_komponen');
-  } catch (_) {}
+  const alters = [
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN master_komponen_id INT NULL DEFAULT NULL AFTER kategori',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN kode_grup_komponen VARCHAR(40) NULL DEFAULT NULL AFTER master_komponen_id',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN kelompok_komponen VARCHAR(120) NULL DEFAULT NULL AFTER kode_grup_komponen',
+    'ALTER TABLE keuangan_komponen_biaya ADD COLUMN jenjang VARCHAR(30) NULL DEFAULT NULL AFTER kelompok_komponen'
+  ];
+  for (const sql of alters) {
+    try {
+      await pool.query(sql);
+    } catch (_) {}
+  }
+  isKomponenSchemaReady = true;
 };
 
 const normalizeJenjangKomponen = (raw = 'Semua') => {
@@ -2653,26 +2678,133 @@ const resolveDefaultKelompokKomponen = (kategori = 'Bulanan', namaKomponen = '')
 };
 
 /**
+ * Admin: CRUD Master Kode Komponen
+ */
+export const getMasterKomponenList = async (req, res) => {
+  try {
+    await ensureKomponenColumns();
+    const [rows] = await pool.query('SELECT * FROM keuangan_master_komponen ORDER BY kode_komponen ASC, id ASC');
+    return sendSuccess(res, 'Master kode komponen dimuat', rows || []);
+  } catch (err) {
+    return sendError(res, `Gagal memuat kode komponen: ${err.message}`, 500);
+  }
+};
+
+export const createMasterKomponen = async (req, res) => {
+  try {
+    await ensureKomponenColumns();
+    const kode = String(req.body?.kode_komponen || '').trim().toUpperCase().slice(0, 40);
+    const nama = String(req.body?.nama_komponen || '').trim().slice(0, 120);
+    if (!kode || !nama) {
+      return sendError(res, 'Kode komponen dan nama komponen wajib diisi', 400);
+    }
+    const [dup] = await pool.query('SELECT id FROM keuangan_master_komponen WHERE kode_komponen = ? LIMIT 1', [kode]);
+    if (dup && dup.length > 0) {
+      return sendError(res, 'Kode komponen sudah digunakan', 400);
+    }
+    const [result] = await pool.query(
+      'INSERT INTO keuangan_master_komponen (kode_komponen, nama_komponen) VALUES (?, ?)',
+      [kode, nama]
+    );
+    return sendSuccess(
+      res,
+      'Kode komponen berhasil ditambahkan',
+      { id: result.insertId, kode_komponen: kode, nama_komponen: nama },
+      201
+    );
+  } catch (err) {
+    return sendError(res, `Gagal menambah kode komponen: ${err.message}`, 500);
+  }
+};
+
+export const updateMasterKomponen = async (req, res) => {
+  try {
+    await ensureKomponenColumns();
+    const { id } = req.params;
+    const kode = String(req.body?.kode_komponen || '').trim().toUpperCase().slice(0, 40);
+    const nama = String(req.body?.nama_komponen || '').trim().slice(0, 120);
+    if (!kode || !nama) {
+      return sendError(res, 'Kode komponen dan nama komponen wajib diisi', 400);
+    }
+    const [existing] = await pool.query('SELECT * FROM keuangan_master_komponen WHERE id = ? LIMIT 1', [id]);
+    if (!existing || existing.length === 0) {
+      return sendError(res, 'Kode komponen tidak ditemukan', 404);
+    }
+    const oldRow = existing[0];
+    const [dup] = await pool.query('SELECT id FROM keuangan_master_komponen WHERE kode_komponen = ? AND id != ? LIMIT 1', [kode, id]);
+    if (dup && dup.length > 0) {
+      return sendError(res, 'Kode komponen sudah digunakan', 400);
+    }
+    await pool.query('UPDATE keuangan_master_komponen SET kode_komponen = ?, nama_komponen = ? WHERE id = ?', [kode, nama, id]);
+    await pool.query(
+      `UPDATE keuangan_komponen_biaya
+       SET master_komponen_id = ?, kode_grup_komponen = ?, kelompok_komponen = ?
+       WHERE master_komponen_id = ? OR (master_komponen_id IS NULL AND kelompok_komponen = ?)`,
+      [id, kode, nama, id, oldRow.nama_komponen]
+    );
+    return sendSuccess(res, 'Kode komponen berhasil diperbarui');
+  } catch (err) {
+    return sendError(res, `Gagal memperbarui kode komponen: ${err.message}`, 500);
+  }
+};
+
+export const deleteMasterKomponen = async (req, res) => {
+  try {
+    await ensureKomponenColumns();
+    const { id } = req.params;
+    await pool.query('UPDATE keuangan_komponen_biaya SET master_komponen_id = NULL WHERE master_komponen_id = ?', [id]);
+    await pool.query('DELETE FROM keuangan_master_komponen WHERE id = ?', [id]);
+    return sendSuccess(res, 'Kode komponen berhasil dihapus');
+  } catch (err) {
+    return sendError(res, `Gagal menghapus kode komponen: ${err.message}`, 500);
+  }
+};
+
+/**
  * Admin: CRUD Master Komponen Biaya
  */
 export const createKomponenAdmin = async (req, res) => {
   try {
     await ensureKomponenColumns();
-    const { kode_komponen, nama_komponen, kategori, kelompok_komponen, jenjang, nominal_default, deskripsi } = req.body;
+    const {
+      kode_komponen,
+      master_komponen_id,
+      kode_grup_komponen,
+      nama_komponen,
+      kategori,
+      kelompok_komponen,
+      jenjang,
+      nominal_default,
+      deskripsi
+    } = req.body;
     const nominalNum = parseFloat(nominal_default);
     if (!nama_komponen || !String(nama_komponen).trim() || nominal_default === undefined || nominal_default === '' || isNaN(nominalNum)) {
       return sendError(res, 'Uraian biaya dan jumlah biaya wajib diisi', 400);
     }
     const katFinal = kategori || 'Bulanan';
-    const kelompokFinal = (kelompok_komponen && String(kelompok_komponen).trim())
+    let masterIdFinal = master_komponen_id ? parseInt(master_komponen_id, 10) || null : null;
+    let kodeGrupFinal = kode_grup_komponen ? String(kode_grup_komponen).trim().toUpperCase().slice(0, 40) : null;
+    let kelompokFinal = (kelompok_komponen && String(kelompok_komponen).trim())
       ? String(kelompok_komponen).trim().slice(0, 120)
       : resolveDefaultKelompokKomponen(katFinal, nama_komponen);
+
+    if (masterIdFinal) {
+      const [mkRows] = await pool.query('SELECT id, kode_komponen, nama_komponen FROM keuangan_master_komponen WHERE id = ? LIMIT 1', [masterIdFinal]);
+      if (mkRows && mkRows.length > 0) {
+        masterIdFinal = mkRows[0].id;
+        kodeGrupFinal = mkRows[0].kode_komponen;
+        kelompokFinal = mkRows[0].nama_komponen;
+      } else {
+        masterIdFinal = null;
+      }
+    }
+
     const jenjangFinal = normalizeJenjangKomponen(jenjang);
     const kode = kode_komponen || `KMP-${Date.now().toString().slice(-5)}`;
     const [result] = await pool.query(`
-      INSERT INTO keuangan_komponen_biaya (kode_komponen, nama_komponen, kategori, kelompok_komponen, jenjang, nominal_default, deskripsi, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-    `, [kode, nama_komponen.trim(), katFinal, kelompokFinal, jenjangFinal, Math.max(0, nominalNum), deskripsi ? String(deskripsi).trim() : null]);
+      INSERT INTO keuangan_komponen_biaya (kode_komponen, nama_komponen, kategori, master_komponen_id, kode_grup_komponen, kelompok_komponen, jenjang, nominal_default, deskripsi, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `, [kode, nama_komponen.trim(), katFinal, masterIdFinal, kodeGrupFinal, kelompokFinal, jenjangFinal, Math.max(0, nominalNum), deskripsi ? String(deskripsi).trim() : null]);
 
     return sendSuccess(res, 'Komponen biaya berhasil ditambahkan', { id: result.insertId }, 201);
   } catch (err) {
@@ -2684,26 +2816,51 @@ export const updateKomponenAdmin = async (req, res) => {
   try {
     await ensureKomponenColumns();
     const { id } = req.params;
-    const { nama_komponen, kategori, kelompok_komponen, jenjang, nominal_default, deskripsi } = req.body;
+    const {
+      master_komponen_id,
+      kode_grup_komponen,
+      nama_komponen,
+      kategori,
+      kelompok_komponen,
+      jenjang,
+      nominal_default,
+      deskripsi
+    } = req.body;
     const nominalNum = parseFloat(nominal_default);
     if (!nama_komponen || !String(nama_komponen).trim() || nominal_default === undefined || nominal_default === '' || isNaN(nominalNum)) {
       return sendError(res, 'Uraian biaya dan jumlah biaya wajib diisi', 400);
     }
     const katFinal = kategori || 'Bulanan';
-    const kelompokFinal = (kelompok_komponen && String(kelompok_komponen).trim())
+    let masterIdFinal = master_komponen_id ? parseInt(master_komponen_id, 10) || null : null;
+    let kodeGrupFinal = kode_grup_komponen ? String(kode_grup_komponen).trim().toUpperCase().slice(0, 40) : null;
+    let kelompokFinal = (kelompok_komponen && String(kelompok_komponen).trim())
       ? String(kelompok_komponen).trim().slice(0, 120)
       : resolveDefaultKelompokKomponen(katFinal, nama_komponen);
+
+    if (masterIdFinal) {
+      const [mkRows] = await pool.query('SELECT id, kode_komponen, nama_komponen FROM keuangan_master_komponen WHERE id = ? LIMIT 1', [masterIdFinal]);
+      if (mkRows && mkRows.length > 0) {
+        masterIdFinal = mkRows[0].id;
+        kodeGrupFinal = mkRows[0].kode_komponen;
+        kelompokFinal = mkRows[0].nama_komponen;
+      } else {
+        masterIdFinal = null;
+      }
+    }
+
     const jenjangFinal = normalizeJenjangKomponen(jenjang);
     await pool.query(`
       UPDATE keuangan_komponen_biaya SET
         nama_komponen = ?,
         kategori = ?,
+        master_komponen_id = ?,
+        kode_grup_komponen = ?,
         kelompok_komponen = ?,
         jenjang = ?,
         nominal_default = ?,
         deskripsi = ?
       WHERE id = ?
-    `, [nama_komponen.trim(), katFinal, kelompokFinal, jenjangFinal, Math.max(0, nominalNum), deskripsi ? String(deskripsi).trim() : null, id]);
+    `, [nama_komponen.trim(), katFinal, masterIdFinal, kodeGrupFinal, kelompokFinal, jenjangFinal, Math.max(0, nominalNum), deskripsi ? String(deskripsi).trim() : null, id]);
 
     return sendSuccess(res, 'Komponen biaya berhasil diperbarui');
   } catch (err) {
