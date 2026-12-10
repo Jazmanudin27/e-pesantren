@@ -87,7 +87,6 @@ export default function KeuanganAdminView({
   // Filter Sekolah & Modal Rincian Awal Masuk 2026/2027
   const [filterSekolahKasir, setFilterSekolahKasir] = useState("Semua");
   const [isRincianBiayaModalOpen, setIsRincianBiayaModalOpen] = useState(false);
-  const [rincianBiayaTab, setRincianBiayaTab] = useState("Semua"); // 'Semua' | 'SMP' | 'SMA' | 'SMK' | 'Kuliah'
 
   const NAMA_BULAN_MAP = {
     1: "Januari",
@@ -1124,11 +1123,11 @@ export default function KeuanganAdminView({
     return "Semua";
   };
 
-  const resetFormKomponen = (defaultJenjang) => {
+  const resetFormKomponen = (defaultJenjang = "Semua") => {
     setEditingKompId(null);
     setFormKomponen({
       kelompok_komponen: "Adm Sekolah",
-      jenjang: defaultJenjang || rincianBiayaTab || "Semua",
+      jenjang: defaultJenjang || "Semua",
       nama_komponen: "",
       kategori: "Biaya Masuk",
       nominal_default: "",
@@ -1167,7 +1166,7 @@ export default function KeuanganAdminView({
         await axios.post("/api/keuangan/admin/komponen", payload);
         toastSuccess("Berhasil!", "Komponen biaya ditambahkan ke database");
       }
-      resetFormKomponen(rincianBiayaTab);
+      resetFormKomponen("Semua");
       await fetchRekap();
     } catch (err) {
       showError("Gagal", err.response?.data?.message || err.message);
@@ -1185,7 +1184,7 @@ export default function KeuanganAdminView({
     if (!ok) return;
     try {
       await axios.delete(`/api/keuangan/admin/komponen/${k.id}`);
-      if (editingKompId === k.id) resetFormKomponen(rincianBiayaTab);
+      if (editingKompId === k.id) resetFormKomponen("Semua");
       toastSuccess("Dihapus", "Pos biaya dihapus");
       await fetchRekap();
     } catch (err) {
@@ -4774,21 +4773,11 @@ export default function KeuanganAdminView({
             },
           ];
 
-          const isItemInTab = (item, tab) => {
-            if (!tab || tab === "Semua") return true;
-            const j = resolveJenjangKomponen(item);
-            return j === tab || j === "Semua";
-          };
-
-          const tabItems = allKomp.filter((item) =>
-            isItemInTab(item, rincianBiayaTab),
-          );
+          const tabItems = allKomp;
           const allGroupNames = Array.from(
             new Set(allKomp.map((it) => resolveKelompokKomponen(it))),
           );
-          const tabGroupNames = Array.from(
-            new Set(tabItems.map((it) => resolveKelompokKomponen(it))),
-          );
+          const tabGroupNames = allGroupNames;
           const groupColorMap = new Map(
             allGroupNames.map((name, idx) => [
               name,
@@ -4842,27 +4831,6 @@ export default function KeuanganAdminView({
             0,
           );
 
-          const jenjangTabs = ["Semua", "SMP", "SMA", "SMK", "Kuliah"].map(
-            (key) => {
-              const itemsForJ = allKomp.filter((it) => isItemInTab(it, key));
-              const totalForJ = itemsForJ.reduce(
-                (s, it) => s + (parseFloat(it.nominal_default) || 0),
-                0,
-              );
-              return {
-                key,
-                label:
-                  key === "Semua"
-                    ? "Semua Jenjang"
-                    : key === "Kuliah"
-                      ? "Kuliah"
-                      : `Jenjang ${key}`,
-                count: itemsForJ.length,
-                total: totalForJ,
-              };
-            },
-          );
-
           const komponenSuggestions = Array.from(
             new Set([
               "Adm Sekolah",
@@ -4914,12 +4882,6 @@ export default function KeuanganAdminView({
             (s, it) => s + (parseFloat(it.nominal_default) || 0),
             0,
           );
-          const activeTabLabel =
-            rincianBiayaTab === "Semua"
-              ? "Semua Jenjang"
-              : rincianBiayaTab === "Kuliah"
-                ? "Kuliah"
-                : `Jenjang ${rincianBiayaTab}`;
 
           return (
             <div
@@ -5032,7 +4994,7 @@ export default function KeuanganAdminView({
                       fontWeight: 800,
                     }}
                   >
-                    Total {activeTabLabel}: {formatRupiah(tabSummaryTotal)}
+                    Total: {formatRupiah(tabSummaryTotal)}
                   </span>
                   <button
                     type="button"
@@ -5061,74 +5023,7 @@ export default function KeuanganAdminView({
                 </div>
               </div>
 
-              {/* 2. Jenjang Tabs Strip */}
-              <div
-                style={{
-                  padding: "7px 18px",
-                  background: "#ffffff",
-                  borderBottom: "1px solid #e2e8f0",
-                  display: "flex",
-                  gap: "6px",
-                  flexWrap: "wrap",
-                  flexShrink: 0,
-                }}
-              >
-                {jenjangTabs.map((t) => {
-                  const isActive = rincianBiayaTab === t.key;
-                  return (
-                    <button
-                      key={t.key}
-                      type="button"
-                      onClick={() => {
-                        setRincianBiayaTab(t.key);
-                        setKomponenGroupFilter("Semua");
-                        if (!editingKompId) {
-                          setFormKomponen((prev) => ({
-                            ...prev,
-                            jenjang: t.key,
-                          }));
-                        }
-                      }}
-                      style={{
-                        flex: "1 1 150px",
-                        padding: "6px 10px",
-                        borderRadius: "8px",
-                        border: isActive
-                          ? "1.5px solid #0f766e"
-                          : "1px solid #e2e8f0",
-                        background: isActive ? "#0f766e" : "#f8fafc",
-                        color: isActive ? "#ffffff" : "#334155",
-                        fontWeight: 800,
-                        fontSize: "0.74rem",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "6px",
-                        transition: "all 0.15s",
-                      }}
-                    >
-                      <span>{t.label}</span>
-                      <span
-                        style={{
-                          fontSize: "0.68rem",
-                          fontWeight: 700,
-                          padding: "1px 6px",
-                          borderRadius: "999px",
-                          background: isActive
-                            ? "rgba(255,255,255,0.2)"
-                            : "#e2e8f0",
-                          color: isActive ? "#ffffff" : "#0f766e",
-                        }}
-                      >
-                        {formatRupiah(t.total)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* 3. Compact 1-Row Input Form Strip */}
+              {/* 2. Compact 1-Row Input Form Strip */}
               <form
                 onSubmit={handleSimpanKomponen}
                 style={{
@@ -5140,12 +5035,6 @@ export default function KeuanganAdminView({
                   flexShrink: 0,
                 }}
               >
-                <datalist id="master-komponen-group-list">
-                  {komponenSuggestions.map((opt) => (
-                    <option key={opt} value={opt} />
-                  ))}
-                </datalist>
-
                 <div
                   style={{
                     display: "grid",
@@ -5226,15 +5115,15 @@ export default function KeuanganAdminView({
                         })}
                       </div>
                     </div>
-                    <input
-                      type="text"
-                      list="master-komponen-group-list"
-                      required
-                      placeholder="Adm Sekolah / Biaya Ulangan..."
+                    <SearchableSelect
+                      options={komponenSuggestions.map((opt) => ({
+                        value: opt,
+                        label: opt,
+                      }))}
                       value={formKomponen.kelompok_komponen}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const low = val.trim().toLowerCase();
+                      onChange={(val) => {
+                        const cleanVal = String(val || "");
+                        const low = cleanVal.trim().toLowerCase();
                         const autoKat =
                           low.includes("bulanan") || low.includes("spp")
                             ? "Bulanan"
@@ -5247,11 +5136,23 @@ export default function KeuanganAdminView({
                               : formKomponen.kategori;
                         setFormKomponen({
                           ...formKomponen,
-                          kelompok_komponen: val,
+                          kelompok_komponen: cleanVal,
                           kategori: autoKat,
                         });
                       }}
-                      style={compactInputStyle}
+                      allowClear={false}
+                      allowCreate={true}
+                      usePortal={true}
+                      required={true}
+                      placeholder="Pilih / ketik komponen..."
+                      searchPlaceholder="Cari atau ketik komponen baru..."
+                      triggerStyle={{
+                        height: "34px",
+                        padding: "0 10px",
+                        borderRadius: "7px",
+                        fontSize: "0.78rem",
+                        fontWeight: 600,
+                      }}
                     />
                   </div>
 
@@ -5435,7 +5336,7 @@ export default function KeuanganAdminView({
                       <button
                         type="button"
                         className="btn btn-outline"
-                        onClick={() => resetFormKomponen(rincianBiayaTab)}
+                        onClick={() => resetFormKomponen("Semua")}
                         style={{
                           height: "34px",
                           padding: "0 10px",
@@ -5958,9 +5859,7 @@ export default function KeuanganAdminView({
                             colSpan={3}
                             style={{ padding: "8px 10px", textAlign: "right" }}
                           >
-                            TOTAL RINCIAN AWAL MASUK (
-                            {activeTabLabel.toUpperCase()}) (
-                            {filteredKomp.length} POS BIAYA):
+                            TOTAL KESELURUHAN ({filteredKomp.length} POS BIAYA):
                           </td>
                           <td
                             style={{

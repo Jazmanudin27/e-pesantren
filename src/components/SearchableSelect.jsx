@@ -11,6 +11,7 @@ export default function SearchableSelect({
   required = false,
   disabled = false,
   allowClear = true,
+  allowCreate = false,
   usePortal = false,
   style = {},
   triggerStyle = {},
@@ -108,6 +109,14 @@ export default function SearchableSelect({
     (opt) => String(opt.value) === String(value)
   );
 
+  const trimmedSearch = search.trim();
+  const hasExactMatch = trimmedSearch
+    ? normalizedOptions.some(
+        (opt) => String(opt.label || '').trim().toLowerCase() === trimmedSearch.toLowerCase()
+      )
+    : false;
+  const canCreateFromSearch = Boolean(allowCreate && trimmedSearch && !hasExactMatch);
+
   const filteredOptions = normalizedOptions.filter((opt) => {
     const q = search.toLowerCase();
     return (
@@ -177,6 +186,10 @@ export default function SearchableSelect({
           {selectedOption ? (
             <span style={{ color: triggerStyle?.color || '#0f172a', fontWeight: triggerStyle?.fontWeight || 600, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {selectedOption.label} {selectedOption.sublabel ? `(${selectedOption.sublabel})` : ''}
+            </span>
+          ) : allowCreate && value ? (
+            <span style={{ color: triggerStyle?.color || '#0f172a', fontWeight: triggerStyle?.fontWeight || 600, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {String(value)}
             </span>
           ) : (
             <span style={{ color: triggerStyle?.color ? 'rgba(255,255,255,0.7)' : '#94a3b8', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{placeholder}</span>
@@ -254,9 +267,14 @@ export default function SearchableSelect({
                 onChange={(e) => setSearch(e.target.value)}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && filteredOptions.length > 0) {
-                    e.preventDefault();
-                    handleSelect(filteredOptions[0].value);
+                  if (e.key === 'Enter') {
+                    if (filteredOptions.length > 0) {
+                      e.preventDefault();
+                      handleSelect(filteredOptions[0].value);
+                    } else if (canCreateFromSearch) {
+                      e.preventDefault();
+                      handleSelect(trimmedSearch);
+                    }
                   }
                 }}
                 style={{
@@ -281,10 +299,33 @@ export default function SearchableSelect({
 
             {/* Options List */}
             <div style={{ overflowY: 'auto', flex: 1, padding: '4px' }}>
-              {filteredOptions.length === 0 ? (
-                <div style={{ padding: '12px', textAlign: 'center', color: '#94a3b8', fontSize: '0.74rem' }}>
-                  Tidak ada data ditemukan
+              {canCreateFromSearch && (
+                <div
+                  onClick={() => handleSelect(trimmedSearch)}
+                  style={{
+                    padding: '7px 10px',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: '#ecfdf5',
+                    border: '1px dashed #34d399',
+                    color: '#065f46',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    marginBottom: '4px'
+                  }}
+                >
+                  <span>+ Tambah / Gunakan "{trimmedSearch}"</span>
                 </div>
+              )}
+              {filteredOptions.length === 0 ? (
+                !canCreateFromSearch && (
+                  <div style={{ padding: '12px', textAlign: 'center', color: '#94a3b8', fontSize: '0.74rem' }}>
+                    Tidak ada data ditemukan
+                  </div>
+                )
               ) : (
                 filteredOptions.map((opt) => {
                   const isSelected = String(opt.value) === String(value);
