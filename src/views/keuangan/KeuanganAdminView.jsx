@@ -137,6 +137,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   const [editingKompId, setEditingKompId] = useState(null);
   const [savingKomp, setSavingKomp] = useState(false);
   const [formKomponen, setFormKomponen] = useState({
+    kelompok_komponen: 'SPP Rutin (Bulanan)',
     nama_komponen: '',
     kategori: 'Bulanan',
     nominal_default: '',
@@ -976,20 +977,46 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   };
 
   // Master Komponen Handlers
+  const resolveKelompokKomponen = (k = {}) => {
+    if (k.kelompok_komponen && String(k.kelompok_komponen).trim()) return String(k.kelompok_komponen).trim();
+    if (k.kategori === 'Bulanan') return 'SPP Rutin (Bulanan)';
+    const low = String(k.nama_komponen || '').toLowerCase();
+    if (low.includes('adm sekolah')) return 'Adm Sekolah';
+    if (low.includes('adm pesantren')) return 'Adm Pesantren';
+    return 'Biaya Masuk';
+  };
+
+  const resetFormKomponen = () => {
+    setEditingKompId(null);
+    setFormKomponen({
+      kelompok_komponen: 'SPP Rutin (Bulanan)',
+      nama_komponen: '',
+      kategori: 'Bulanan',
+      nominal_default: '',
+      deskripsi: ''
+    });
+  };
+
   const handleSimpanKomponen = async (e) => {
     e.preventDefault();
-    if (!formKomponen.nama_komponen.trim() || !formKomponen.nominal_default) return;
+    if (!formKomponen.nama_komponen.trim() || formKomponen.nominal_default === '') return;
     try {
       setSavingKomp(true);
+      const payload = {
+        ...formKomponen,
+        kelompok_komponen: (formKomponen.kelompok_komponen || '').trim() || (formKomponen.kategori === 'Bulanan' ? 'SPP Rutin (Bulanan)' : 'Biaya Masuk'),
+        nama_komponen: formKomponen.nama_komponen.trim(),
+        nominal_default: parseFloat(formKomponen.nominal_default) || 0,
+        deskripsi: (formKomponen.deskripsi || '').trim()
+      };
       if (editingKompId) {
-        await axios.put(`/api/keuangan/admin/komponen/${editingKompId}`, formKomponen);
+        await axios.put(`/api/keuangan/admin/komponen/${editingKompId}`, payload);
         toastSuccess('Berhasil!', 'Komponen biaya diperbarui');
       } else {
-        await axios.post('/api/keuangan/admin/komponen', formKomponen);
+        await axios.post('/api/keuangan/admin/komponen', payload);
         toastSuccess('Berhasil!', 'Komponen biaya ditambahkan');
       }
-      setEditingKompId(null);
-      setFormKomponen({ nama_komponen: '', kategori: 'Bulanan', nominal_default: '', deskripsi: '' });
+      resetFormKomponen();
       await fetchRekap();
     } catch (err) {
       showError('Gagal', err.response?.data?.message || err.message);
@@ -1258,7 +1285,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 options={(dataRekap.komponenBiaya || []).map((k) => ({
                   value: String(k.id),
                   label: k.nama_komponen,
-                  sublabel: `${formatRupiah(k.nominal_default)} • ${k.kategori === 'Bulanan' ? 'Rutin Bulanan' : 'Satu Kali Bayar'}`
+                  sublabel: `${resolveKelompokKomponen(k)} • ${formatRupiah(k.nominal_default)} • ${k.kategori === 'Bulanan' ? 'Rutin Bulanan' : 'Satu Kali Bayar'}`
                 }))}
                 value={autoGenForm.komponen_id}
                 onChange={(val) => {
@@ -3131,95 +3158,452 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       {/* =========================================================================
           MODAL MASTER POS KOMPONEN BIAYA
       ========================================================================= */}
-      {isKomponenModalOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: '16px'
-          }}
-        >
-          <div style={{ background: '#fff', borderRadius: '14px', width: '100%', maxWidth: '620px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ padding: '14px 20px', background: '#0284c7', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 800 }}>Master Pos Komponen Biaya (SPP Bulanan & Bebas Non-Bulanan)</span>
-              <button type="button" onClick={() => setIsKomponenModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}><X size={18} /></button>
-            </div>
+      {isKomponenModalOpen && (() => {
+        const allKomp = dataRekap.komponenBiaya || [];
+        const groupMap = new Map();
+        for (const item of allKomp) {
+          const groupName = resolveKelompokKomponen(item);
+          if (!groupMap.has(groupName)) groupMap.set(groupName, []);
+          groupMap.get(groupName).push(item);
+        }
 
-            <form onSubmit={handleSimpanKomponen} style={{ padding: '16px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 1.2fr', gap: '10px', marginBottom: '10px' }}>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama Pos Biaya (misal: SPP Bulanan)"
-                  value={formKomponen.nama_komponen}
-                  onChange={(e) => setFormKomponen({ ...formKomponen, nama_komponen: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.82rem' }}
-                />
-                <select
-                  value={formKomponen.kategori}
-                  onChange={(e) => setFormKomponen({ ...formKomponen, kategori: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.82rem' }}
-                >
-                  <option value="Bulanan">SPP Rutin (Bulanan)</option>
-                  <option value="Biaya Masuk">Tipe Bebas (Non-Bulanan)</option>
-                </select>
-                <input
-                  type="number"
-                  required
-                  placeholder="Nominal Default (Rp)"
-                  value={formKomponen.nominal_default}
-                  onChange={(e) => setFormKomponen({ ...formKomponen, nominal_default: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.82rem' }}
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button type="submit" disabled={savingKomp} className="btn btn-primary">
-                  <Save size={14} /> {editingKompId ? 'Update Pos Biaya' : 'Tambah Pos Biaya'}
-                </button>
-              </div>
-            </form>
+        const groupedKomponen = Array.from(groupMap.entries()).map(([name, items]) => ({
+          name,
+          items,
+          subtotal: items.reduce((sum, it) => sum + (parseFloat(it.nominal_default) || 0), 0)
+        }));
 
-            <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {(dataRekap.komponenBiaya || []).map((k) => (
-                <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{k.nama_komponen}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#059669', fontWeight: 700 }}>
-                      {k.kategori} • {formatRupiah(k.nominal_default)}
-                    </div>
+        const grandTotalKomponen = groupedKomponen.reduce((sum, g) => sum + g.subtotal, 0);
+
+        const groupThemes = [
+          { bg: '#faf5ff', color: '#7e22ce' },
+          { bg: '#f0fdf4', color: '#15803d' },
+          { bg: '#eff6ff', color: '#1d4ed8' },
+          { bg: '#fffbeb', color: '#b45309' },
+          { bg: '#f0fdfa', color: '#0f766e' }
+        ];
+
+        const komponenSuggestions = Array.from(
+          new Set([
+            'SPP Rutin (Bulanan)',
+            'Adm Sekolah',
+            'Adm Pesantren',
+            'Biaya Masuk',
+            'Biaya Kuliah',
+            'Daftar Ulang',
+            'Lainnya',
+            ...groupedKomponen.map((g) => g.name)
+          ])
+        );
+
+        return (
+          <div
+            onClick={() => setIsKomponenModalOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15, 23, 42, 0.65)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 9999,
+              padding: '16px'
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: '#ffffff',
+                borderRadius: '14px',
+                width: '100%',
+                maxWidth: '940px',
+                maxHeight: '92vh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.35)'
+              }}
+            >
+              {/* Header */}
+              <div
+                style={{
+                  padding: '14px 20px',
+                  background: 'linear-gradient(135deg, #0f766e 0%, #0284c7 100%)',
+                  color: '#ffffff',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <FileText size={17} /> Master Pos Komponen Biaya
                   </div>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <button
-                      type="button"
-                      className="btn-action btn-action-edit"
-                      onClick={() => {
-                        setEditingKompId(k.id);
-                        setFormKomponen({
-                          nama_komponen: k.nama_komponen,
-                          kategori: k.kategori,
-                          nominal_default: String(k.nominal_default),
-                          deskripsi: k.deskripsi || ''
-                        });
-                      }}
-                    >
-                      <Edit3 size={13} />
-                    </button>
-                    <button type="button" className="btn-action btn-action-delete" onClick={() => handleDeleteKomponen(k)}>
-                      <Trash2 size={13} />
-                    </button>
+                  <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.85)', marginTop: '2px' }}>
+                    Kelola komponen, uraian biaya, jumlah biaya, subtotal per komponen &amp; keterangan
                   </div>
                 </div>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFormKomponen();
+                    setIsKomponenModalOpen(false);
+                  }}
+                  style={{
+                    background: 'rgba(255,255,255,0.16)',
+                    border: 'none',
+                    color: '#ffffff',
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              {/* Form Tambah / Edit */}
+              <form
+                onSubmit={handleSimpanKomponen}
+                style={{
+                  padding: '14px 20px',
+                  background: editingKompId ? '#fffbeb' : '#f8fafc',
+                  borderBottom: '1px solid #e2e8f0'
+                }}
+              >
+                <datalist id="master-komponen-group-list">
+                  {komponenSuggestions.map((opt) => (
+                    <option key={opt} value={opt} />
+                  ))}
+                </datalist>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1.35fr 1.05fr 1.6fr 1.15fr',
+                    gap: '10px',
+                    marginBottom: '10px'
+                  }}
+                >
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                      Komponen *
+                    </label>
+                    <input
+                      type="text"
+                      list="master-komponen-group-list"
+                      required
+                      placeholder="Pilih / ketik komponen..."
+                      value={formKomponen.kelompok_komponen}
+                      onChange={(e) => setFormKomponen({ ...formKomponen, kelompok_komponen: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        background: '#ffffff',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                      Tipe Tagihan *
+                    </label>
+                    <select
+                      value={formKomponen.kategori}
+                      onChange={(e) => {
+                        const nextKat = e.target.value;
+                        const curGrp = (formKomponen.kelompok_komponen || '').trim();
+                        const shouldAutoGrp =
+                          !curGrp ||
+                          curGrp === 'SPP Rutin (Bulanan)' ||
+                          curGrp === 'Biaya Masuk';
+                        setFormKomponen({
+                          ...formKomponen,
+                          kategori: nextKat,
+                          kelompok_komponen: shouldAutoGrp
+                            ? nextKat === 'Bulanan'
+                              ? 'SPP Rutin (Bulanan)'
+                              : 'Biaya Masuk'
+                            : curGrp
+                        });
+                      }}
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        background: '#ffffff',
+                        boxSizing: 'border-box'
+                      }}
+                    >
+                      <option value="Bulanan">SPP Rutin (Bulanan)</option>
+                      <option value="Biaya Masuk">Sekali Bayar (Bebas)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                      Uraian Biaya *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Biaya Makan Bulanan SMP"
+                      value={formKomponen.nama_komponen}
+                      onChange={(e) => setFormKomponen({ ...formKomponen, nama_komponen: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '0.8rem',
+                        background: '#ffffff',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                      Jumlah Biaya (Rp) *
+                    </label>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                      <span style={{ position: 'absolute', left: '10px', fontSize: '0.76rem', fontWeight: 700, color: '#64748b' }}>
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        placeholder="0"
+                        value={formatNumberWithSeparator(formKomponen.nominal_default)}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setFormKomponen({ ...formKomponen, nominal_default: raw });
+                        }}
+                        style={{
+                          width: '100%',
+                          padding: '8px 10px 8px 32px',
+                          borderRadius: '8px',
+                          border: '1px solid #cbd5e1',
+                          fontSize: '0.8rem',
+                          fontWeight: 800,
+                          textAlign: 'right',
+                          background: '#ffffff',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
+                  <div style={{ flex: 1 }}>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                      Keterangan
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Keterangan detail biaya (opsional, misal: Berlaku untuk santri baru TA 2026/2027)..."
+                      value={formKomponen.deskripsi}
+                      onChange={(e) => setFormKomponen({ ...formKomponen, deskripsi: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '0.8rem',
+                        background: '#ffffff',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+                  {editingKompId && (
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={resetFormKomponen}
+                      style={{ padding: '8px 14px', fontSize: '0.8rem' }}
+                    >
+                      Batal Edit
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={savingKomp}
+                    className="btn btn-primary"
+                    style={{
+                      padding: '8px 16px',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      background: editingKompId ? '#d97706' : '#0f766e',
+                      borderColor: editingKompId ? '#d97706' : '#0f766e',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    <Save size={14} /> {savingKomp ? 'Menyimpan...' : editingKompId ? 'Simpan Perubahan' : 'Tambah Pos Biaya'}
+                  </button>
+                </div>
+              </form>
+
+              {/* Tabel Rincian Komponen Biaya (Dikelompokkan per Komponen seperti Rincian Awal Masuk) */}
+              <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1 }}>
+                <div style={{ border: '1px solid #cbd5e1', borderRadius: '10px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                    <thead>
+                      <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #cbd5e1', textAlign: 'left', color: '#334155' }}>
+                        <th style={{ padding: '9px 12px', borderRight: '1px solid #cbd5e1', width: '170px' }}>KOMPONEN</th>
+                        <th style={{ padding: '9px 12px', borderRight: '1px solid #cbd5e1' }}>URAIAN BIAYA</th>
+                        <th style={{ padding: '9px 12px', textAlign: 'right', borderRight: '1px solid #cbd5e1', width: '130px' }}>JUMLAH BIAYA</th>
+                        <th style={{ padding: '9px 12px', textAlign: 'right', borderRight: '1px solid #cbd5e1', width: '135px' }}>SUBTOTAL</th>
+                        <th style={{ padding: '9px 12px', borderRight: '1px solid #cbd5e1', width: '210px' }}>KETERANGAN</th>
+                        <th style={{ padding: '9px 10px', textAlign: 'center', width: '82px' }}>AKSI</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groupedKomponen.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#94a3b8' }}>
+                            Belum ada data pos komponen biaya.
+                          </td>
+                        </tr>
+                      ) : (
+                        groupedKomponen.map((grp, gIdx) => {
+                          const theme = groupThemes[gIdx % groupThemes.length];
+                          return grp.items.map((k, iIdx) => {
+                            const isFirst = iIdx === 0;
+                            const isLast = iIdx === grp.items.length - 1;
+                            const isEditingRow = editingKompId === k.id;
+                            return (
+                              <tr
+                                key={k.id}
+                                style={{
+                                  background: isEditingRow ? '#fef3c7' : isFirst ? theme.bg : '#ffffff',
+                                  borderBottom: isLast ? '1px solid #cbd5e1' : '1px solid #f1f5f9'
+                                }}
+                              >
+                                {isFirst && (
+                                  <td
+                                    rowSpan={grp.items.length}
+                                    style={{
+                                      verticalAlign: 'top',
+                                      padding: '10px 12px',
+                                      fontWeight: 800,
+                                      color: theme.color,
+                                      background: theme.bg,
+                                      borderRight: '1px solid #cbd5e1',
+                                      borderBottom: '1px solid #cbd5e1'
+                                    }}
+                                  >
+                                    <div>{grp.name}</div>
+                                    <div style={{ fontSize: '0.67rem', fontWeight: 600, color: '#64748b', marginTop: '3px' }}>
+                                      {grp.items.length} item
+                                    </div>
+                                  </td>
+                                )}
+
+                                <td style={{ padding: '7px 12px', borderRight: '1px solid #cbd5e1' }}>
+                                  <div style={{ fontWeight: 700, color: '#0f172a' }}>{k.nama_komponen}</div>
+                                  <div style={{ fontSize: '0.66rem', color: k.kategori === 'Bulanan' ? '#0284c7' : '#d97706', fontWeight: 700 }}>
+                                    {k.kategori === 'Bulanan' ? 'Rutin Bulanan' : 'Sekali Bayar'}
+                                  </div>
+                                </td>
+
+                                <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 700, color: '#0f172a', borderRight: '1px solid #cbd5e1', whiteSpace: 'nowrap' }}>
+                                  {formatRupiah(k.nominal_default)}
+                                </td>
+
+                                {isFirst && (
+                                  <td
+                                    rowSpan={grp.items.length}
+                                    style={{
+                                      verticalAlign: 'middle',
+                                      textAlign: 'right',
+                                      padding: '10px 12px',
+                                      fontWeight: 800,
+                                      fontSize: '0.84rem',
+                                      color: theme.color,
+                                      background: theme.bg,
+                                      borderRight: '1px solid #cbd5e1',
+                                      borderBottom: '1px solid #cbd5e1',
+                                      whiteSpace: 'nowrap'
+                                    }}
+                                  >
+                                    {formatRupiah(grp.subtotal)}
+                                  </td>
+                                )}
+
+                                <td style={{ padding: '7px 12px', borderRight: '1px solid #cbd5e1', color: k.deskripsi ? '#334155' : '#94a3b8', fontSize: '0.73rem' }}>
+                                  {k.deskripsi || '-'}
+                                </td>
+
+                                <td style={{ padding: '7px 10px', textAlign: 'center' }}>
+                                  <div style={{ display: 'inline-flex', gap: '5px' }}>
+                                    <button
+                                      type="button"
+                                      className="btn-action btn-action-edit"
+                                      title="Edit Pos Biaya"
+                                      onClick={() => {
+                                        setEditingKompId(k.id);
+                                        setFormKomponen({
+                                          kelompok_komponen: resolveKelompokKomponen(k),
+                                          nama_komponen: k.nama_komponen,
+                                          kategori: k.kategori || 'Bulanan',
+                                          nominal_default: String(Math.round(parseFloat(k.nominal_default || 0))),
+                                          deskripsi: k.deskripsi || ''
+                                        });
+                                      }}
+                                    >
+                                      <Edit3 size={13} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn-action btn-action-delete"
+                                      title="Hapus Pos Biaya"
+                                      onClick={() => handleDeleteKomponen(k)}
+                                    >
+                                      <Trash2 size={13} />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          });
+                        })
+                      )}
+                    </tbody>
+                    {allKomp.length > 0 && (
+                      <tfoot>
+                        <tr style={{ background: '#0f766e', color: '#ffffff', fontWeight: 800, fontSize: '0.84rem' }}>
+                          <td colSpan={3} style={{ padding: '10px 12px', textAlign: 'right' }}>
+                            TOTAL KESELURUHAN ({allKomp.length} POS BIAYA):
+                          </td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            {formatRupiah(grandTotalKomponen)}
+                          </td>
+                          <td colSpan={2} />
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* MODAL PENGATURAN SIKLUS & JATUH TEMPO SPP */}
       {isSiklusModalOpen && (

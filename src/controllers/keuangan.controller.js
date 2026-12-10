@@ -69,6 +69,22 @@ export const ensureSiklusSppTable = async () => {
       `);
     } catch (_) {}
 
+    try {
+      await pool.query('ALTER TABLE keuangan_komponen_biaya ADD COLUMN kelompok_komponen VARCHAR(120) NULL DEFAULT NULL AFTER kategori');
+    } catch (_) {}
+    try {
+      await pool.query(`
+        UPDATE keuangan_komponen_biaya
+        SET kelompok_komponen = CASE
+          WHEN kategori = 'Bulanan' THEN 'SPP Rutin (Bulanan)'
+          WHEN LOWER(COALESCE(nama_komponen, '')) LIKE '%adm sekolah%' THEN 'Adm Sekolah'
+          WHEN LOWER(COALESCE(nama_komponen, '')) LIKE '%adm pesantren%' THEN 'Adm Pesantren'
+          ELSE 'Biaya Masuk'
+        END
+        WHERE kelompok_komponen IS NULL OR TRIM(kelompok_komponen) = ''
+      `);
+    } catch (_) {}
+
     isSiklusSppTableInitialized = true;
     await ensureSekolahTablesAndMapping();
     await ensureKeuanganAdvancedTables();
@@ -2593,20 +2609,40 @@ export const deleteAllTagihanAdmin = async (req, res) => {
   }
 };
 
+const ensureKomponenColumns = async () => {
+  try {
+    await pool.query('ALTER TABLE keuangan_komponen_biaya ADD COLUMN kelompok_komponen VARCHAR(120) NULL DEFAULT NULL AFTER kategori');
+  } catch (_) {}
+};
+
+const resolveDefaultKelompokKomponen = (kategori = 'Bulanan', namaKomponen = '') => {
+  if (String(kategori).trim() === 'Bulanan') return 'SPP Rutin (Bulanan)';
+  const low = String(namaKomponen || '').toLowerCase();
+  if (low.includes('adm sekolah')) return 'Adm Sekolah';
+  if (low.includes('adm pesantren')) return 'Adm Pesantren';
+  return 'Biaya Masuk';
+};
+
 /**
  * Admin: CRUD Master Komponen Biaya
  */
 export const createKomponenAdmin = async (req, res) => {
   try {
-    const { kode_komponen, nama_komponen, kategori, nominal_default, deskripsi } = req.body;
-    if (!nama_komponen || !nominal_default) {
-      return sendError(res, 'Nama komponen dan nominal default wajib diisi', 400);
+    await ensureKomponenColumns();
+    const { kode_komponen, nama_komponen, kategori, kelompok_komponen, nominal_default, deskripsi } = req.body;
+    const nominalNum = parseFloat(nominal_default);
+    if (!nama_komponen || !String(nama_komponen).trim() || nominal_default === undefined || nominal_default === '' || isNaN(nominalNum)) {
+      return sendError(res, 'Uraian biaya dan jumlah biaya wajib diisi', 400);
     }
+    const katFinal = kategori || 'Bulanan';
+    const kelompokFinal = (kelompok_komponen && String(kelompok_komponen).trim())
+      ? String(kelompok_komponen).trim().slice(0, 120)
+      : resolveDefaultKelompokKomponen(katFinal, nama_komponen);
     const kode = kode_komponen || `KMP-${Date.now().toString().slice(-5)}`;
     const [result] = await pool.query(`
-      INSERT INTO keuangan_komponen_biaya (kode_komponen, nama_komponen, kategori, nominal_default, deskripsi, is_active)
-      VALUES (?, ?, ?, ?, ?, 1)
-    `, [kode, nama_komponen.trim(), kategori || 'Bulanan', parseFloat(nominal_default), deskripsi || null]);
+      INSERT INTO keuangan_komponen_biaya (kode_komponen, nama_komponen, kategori, kelompok_komponen, nominal_default, deskripsi, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, 1)
+    `, [kode, nama_komponen.trim(), katFinal, kelompokFinal, Math.max(0, nominalNum), deskripsi ? String(deskripsi).trim() : null]);
 
     return sendSuccess(res, 'Komponen biaya berhasil ditambahkan', { id: result.insertId }, 201);
   } catch (err) {
@@ -2616,19 +2652,26 @@ export const createKomponenAdmin = async (req, res) => {
 
 export const updateKomponenAdmin = async (req, res) => {
   try {
+    await ensureKomponenColumns();
     const { id } = req.params;
-    const { nama_komponen, kategori, nominal_default, deskripsi } = req.body;
-    if (!nama_komponen || !nominal_default) {
-      return sendError(res, 'Nama komponen dan nominal default wajib diisi', 400);
+    const { nama_komponen, kategori, kelompok_komponen, nominal_default, deskripsi } = req.body;
+    const nominalNum = parseFloat(nominal_default);
+    if (!nama_komponen || !String(nama_komponen).trim() || nominal_default === undefined || nominal_default === '' || isNaN(nominalNum)) {
+      return sendError(res, 'Uraian biaya dan jumlah biaya wajib diisi', 400);
     }
+    const katFinal = kategori || 'Bulanan';
+    const kelompokFinal = (kelompok_komponen && String(kelompok_komponen).trim())
+      ? String(kelompok_komponen).trim().slice(0, 120)
+      : resolveDefaultKelompokKomponen(katFinal, nama_komponen);
     await pool.query(`
       UPDATE keuangan_komponen_biaya SET
         nama_komponen = ?,
         kategori = ?,
+        kelompok_komponen = ?,
         nominal_default = ?,
         deskripsi = ?
       WHERE id = ?
-    `, [nama_komponen.trim(), kategori || 'Bulanan', parseFloat(nominal_default), deskripsi || null, id]);
+    `, [nama_komponen.trim(), katFinal, kelompokFinal, Math.max(0, nominalNum), deskripsi ? String(deskripsi).trim() : null, id]);
 
     return sendSuccess(res, 'Komponen biaya berhasil diperbarui');
   } catch (err) {
