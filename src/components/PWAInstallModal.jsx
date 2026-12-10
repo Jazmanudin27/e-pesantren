@@ -6,11 +6,25 @@ export default function PWAInstallModal() {
   const [isInstallable, setIsInstallable] = useState(() => Boolean(typeof window !== 'undefined' && window.__deferredPwaPrompt));
   const [isIOS, setIsIOS] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      if (window.__deferredPwaPrompt) return false;
+      const isStandaloneMode =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: fullscreen)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches ||
+        window.navigator.standalone === true ||
+        document.referrer.includes('android-app://');
+      return isStandaloneMode || localStorage.getItem('nwf_pwa_installed') === '1';
+    } catch (e) {
+      return false;
+    }
+  });
   const [showChromeManualGuide, setShowChromeManualGuide] = useState(false);
 
   useEffect(() => {
-    // 1. Cek apakah sudah running dalam mode standalone / sudah diinstall sebagai aplikasi
+    // 1. Cek apakah sudah running dalam mode standalone atau tercatat sudah terinstall
     const checkStandalone = () => {
       const isStandaloneMode =
         window.matchMedia('(display-mode: standalone)').matches ||
@@ -18,8 +32,21 @@ export default function PWAInstallModal() {
         window.matchMedia('(display-mode: minimal-ui)').matches ||
         window.navigator.standalone === true ||
         document.referrer.includes('android-app://');
-      setIsStandalone(isStandaloneMode);
+      if (isStandaloneMode) {
+        try {
+          localStorage.setItem('nwf_pwa_installed', '1');
+        } catch (e) {}
+        setIsInstalled(true);
+      }
       return isStandaloneMode;
+    };
+
+    const isDismissed = () => {
+      try {
+        return sessionStorage.getItem('nwf_pwa_dismissed_v2') === 'true';
+      } catch (e) {
+        return false;
+      }
     };
 
     if (checkStandalone()) return;
@@ -29,19 +56,39 @@ export default function PWAInstallModal() {
     const isIOSDevice = /iphone|ipad|ipod/.test(userAgent) && !window.MSStream;
     setIsIOS(isIOSDevice);
 
-    // 3. Sinkronisasi prompt yang mungkin sudah tertangkap di index.html sebelum React mount
-    if (window.__deferredPwaPrompt) {
-      setDeferredPrompt(window.__deferredPwaPrompt);
-      setIsInstallable(true);
-    }
-
+    let autoOpenTimer = null;
     const openModalAutomatically = (delayMs = 1300) => {
-      setTimeout(() => {
-        if (!checkStandalone()) {
+      if (isDismissed()) return;
+      if (autoOpenTimer) clearTimeout(autoOpenTimer);
+      autoOpenTimer = setTimeout(() => {
+        if (!checkStandalone() && !isDismissed()) {
           setIsOpen(true);
         }
       }, delayMs);
     };
+
+    // 3. Cek getInstalledRelatedApps (Chrome/Android) untuk deteksi APK/PWA terinstall
+    let alreadyInstalledFlag = false;
+    try {
+      alreadyInstalledFlag = localStorage.getItem('nwf_pwa_installed') === '1';
+    } catch (e) {}
+
+    if (typeof navigator !== 'undefined' && typeof navigator.getInstalledRelatedApps === 'function') {
+      navigator
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            try {
+              localStorage.setItem('nwf_pwa_installed', '1');
+            } catch (e) {}
+            setIsInstalled(true);
+            setIsInstallable(false);
+            setIsOpen(false);
+            if (autoOpenTimer) clearTimeout(autoOpenTimer);
+          }
+        })
+        .catch(() => {});
+    }
 
     // 4. Listener untuk Android / Chrome PWA prompt
     const handleBeforeInstallPrompt = (e) => {
@@ -50,19 +97,27 @@ export default function PWAInstallModal() {
       }
       const promptEvent = e?.detail || e;
       if (promptEvent && typeof promptEvent.prompt === 'function') {
+        try {
+          localStorage.removeItem('nwf_pwa_installed');
+        } catch (err) {}
         window.__deferredPwaPrompt = promptEvent;
+        setIsInstalled(false);
         setDeferredPrompt(promptEvent);
         setIsInstallable(true);
         setShowChromeManualGuide(false);
+        openModalAutomatically(800);
       }
-      openModalAutomatically(800);
     };
 
     const handleInstalled = () => {
       window.__deferredPwaPrompt = null;
+      try {
+        localStorage.setItem('nwf_pwa_installed', '1');
+      } catch (e) {}
+      if (autoOpenTimer) clearTimeout(autoOpenTimer);
       setIsInstallable(false);
       setIsOpen(false);
-      setIsStandalone(true);
+      setIsInstalled(true);
       setDeferredPrompt(null);
     };
 
@@ -71,10 +126,21 @@ export default function PWAInstallModal() {
     window.addEventListener('appinstalled', handleInstalled);
     window.addEventListener('pwa-app-installed', handleInstalled);
 
-    // 5. Selalu tampilkan modal otomatis saat buka link di Chrome / Safari (setelah SplashScreen selesai)
-    openModalAutomatically(1350);
+    // 5. Buka otomatis hanya jika beforeinstallprompt tersedia (belum terinstall) atau iOS Safari yg belum terinstall/dismissed
+    if (window.__deferredPwaPrompt) {
+      try {
+        localStorage.removeItem('nwf_pwa_installed');
+      } catch (e) {}
+      setIsInstalled(false);
+      setDeferredPrompt(window.__deferredPwaPrompt);
+      setIsInstallable(true);
+      openModalAutomatically(1350);
+    } else if (isIOSDevice && !alreadyInstalledFlag) {
+      openModalAutomatically(1350);
+    }
 
     return () => {
+      if (autoOpenTimer) clearTimeout(autoOpenTimer);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('pwa-install-available', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleInstalled);
@@ -90,8 +156,12 @@ export default function PWAInstallModal() {
         const choice = await activePrompt.userChoice;
         if (choice && choice.outcome === 'accepted') {
           window.__deferredPwaPrompt = null;
+          try {
+            localStorage.setItem('nwf_pwa_installed', '1');
+          } catch (e) {}
           setIsInstallable(false);
           setIsOpen(false);
+          setIsInstalled(true);
         }
         setDeferredPrompt(null);
         return;
@@ -106,11 +176,13 @@ export default function PWAInstallModal() {
   const handleDismiss = () => {
     setIsOpen(false);
     setShowChromeManualGuide(false);
-    sessionStorage.setItem('nwf_pwa_dismissed_v2', 'true');
+    try {
+      sessionStorage.setItem('nwf_pwa_dismissed_v2', 'true');
+    } catch (e) {}
   };
 
-  // Jangan render jika sudah standalone (sudah dibuka via aplikasi terinstall)
-  if (isStandalone) return null;
+  // Jangan render jika sudah terinstall atau browser tidak menyediakan install prompt (kecuali iOS Safari)
+  if (isInstalled || (!isInstallable && !isIOS)) return null;
 
   return (
     <>
@@ -125,7 +197,7 @@ export default function PWAInstallModal() {
             position: 'fixed',
             top: '12px',
             right: '12px',
-            zIndex: 9998,
+            zIndex: 850,
             background: 'linear-gradient(135deg, #064e3b 0%, #0d766e 55%, #059669 100%)',
             color: '#ffffff',
             border: '1.5px solid rgba(167, 243, 208, 0.55)',

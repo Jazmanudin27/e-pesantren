@@ -136,10 +136,16 @@
         window.addEventListener('beforeinstallprompt', function(e) {
           e.preventDefault();
           window.__deferredPwaPrompt = e;
+          try {
+            localStorage.removeItem('nwf_pwa_installed');
+          } catch (err) {}
           window.dispatchEvent(new CustomEvent('pwa-install-available', { detail: e }));
         });
         window.addEventListener('appinstalled', function() {
           window.__deferredPwaPrompt = null;
+          try {
+            localStorage.setItem('nwf_pwa_installed', '1');
+          } catch (err) {}
           window.dispatchEvent(new CustomEvent('pwa-app-installed'));
         });
 
