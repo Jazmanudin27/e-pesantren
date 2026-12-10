@@ -5630,77 +5630,18 @@ export default function KeuanganAdminView({
                   }}
                 >
                   <div>
-                    <div
+                    <label
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "4px",
+                        display: "block",
+                        fontSize: "0.66rem",
+                        fontWeight: 800,
+                        color: "#475569",
+                        textTransform: "uppercase",
                         marginBottom: "3px",
                       }}
                     >
-                      <label
-                        style={{
-                          fontSize: "0.66rem",
-                          fontWeight: 800,
-                          color: "#475569",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        Komponen *
-                      </label>
-                      <div
-                        style={{
-                          display: "inline-flex",
-                          background: "#e2e8f0",
-                          borderRadius: "5px",
-                          padding: "1px",
-                        }}
-                      >
-                        {[
-                          { val: "Bulanan", label: "Bulanan" },
-                          { val: "Biaya Masuk", label: "Sekali Bayar" },
-                        ].map((t) => {
-                          const active = formKomponen.kategori === t.val;
-                          return (
-                            <button
-                              key={t.val}
-                              type="button"
-                              onClick={() => {
-                                const curGrp = (
-                                  formKomponen.kelompok_komponen || ""
-                                ).trim();
-                                const shouldAutoGrp =
-                                  !curGrp ||
-                                  curGrp === "SPP Rutin (Bulanan)" ||
-                                  curGrp === "Biaya Masuk";
-                                setFormKomponen({
-                                  ...formKomponen,
-                                  kategori: t.val,
-                                  kelompok_komponen: shouldAutoGrp
-                                    ? t.val === "Bulanan"
-                                      ? "SPP Rutin (Bulanan)"
-                                      : "Biaya Masuk"
-                                    : curGrp,
-                                });
-                              }}
-                              style={{
-                                border: "none",
-                                padding: "1px 5px",
-                                borderRadius: "4px",
-                                fontSize: "0.6rem",
-                                fontWeight: 800,
-                                cursor: "pointer",
-                                background: active ? "#0f766e" : "transparent",
-                                color: active ? "#ffffff" : "#475569",
-                              }}
-                            >
-                              {t.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                      Komponen *
+                    </label>
                     <SearchableSelect
                       options={komponenSuggestions.map((opt) => ({
                         value: opt,
@@ -5743,53 +5684,18 @@ export default function KeuanganAdminView({
                   </div>
 
                   <div>
-                    <div
+                    <label
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "4px",
+                        display: "block",
+                        fontSize: "0.66rem",
+                        fontWeight: 800,
+                        color: "#475569",
+                        textTransform: "uppercase",
                         marginBottom: "3px",
                       }}
                     >
-                      <label
-                        style={{
-                          fontSize: "0.66rem",
-                          fontWeight: 800,
-                          color: "#475569",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        Uraian Biaya *
-                      </label>
-                      <select
-                        value={formKomponen.jenjang || "Semua"}
-                        onChange={(e) =>
-                          setFormKomponen({
-                            ...formKomponen,
-                            jenjang: e.target.value,
-                          })
-                        }
-                        title="Jenjang Sekolah Sasaran"
-                        style={{
-                          height: "18px",
-                          padding: "0 4px",
-                          borderRadius: "4px",
-                          border: "1px solid #cbd5e1",
-                          fontSize: "0.62rem",
-                          fontWeight: 700,
-                          background: "#f8fafc",
-                          color: "#0f766e",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <option value="Semua">Umum (Semua)</option>
-                        <option value="SMP">SMP</option>
-                        <option value="SMA">SMA</option>
-                        <option value="SMK">SMK</option>
-                        <option value="Kuliah">Kuliah</option>
-                      </select>
-                    </div>
+                      Uraian Biaya *
+                    </label>
                     <input
                       type="text"
                       required
