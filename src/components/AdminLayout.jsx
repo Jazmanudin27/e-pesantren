@@ -69,6 +69,7 @@ import StatusPembayaranSantriView from '../views/keuangan/StatusPembayaranSantri
 import TransferManualAdminView from '../views/keuangan/TransferManualAdminView';
 import SetoranKasDesktopView from '../views/keuangan/SetoranKasDesktopView';
 import LaporanKeuanganDesktopView from '../views/keuangan/LaporanKeuanganDesktopView';
+import SiklusSppSettingView from '../views/keuangan/SiklusSppSettingView';
 import PesanKomunikasiAdminView from '../views/admin/PesanKomunikasiAdminView';
 import KurikulumPengajianView from '../views/admin/KurikulumPengajianView';
 import LaporanPerkembanganAdminView from '../views/admin/LaporanPerkembanganAdminView';
@@ -89,7 +90,7 @@ export default function AdminLayout() {
   const isAbsensiTab = (tab) => ['absensi-berjamaah', 'presensi-berjamaah', 'presensi', 'absensi-mengaji', 'presensi-kegiatan', 'haid-santriwati', 'haid'].includes(tab);
   const isPengembanganTab = (tab) => ['perkembangan-santri-laki', 'perkembangan-ikhwan', 'perkembangan-santri-perempuan', 'perkembangan-santriwati', 'perkembangan-akhwat'].includes(tab);
   const isMasterTab = (tab) => ['master-santri', 'master-asrama', 'master-kelas', 'master-asatidz', 'master-materi', 'setting-shalat', 'setting-kegiatan', 'master-kegiatan'].includes(tab);
-  const isSettingsTab = (tab) => ['master-device', 'manajemen-user', 'users', 'whatsapp-gateway', 'whatsapp', 'wa-broadcast', 'maintenance-setting', 'setting-maintenance', 'maintenance'].includes(tab);
+  const isSettingsTab = (tab) => ['master-device', 'manajemen-user', 'users', 'whatsapp-gateway', 'whatsapp', 'wa-broadcast', 'maintenance-setting', 'setting-maintenance', 'maintenance', 'siklus-spp', 'setting-siklus-spp', 'jatuh-tempo-spp'].includes(tab);
   const isLaporanTab = (tab) => ['laporan-presensi'].includes(tab);
   const isKeuanganTab = (tab) => ['keuangan-admin', 'keuangan', 'keuangan-kasir', 'keuangan-rekap', 'keuangan-spp', 'tagihan', 'buku-kas', 'kantong-kas', 'kantong-saldo', 'tabungan-santri', 'tabungan', 'laporan-infak', 'infak', 'rekap-kategori', 'status-pembayaran', 'transfer-manual', 'approval-transfer', 'setoran-kas', 'setoran', 'laporan-keuangan'].includes(tab);
   const isChatTab = (tab) => ['pesan-komunikasi', 'pesan-admin', 'pesan'].includes(tab);
@@ -666,6 +667,13 @@ export default function AdminLayout() {
       case 'setting-maintenance':
       case 'maintenance':
         return <MaintenanceRoleView />;
+      case 'siklus-spp':
+      case 'setting-siklus-spp':
+      case 'jatuh-tempo-spp':
+        if (!canAccessKeuangan(currentUser)) {
+          return null;
+        }
+        return <SiklusSppSettingView />;
       case 'portal-wali':
       case 'wali-santri':
       case 'wali':
@@ -694,7 +702,10 @@ export default function AdminLayout() {
     'pengumuman',
     'whatsapp-gateway',
     'whatsapp',
-    'wa-broadcast'
+    'wa-broadcast',
+    'siklus-spp',
+    'setting-siklus-spp',
+    'jatuh-tempo-spp'
   ].includes(activeTab);
   const isLaporanActive = ['laporan-presensi', 'laporan-tahfidz'].includes(activeTab);
   const isKeuanganActive = isKeuanganTab(activeTab);
@@ -727,6 +738,7 @@ export default function AdminLayout() {
         { tab: 'pesan-komunikasi', label: 'Pesan Wali Santri', cat: 'Settings', icon: <MessageSquare size={14} style={{ color: '#0d9488' }} /> },
         { tab: 'informasi-kegiatan', label: 'Informasi & Pengumuman', cat: 'Settings', icon: <Bell size={14} style={{ color: '#f59e0b' }} /> },
         { tab: 'master-device', label: 'Mesin Fingerprint (ADMS)', cat: 'Settings', icon: <HardDrive size={14} style={{ color: '#a855f7' }} /> },
+        { tab: 'siklus-spp', label: 'Siklus & Jatuh Tempo SPP', cat: 'Settings', icon: <Calendar size={14} style={{ color: '#0284c7' }} /> },
         { tab: 'laporan-perkembangan', label: 'Laporan Perkembangan', cat: 'Laporan', icon: <FileText size={14} style={{ color: '#0284c7' }} /> },
         { tab: 'laporan-keuangan', label: 'Laporan Keuangan', cat: 'Laporan', icon: <BarChart3 size={14} style={{ color: '#10b981' }} /> },
         { tab: 'keuangan-admin', label: 'Keuangan & Kasir SPP', cat: 'Keuangan', icon: <CreditCard size={14} style={{ color: '#10b981' }} /> },
@@ -1091,6 +1103,17 @@ export default function AdminLayout() {
               <HardDrive size={13} style={{ marginRight: '6px', color: '#a855f7' }} />
               <span>Mesin Fingerprint (ADMS)</span>
             </button>
+
+            {/* Siklus & Jatuh Tempo SPP */}
+            {canAccessKeuangan(currentUser) && (
+              <button 
+                className={`nav-sublink ${['siklus-spp', 'setting-siklus-spp', 'jatuh-tempo-spp'].includes(activeTab) ? 'active' : ''}`}
+                onClick={() => handleTabClick('siklus-spp')}
+              >
+                <Calendar size={13} style={{ marginRight: '6px', color: '#0284c7' }} />
+                <span>Siklus &amp; Jatuh Tempo SPP</span>
+              </button>
+            )}
 
             {/* Status & Maintenance Role */}
             <button 

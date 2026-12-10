@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import React, { useState, useEffect, useRef } from "react";
+import axios from "axios";
 import {
   CreditCard,
   DollarSign,
@@ -26,17 +26,20 @@ import {
   EyeOff,
   Lock,
   KeyRound,
-  ShieldAlert
-} from 'lucide-react';
-import { toastSuccess, showError, showConfirm } from '../../utils/alert.util';
-import SearchableSelect from '../../components/SearchableSelect';
-import { useMidtransEnabled } from '../../utils/paymentConfig.util';
+  ShieldAlert,
+} from "lucide-react";
+import { toastSuccess, showError, showConfirm } from "../../utils/alert.util";
+import SearchableSelect from "../../components/SearchableSelect";
+import { useMidtransEnabled } from "../../utils/paymentConfig.util";
 
-export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapTab = 'semua' }) {
+export default function KeuanganAdminView({
+  initialMode = "kasir",
+  initialRekapTab = "semua",
+}) {
   const midtransEnabled = useMidtransEnabled();
   // Mode Utama: 'kasir' (Tampilan Input Pembayaran per Santri seperti Artanita) | 'rekap' (Tabel Rekap Semua Santri & Master Pos Biaya)
   const [viewMode, setViewMode] = useState(initialMode);
-  const [santriSubTab, setSantriSubTab] = useState('tagihan'); // 'tagihan' | 'riwayat'
+  const [santriSubTab, setSantriSubTab] = useState("tagihan"); // 'tagihan' | 'riwayat'
   const [rekapTab, setRekapTab] = useState(initialRekapTab); // 'semua' | 'tunggakan' | 'transaksi' | 'komponen'
 
   useEffect(() => {
@@ -48,8 +51,8 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   }, [initialRekapTab]);
 
   const [santriList, setSantriList] = useState([]);
-  const [selectedSantriId, setSelectedSantriId] = useState('');
-  const [santriSearchText, setSantriSearchText] = useState('');
+  const [selectedSantriId, setSelectedSantriId] = useState("");
+  const [santriSearchText, setSantriSearchText] = useState("");
   const [isSantriDropdownOpen, setIsSantriDropdownOpen] = useState(false);
   const searchBoxRef = useRef(null);
 
@@ -62,43 +65,43 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
   // State Checklist Pembayaran: { [tagihan_id]: nominal_bayar }
   const [selectedPayMap, setSelectedPayMap] = useState({});
-  const [metodeBayarKasir, setMetodeBayarKasir] = useState('Tunai / Kasir');
+  const [metodeBayarKasir, setMetodeBayarKasir] = useState("Tunai / Kasir");
   const [processingPay, setProcessingPay] = useState(false);
   const [generatingAuto, setGeneratingAuto] = useState(false);
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
 
   // State Form Auto-Generate Tagihan SPP Bulanan (Persis Artanita)
   const [autoGenForm, setAutoGenForm] = useState({
-    komponen_id: '',
-    mode_generasi: 'looping', // 'looping' | 'single' | 'sekali_bayar'
-    bulan_mulai: '7',
-    tahun_mulai: '2026',
-    bulan_selesai: '6',
-    tahun_selesai: '2027',
-    periode_label: 'TA 2026/2027',
-    jatuh_tempo_sekali: '',
-    filter_kamar: '',
-    filter_sekolah: ''
+    komponen_id: "",
+    mode_generasi: "looping", // 'looping' | 'single' | 'sekali_bayar'
+    bulan_mulai: "7",
+    tahun_mulai: "2026",
+    bulan_selesai: "6",
+    tahun_selesai: "2027",
+    periode_label: "TA 2026/2027",
+    jatuh_tempo_sekali: "",
+    filter_kamar: "",
+    filter_sekolah: "",
   });
 
   // Filter Sekolah & Modal Rincian Awal Masuk 2026/2027
-  const [filterSekolahKasir, setFilterSekolahKasir] = useState('Semua');
+  const [filterSekolahKasir, setFilterSekolahKasir] = useState("Semua");
   const [isRincianBiayaModalOpen, setIsRincianBiayaModalOpen] = useState(false);
-  const [rincianBiayaTab, setRincianBiayaTab] = useState('Semua'); // 'Semua' | 'SMP' | 'SMA' | 'SMK' | 'Kuliah'
+  const [rincianBiayaTab, setRincianBiayaTab] = useState("Semua"); // 'Semua' | 'SMP' | 'SMA' | 'SMK' | 'Kuliah'
 
   const NAMA_BULAN_MAP = {
-    '1': 'Januari',
-    '2': 'Februari',
-    '3': 'Maret',
-    '4': 'April',
-    '5': 'Mei',
-    '6': 'Juni',
-    '7': 'Juli',
-    '8': 'Agustus',
-    '9': 'September',
-    '10': 'Oktober',
-    '11': 'November',
-    '12': 'Desember'
+    1: "Januari",
+    2: "Februari",
+    3: "Maret",
+    4: "April",
+    5: "Mei",
+    6: "Juni",
+    7: "Juli",
+    8: "Agustus",
+    9: "September",
+    10: "Oktober",
+    11: "November",
+    12: "Desember",
   };
 
   // Data Rekap Global & Master Komponen
@@ -108,51 +111,49 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     transaksiTerakhir: [],
     tunggakanSantri: [],
     komponenBiaya: [],
-    semuaTagihan: []
+    semuaTagihan: [],
   });
-  const [rekapSearch, setRekapSearch] = useState('');
+  const [rekapSearch, setRekapSearch] = useState("");
 
   // Modal Tambah/Edit Tagihan Custom (Full Screen 2 Kolom)
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formMode, setFormMode] = useState('add');
+  const [formMode, setFormMode] = useState("add");
   const [submitting, setSubmitting] = useState(false);
-  const [modalFilterTipe, setModalFilterTipe] = useState('Semua');
-  const [skemaBayar, setSkemaBayar] = useState('belum');
-  const [metodeBayarForm, setMetodeBayarForm] = useState('Tunai / Kasir');
+  const [modalFilterTipe, setModalFilterTipe] = useState("Semua");
+  const [skemaBayar, setSkemaBayar] = useState("belum");
+  const [metodeBayarForm, setMetodeBayarForm] = useState("Tunai / Kasir");
   const initialFormTagihan = {
     id: null,
-    santri_id: '',
-    komponen_id: '',
-    judul_tagihan: '',
-    total_tagihan: '',
-    sudah_dibayar: '0',
-    periode_bulan: 'November 2026',
+    santri_id: "",
+    komponen_id: "",
+    judul_tagihan: "",
+    total_tagihan: "",
+    sudah_dibayar: "0",
+    periode_bulan: "November 2026",
     jatuh_tempo: new Date().toISOString().slice(0, 10),
-    status: 'Belum Dibayar'
+    status: "Belum Dibayar",
   };
   const [formTagihan, setFormTagihan] = useState(initialFormTagihan);
 
   // State Form & Filter Rincian Awal Masuk 2026/2027 (Komponen Biaya Database)
   const [editingKompId, setEditingKompId] = useState(null);
   const [savingKomp, setSavingKomp] = useState(false);
-  const [komponenSearch, setKomponenSearch] = useState('');
-  const [komponenGroupFilter, setKomponenGroupFilter] = useState('Semua');
+  const [komponenSearch, setKomponenSearch] = useState("");
+  const [komponenGroupFilter, setKomponenGroupFilter] = useState("Semua");
   const [formKomponen, setFormKomponen] = useState({
-    kelompok_komponen: 'Adm Sekolah',
-    jenjang: 'Semua',
-    nama_komponen: '',
-    kategori: 'Biaya Masuk',
-    nominal_default: '',
-    deskripsi: ''
+    kelompok_komponen: "Adm Sekolah",
+    jenjang: "Semua",
+    nama_komponen: "",
+    kategori: "Biaya Masuk",
+    nominal_default: "",
+    deskripsi: "",
   });
 
-  // Modal Siklus & Jatuh Tempo SPP Bulanan
-  const [isSiklusModalOpen, setIsSiklusModalOpen] = useState(false);
-  const [savingSiklus, setSavingSiklus] = useState(false);
+  // Data konfigurasi Siklus & Jatuh Tempo SPP (dibaca untuk deteksi tunggakan kasir)
   const [siklusData, setSiklusData] = useState({
     tgl_terbit_spp: 5,
     tgl_jatuh_tempo_spp: 10,
-    apply_to_existing: true
+    apply_to_existing: true,
   });
 
   // Modal Detail Rincian Pos Pembayaran (Riwayat Santri & Log Transaksi)
@@ -160,34 +161,34 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     isOpen: false,
     loading: false,
     trx: null,
-    items: []
+    items: [],
   });
 
   // State Keamanan PIN Hapus Tagihan
   const [pinStatus, setPinStatus] = useState({ has_custom_pin: false });
   const [deletePinModal, setDeletePinModal] = useState({
     isOpen: false,
-    mode: 'single', // 'single' | 'all'
+    mode: "single", // 'single' | 'all'
     targetItem: null,
-    scope: 'belum_dibayar', // 'belum_dibayar' | 'semua' | 'filter'
-    pin: '',
+    scope: "belum_dibayar", // 'belum_dibayar' | 'semua' | 'filter'
+    pin: "",
     showPin: false,
-    error: '',
-    submitting: false
+    error: "",
+    submitting: false,
   });
   const [pinSettingsModal, setPinSettingsModal] = useState({
     isOpen: false,
-    pin_lama: '',
-    pin_baru: '',
-    konfirmasi_pin: '',
+    pin_lama: "",
+    pin_baru: "",
+    konfirmasi_pin: "",
     showPin: false,
-    error: '',
-    saving: false
+    error: "",
+    saving: false,
   });
 
   // Daftar Rekening Bank Tujuan (Master Bank & Rekening Resmi) untuk Kasir Transfer
   const [rekeningTujuanList, setRekeningTujuanList] = useState([]);
-  const [selectedRekeningKasirId, setSelectedRekeningKasirId] = useState('');
+  const [selectedRekeningKasirId, setSelectedRekeningKasirId] = useState("");
 
   const countItemDibayar = (str) => {
     if (!str) return 0;
@@ -209,17 +210,17 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
           return {
             judul_tagihan: m[1].trim(),
             nominal_text: m[2].trim(),
-            kategori: '',
-            periode_bulan: '',
-            status_tagihan_sekarang: ''
+            kategori: "",
+            periode_bulan: "",
+            status_tagihan_sekarang: "",
           };
         }
         return {
           judul_tagihan: part,
-          nominal_text: '-',
-          kategori: '',
-          periode_bulan: '',
-          status_tagihan_sekarang: ''
+          nominal_text: "-",
+          kategori: "",
+          periode_bulan: "",
+          status_tagihan_sekarang: "",
         };
       });
   };
@@ -230,11 +231,11 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       isOpen: true,
       loading: true,
       trx,
-      items: []
+      items: [],
     });
     try {
-      const res = await axios.get('/api/keuangan/wali/kuitansi', {
-        params: { transaksi_id: trx.id }
+      const res = await axios.get("/api/keuangan/wali/kuitansi", {
+        params: { transaksi_id: trx.id },
       });
       if (res.data?.success && res.data?.data) {
         const apiItems = res.data.data.items || [];
@@ -242,7 +243,10 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
           isOpen: true,
           loading: false,
           trx: { ...trx, ...(res.data.data.transaksi || {}) },
-          items: apiItems.length > 0 ? apiItems : parseItemDibayarFallback(trx.item_dibayar)
+          items:
+            apiItems.length > 0
+              ? apiItems
+              : parseItemDibayarFallback(trx.item_dibayar),
         });
         return;
       }
@@ -253,23 +257,24 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       isOpen: true,
       loading: false,
       trx,
-      items: parseItemDibayarFallback(trx.item_dibayar)
+      items: parseItemDibayarFallback(trx.item_dibayar),
     });
   };
 
-  const formatRupiah = (val) => `Rp ${Math.round(parseFloat(val || 0)).toLocaleString('id-ID')}`;
+  const formatRupiah = (val) =>
+    `Rp ${Math.round(parseFloat(val || 0)).toLocaleString("id-ID")}`;
 
   // Helper formatting angka ribuan (titik) untuk input nominal
   const formatNumberWithSeparator = (val) => {
-    if (val === undefined || val === null || val === '') return '';
-    const clean = String(val).replace(/\D/g, '');
-    if (!clean) return '';
-    return parseInt(clean, 10).toLocaleString('id-ID');
+    if (val === undefined || val === null || val === "") return "";
+    const clean = String(val).replace(/\D/g, "");
+    if (!clean) return "";
+    return parseInt(clean, 10).toLocaleString("id-ID");
   };
 
   const parseNumberFromFormatted = (formattedStr) => {
     if (!formattedStr) return 0;
-    const clean = String(formattedStr).replace(/\D/g, '');
+    const clean = String(formattedStr).replace(/\D/g, "");
     return clean ? parseInt(clean, 10) : 0;
   };
 
@@ -280,20 +285,31 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         setIsSantriDropdownOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   // Load Daftar Santri, Rekap Awal & Konfigurasi Siklus SPP
   const fetchInitialData = async () => {
     try {
-      const [resSantri, resRekap, resSiklus, resPin, resManualCfg] = await Promise.all([
-        axios.get('/api/santri?all=true&limit=all').catch(() => ({ data: { data: [] } })),
-        axios.get('/api/keuangan/admin/rekap').catch(() => ({ data: { data: {} } })),
-        axios.get('/api/keuangan/admin/siklus-spp').catch(() => ({ data: { success: false } })),
-        axios.get('/api/keuangan/admin/pin-hapus/status').catch(() => ({ data: { success: false } })),
-        axios.get('/api/keuangan/transfer-manual/config?active_only=1').catch(() => ({ data: { success: false } }))
-      ]);
+      const [resSantri, resRekap, resSiklus, resPin, resManualCfg] =
+        await Promise.all([
+          axios
+            .get("/api/santri?all=true&limit=all")
+            .catch(() => ({ data: { data: [] } })),
+          axios
+            .get("/api/keuangan/admin/rekap")
+            .catch(() => ({ data: { data: {} } })),
+          axios
+            .get("/api/keuangan/admin/siklus-spp")
+            .catch(() => ({ data: { success: false } })),
+          axios
+            .get("/api/keuangan/admin/pin-hapus/status")
+            .catch(() => ({ data: { success: false } })),
+          axios
+            .get("/api/keuangan/transfer-manual/config?active_only=1")
+            .catch(() => ({ data: { success: false } })),
+        ]);
 
       const sList = resSantri.data?.data || [];
       setSantriList(sList);
@@ -304,7 +320,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
           transaksiTerakhir: resRekap.data.data.transaksiTerakhir || [],
           tunggakanSantri: resRekap.data.data.tunggakanSantri || [],
           komponenBiaya: resRekap.data.data.komponenBiaya || [],
-          semuaTagihan: resRekap.data.data.semuaTagihan || []
+          semuaTagihan: resRekap.data.data.semuaTagihan || [],
         });
       }
 
@@ -312,13 +328,13 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         setSiklusData({
           tgl_terbit_spp: resSiklus.data.data.tgl_terbit_spp || 5,
           tgl_jatuh_tempo_spp: resSiklus.data.data.tgl_jatuh_tempo_spp || 10,
-          apply_to_existing: true
+          apply_to_existing: true,
         });
       }
 
       if (resPin.data?.success && resPin.data?.data) {
         setPinStatus({
-          has_custom_pin: Boolean(resPin.data.data.has_custom_pin)
+          has_custom_pin: Boolean(resPin.data.data.has_custom_pin),
         });
       }
 
@@ -330,39 +346,21 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         }
       }
     } catch (err) {
-      console.warn('Gagal memuat data awal keuangan:', err.message);
-    }
-  };
-
-  const handleSimpanSiklus = async (e) => {
-    e?.preventDefault();
-    try {
-      setSavingSiklus(true);
-      const res = await axios.post('/api/keuangan/admin/siklus-spp', siklusData);
-      if (res.data?.success) {
-        toastSuccess('Siklus Tersimpan!', res.data.message || 'Konfigurasi siklus SPP diperbarui.');
-        setIsSiklusModalOpen(false);
-        if (selectedSantriId) await fetchSantriTagihan(selectedSantriId);
-        await fetchRekap();
-      }
-    } catch (err) {
-      showError('Gagal Menyimpan Siklus', err.response?.data?.message || err.message);
-    } finally {
-      setSavingSiklus(false);
+      console.warn("Gagal memuat data awal keuangan:", err.message);
     }
   };
 
   const fetchRekap = async () => {
     try {
       setLoadingRekap(true);
-      const res = await axios.get('/api/keuangan/admin/rekap');
+      const res = await axios.get("/api/keuangan/admin/rekap");
       if (res.data?.success) {
         setDataRekap({
           summary: res.data.data.summary || {},
           transaksiTerakhir: res.data.data.transaksiTerakhir || [],
           tunggakanSantri: res.data.data.tunggakanSantri || [],
           komponenBiaya: res.data.data.komponenBiaya || [],
-          semuaTagihan: res.data.data.semuaTagihan || []
+          semuaTagihan: res.data.data.semuaTagihan || [],
         });
       }
     } catch (e) {
@@ -377,17 +375,22 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     try {
       setLoadingSantriBill(true);
       setSelectedPayMap({});
-      const res = await axios.get(`/api/keuangan/wali/dashboard?santri_id=${santriId}`);
+      const res = await axios.get(
+        `/api/keuangan/wali/dashboard?santri_id=${santriId}`,
+      );
       if (res.data?.success && res.data?.data) {
         const d = res.data.data;
         setSantriProfile(d.santri || null);
 
         // Hanya tampilkan yang belum lunas pada tab Tagihan Belum Lunas
         const bulananUnpaid = (d.tagihanBulanan || []).filter(
-          (t) => t.status !== 'Lunas' && parseFloat(t.sisa_tagihan || 0) > 0
+          (t) => t.status !== "Lunas" && parseFloat(t.sisa_tagihan || 0) > 0,
         );
-        const bebasAll = [...(d.biayaAwalMasuk || []), ...(d.tagihanLainnya || [])].filter(
-          (t) => t.status !== 'Lunas' && parseFloat(t.sisa_tagihan || 0) > 0
+        const bebasAll = [
+          ...(d.biayaAwalMasuk || []),
+          ...(d.tagihanLainnya || []),
+        ].filter(
+          (t) => t.status !== "Lunas" && parseFloat(t.sisa_tagihan || 0) > 0,
         );
 
         setTagihanBulanan(bulananUnpaid);
@@ -395,7 +398,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         setRiwayatSantri(d.riwayatTransaksi || []);
       }
     } catch (err) {
-      console.warn('Gagal memuat tagihan santri:', err.message);
+      console.warn("Gagal memuat tagihan santri:", err.message);
     } finally {
       setLoadingSantriBill(false);
     }
@@ -414,12 +417,12 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   // Handler Pilih Santri dari Search Bar
   const handleSelectSantri = (s) => {
     setSelectedSantriId(String(s.id));
-    setSantriSearchText(`${s.nama_santri} (${s.nis || '-'})`);
+    setSantriSearchText(`${s.nama_santri} (${s.nis || "-"})`);
     setIsSantriDropdownOpen(false);
   };
 
   // Cek apakah tagihan telah melewati jatuh tempo (Tunggakan)
-  const isTunggakanBulanLalu = (periodeStr = '', jatuhTempo = null) => {
+  const isTunggakanBulanLalu = (periodeStr = "", jatuhTempo = null) => {
     if (jatuhTempo) {
       const jt = new Date(jatuhTempo);
       if (!isNaN(jt.getTime())) {
@@ -435,8 +438,18 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
     const dueDay = siklusData?.tgl_jatuh_tempo_spp || 10;
 
     const bulanIndexMap = {
-      januari: 1, februari: 2, maret: 3, april: 4, mei: 5, juni: 6,
-      juli: 7, agustus: 8, september: 9, oktober: 10, november: 11, desember: 12
+      januari: 1,
+      februari: 2,
+      maret: 3,
+      april: 4,
+      mei: 5,
+      juni: 6,
+      juli: 7,
+      agustus: 8,
+      september: 9,
+      oktober: 10,
+      november: 11,
+      desember: 12,
     };
 
     for (const [namaBulan, idx] of Object.entries(bulanIndexMap)) {
@@ -446,7 +459,12 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
         return false;
       }
     }
-    return p.includes('juli 2026') || p.includes('agustus 2026') || p.includes('september 2026') || p.includes('oktober 2026');
+    return (
+      p.includes("juli 2026") ||
+      p.includes("agustus 2026") ||
+      p.includes("september 2026") ||
+      p.includes("oktober 2026")
+    );
   };
 
   // Toggle Checkbox 1 Tagihan
@@ -464,17 +482,21 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
   // Ubah Nominal Bayar (Cicilan / Sebagian) pada Input Baris
   const handleChangeNominalBayar = (billId, maxSisa, rawVal) => {
-    const parsed = typeof rawVal === 'string' ? parseNumberFromFormatted(rawVal) : (parseFloat(rawVal) || 0);
+    const parsed =
+      typeof rawVal === "string"
+        ? parseNumberFromFormatted(rawVal)
+        : parseFloat(rawVal) || 0;
     const num = Math.max(0, Math.min(maxSisa, parsed));
     setSelectedPayMap((prev) => ({
       ...prev,
-      [billId]: num
+      [billId]: num,
     }));
   };
 
   // Pilih Semua SPP Bulanan
   const allBulananSelected =
-    tagihanBulanan.length > 0 && tagihanBulanan.every((b) => selectedPayMap[b.id] !== undefined);
+    tagihanBulanan.length > 0 &&
+    tagihanBulanan.every((b) => selectedPayMap[b.id] !== undefined);
 
   const handleToggleAllBulanan = () => {
     setSelectedPayMap((prev) => {
@@ -496,7 +518,8 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       const next = { ...prev };
       // Bersihkan seleksi SPP bulanan dulu
       tagihanBulanan.forEach((b) => delete next[b.id]);
-      const targetBills = count === 'all' ? tagihanBulanan : tagihanBulanan.slice(0, count);
+      const targetBills =
+        count === "all" ? tagihanBulanan : tagihanBulanan.slice(0, count);
       targetBills.forEach((b) => {
         next[b.id] = Math.round(parseFloat(b.sisa_tagihan || 0));
       });
@@ -506,7 +529,8 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
   // Pilih Semua Tagihan Bebas (Non-Bulanan)
   const allBebasSelected =
-    tagihanBebas.length > 0 && tagihanBebas.every((b) => selectedPayMap[b.id] !== undefined);
+    tagihanBebas.length > 0 &&
+    tagihanBebas.every((b) => selectedPayMap[b.id] !== undefined);
 
   const handleToggleAllBebas = () => {
     setSelectedPayMap((prev) => {
@@ -524,34 +548,49 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
   // Hitung Total Pembayaran yang Dicentang
   const selectedIds = Object.keys(selectedPayMap);
-  const totalSelectedBayar = selectedIds.reduce((acc, id) => acc + (parseFloat(selectedPayMap[id]) || 0), 0);
+  const totalSelectedBayar = selectedIds.reduce(
+    (acc, id) => acc + (parseFloat(selectedPayMap[id]) || 0),
+    0,
+  );
 
   // Eksekusi Pembayaran Langsung (Kasir)
   const handleProsesPembayaranKasir = async () => {
     if (selectedIds.length === 0 || totalSelectedBayar <= 0) {
-      showError('Pilih Tagihan', 'Centang minimal 1 tagihan dan pastikan nominal bayar lebih dari Rp 0.');
+      showError(
+        "Pilih Tagihan",
+        "Centang minimal 1 tagihan dan pastikan nominal bayar lebih dari Rp 0.",
+      );
       return;
     }
 
-    const isTransfer = metodeBayarKasir.includes('Transfer');
+    const isTransfer = metodeBayarKasir.includes("Transfer");
     const selectedRek = isTransfer
-      ? rekeningTujuanList.find((r) => String(r.id) === String(selectedRekeningKasirId))
+      ? rekeningTujuanList.find(
+          (r) => String(r.id) === String(selectedRekeningKasirId),
+        )
       : null;
 
     if (isTransfer && !selectedRek) {
-      showError('Pilih Bank & Rekening', 'Wajib memilih Bank & Rekening tujuan terlebih dahulu untuk pembayaran Transfer Bank.');
+      showError(
+        "Pilih Bank & Rekening",
+        "Wajib memilih Bank & Rekening tujuan terlebih dahulu untuk pembayaran Transfer Bank.",
+      );
       return;
     }
 
-    const isPendingTransfer = metodeBayarKasir === 'Transfer Bank (Pending)';
-    const rekText = selectedRek ? ` ke ${selectedRek.nama_bank} - ${selectedRek.nomor_rekening} (a.n. ${selectedRek.atas_nama})` : '';
+    const isPendingTransfer = metodeBayarKasir === "Transfer Bank (Pending)";
+    const rekText = selectedRek
+      ? ` ke ${selectedRek.nama_bank} - ${selectedRek.nomor_rekening} (a.n. ${selectedRek.atas_nama})`
+      : "";
     const ok = await showConfirm(
-      isPendingTransfer ? 'Catat Menunggu Transfer?' : 'Konfirmasi Pembayaran Santri',
+      isPendingTransfer
+        ? "Catat Menunggu Transfer?"
+        : "Konfirmasi Pembayaran Santri",
       isPendingTransfer
         ? `Catat ${selectedIds.length} item tagihan sejumlah ${formatRupiah(totalSelectedBayar)} sebagai Pending Transfer${rekText}? Tagihan belum lunas & belum masuk kas sebelum dikonfirmasi.`
         : `Proses pembayaran ${selectedIds.length} item tagihan sejumlah ${formatRupiah(totalSelectedBayar)} via ${metodeBayarKasir}${rekText}?`,
-      isPendingTransfer ? 'Ya, Catat Pending' : 'Ya, Proses Pembayaran',
-      'Batal'
+      isPendingTransfer ? "Ya, Catat Pending" : "Ya, Proses Pembayaran",
+      "Batal",
     );
     if (!ok) return;
 
@@ -559,36 +598,41 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       setProcessingPay(true);
       const itemsPayload = selectedIds.map((id) => ({
         tagihan_id: parseInt(id),
-        nominal: parseFloat(selectedPayMap[id]) || 0
+        nominal: parseFloat(selectedPayMap[id]) || 0,
       }));
 
-      const metodePayload = metodeBayarKasir.includes('QRIS')
-        ? 'QRIS'
+      const metodePayload = metodeBayarKasir.includes("QRIS")
+        ? "QRIS"
         : isTransfer
-        ? 'Transfer'
-        : 'Tunai';
+          ? "Transfer"
+          : "Tunai";
 
-      const res = await axios.post('/api/keuangan/admin/bayar-langsung', {
+      const res = await axios.post("/api/keuangan/admin/bayar-langsung", {
         santri_id: parseInt(selectedSantriId),
         metode_pembayaran: metodePayload,
         channel_pembayaran: metodeBayarKasir,
         rekening_tujuan_id: isTransfer && selectedRek ? selectedRek.id : null,
-        status_pembayaran: isPendingTransfer ? 'Pending' : 'Berhasil',
-        items: itemsPayload
+        status_pembayaran: isPendingTransfer ? "Pending" : "Berhasil",
+        items: itemsPayload,
       });
 
       if (res.data?.success) {
-        if (res.data?.data?.status_pembayaran === 'Pending') {
-          toastSuccess('Transfer Pending Tercatat');
+        if (res.data?.data?.status_pembayaran === "Pending") {
+          toastSuccess("Transfer Pending Tercatat");
         } else {
-          toastSuccess(`Pembayaran Berhasil! (${res.data.data?.kuitansi_nomor || 'Tersimpan'})`);
+          toastSuccess(
+            `Pembayaran Berhasil! (${res.data.data?.kuitansi_nomor || "Tersimpan"})`,
+          );
         }
         setSelectedPayMap({});
         await fetchSantriTagihan(selectedSantriId);
         await fetchRekap();
       }
     } catch (err) {
-      showError('Gagal Memproses Pembayaran', err.response?.data?.message || err.message);
+      showError(
+        "Gagal Memproses Pembayaran",
+        err.response?.data?.message || err.message,
+      );
     } finally {
       setProcessingPay(false);
     }
@@ -596,26 +640,29 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
   const handleKonfirmasiTransferPendingAdmin = async (trx) => {
     const ok = await showConfirm(
-      'Konfirmasi Transfer Masuk?',
+      "Konfirmasi Transfer Masuk?",
       `Verifikasi transfer ${trx.nomor_transaksi} sebesar ${formatRupiah(trx.total_bayar)} atas nama ${trx.nama_santri}? Tagihan akan dilunasi dan tercatat di Kas Masuk Sah.`,
-      'Ya, Sudah Masuk',
-      'Batal'
+      "Ya, Sudah Masuk",
+      "Batal",
     );
     if (!ok) return;
 
     try {
       setProcessingPay(true);
-      const res = await axios.post('/api/keuangan/wali/verifikasi', {
+      const res = await axios.post("/api/keuangan/wali/verifikasi", {
         transaksi_id: trx.id,
-        nomor_transaksi: trx.nomor_transaksi
+        nomor_transaksi: trx.nomor_transaksi,
       });
       if (res.data?.success) {
-        toastSuccess('Transfer Dikonfirmasi!', 'Pembayaran sah masuk kas & kuitansi diterbitkan.');
+        toastSuccess(
+          "Transfer Dikonfirmasi!",
+          "Pembayaran sah masuk kas & kuitansi diterbitkan.",
+        );
         if (selectedSantriId) await fetchSantriTagihan(selectedSantriId);
         await fetchRekap();
       }
     } catch (err) {
-      showError('Gagal Konfirmasi', err.response?.data?.message || err.message);
+      showError("Gagal Konfirmasi", err.response?.data?.message || err.message);
     } finally {
       setProcessingPay(false);
     }
@@ -623,44 +670,47 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
   const handleBatalkanPendingAdmin = async (trx) => {
     const ok = await showConfirm(
-      'Batalkan Transfer Pending?',
+      "Batalkan Transfer Pending?",
       `Batalkan ${trx.nomor_transaksi} atas nama ${trx.nama_santri}?`,
-      'Ya, Batalkan',
-      'Tidak'
+      "Ya, Batalkan",
+      "Tidak",
     );
     if (!ok) return;
 
     try {
       setProcessingPay(true);
-      const res = await axios.post('/api/keuangan/wali/batal', {
+      const res = await axios.post("/api/keuangan/wali/batal", {
         transaksi_id: trx.id,
-        nomor_transaksi: trx.nomor_transaksi
+        nomor_transaksi: trx.nomor_transaksi,
       });
       if (res.data?.success) {
-        toastSuccess('Transaksi Dibatalkan', 'Transaksi pending berhasil dibatalkan.');
+        toastSuccess(
+          "Transaksi Dibatalkan",
+          "Transaksi pending berhasil dibatalkan.",
+        );
         if (selectedSantriId) await fetchSantriTagihan(selectedSantriId);
         await fetchRekap();
       }
     } catch (err) {
-      showError('Gagal Batalkan', err.response?.data?.message || err.message);
+      showError("Gagal Batalkan", err.response?.data?.message || err.message);
     } finally {
       setProcessingPay(false);
     }
   };
 
   const isSantriMatchJenjang = (s, jenjang) => {
-    if (!jenjang || jenjang === 'Semua') return true;
+    if (!jenjang || jenjang === "Semua") return true;
     const jUpper = String(jenjang).toUpperCase();
-    const namaSek = String(s.nama_sekolah || '').toUpperCase();
-    const sekJenj = String(s.sekolah_jenjang || s.jenjang || '').toUpperCase();
-    const tktSek = String(s.tingkat_sekolah || '').toUpperCase();
-    if (jUpper === 'KULIAH') {
+    const namaSek = String(s.nama_sekolah || "").toUpperCase();
+    const sekJenj = String(s.sekolah_jenjang || s.jenjang || "").toUpperCase();
+    const tktSek = String(s.tingkat_sekolah || "").toUpperCase();
+    if (jUpper === "KULIAH") {
       return (
-        sekJenj === 'KULIAH' ||
-        namaSek.includes('KULIAH') ||
-        namaSek.includes('PERGURUAN TINGGI') ||
-        namaSek.includes('MAHASISWA') ||
-        tktSek.includes('KULIAH')
+        sekJenj === "KULIAH" ||
+        namaSek.includes("KULIAH") ||
+        namaSek.includes("PERGURUAN TINGGI") ||
+        namaSek.includes("MAHASISWA") ||
+        tktSek.includes("KULIAH")
       );
     }
     return namaSek.includes(jUpper) || sekJenj === jUpper;
@@ -674,12 +724,13 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   // Handler Buka Modal Generate Tagihan SPP Bulanan
   const openGenerateModal = () => {
     const defaultKomp =
-      (dataRekap.komponenBiaya || []).find((k) => k.kategori === 'Bulanan') ||
+      (dataRekap.komponenBiaya || []).find((k) => k.kategori === "Bulanan") ||
       dataRekap.komponenBiaya?.[0];
     setAutoGenForm((prev) => ({
       ...prev,
-      filter_kamar: '',
-      komponen_id: prev.komponen_id || (defaultKomp ? String(defaultKomp.id) : '')
+      filter_kamar: "",
+      komponen_id:
+        prev.komponen_id || (defaultKomp ? String(defaultKomp.id) : ""),
     }));
     setIsGenerateModalOpen(true);
   };
@@ -688,59 +739,65 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   const handleSubmitAutoGenerate = async (e) => {
     e.preventDefault();
     if (!autoGenForm.komponen_id) {
-      showError('Pilih Pos & Tarif', 'Silakan pilih Pos & Tarif Pembayaran terlebih dahulu.');
+      showError(
+        "Pilih Pos & Tarif",
+        "Silakan pilih Pos & Tarif Pembayaran terlebih dahulu.",
+      );
       return;
     }
 
     const selKomp = (dataRekap.komponenBiaya || []).find(
-      (k) => String(k.id) === String(autoGenForm.komponen_id)
+      (k) => String(k.id) === String(autoGenForm.komponen_id),
     );
     const rentangLabel =
-      autoGenForm.mode_generasi === 'sekali_bayar'
-        ? `${(autoGenForm.periode_label || 'TA 2026/2027').trim()} (Sekali Bayar)`
-        : autoGenForm.mode_generasi === 'single'
-        ? `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai}`
-        : `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai} s/d ${NAMA_BULAN_MAP[autoGenForm.bulan_selesai]} ${autoGenForm.tahun_selesai}`;
+      autoGenForm.mode_generasi === "sekali_bayar"
+        ? `${(autoGenForm.periode_label || "TA 2026/2027").trim()} (Sekali Bayar)`
+        : autoGenForm.mode_generasi === "single"
+          ? `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai}`
+          : `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai]} ${autoGenForm.tahun_mulai} s/d ${NAMA_BULAN_MAP[autoGenForm.bulan_selesai]} ${autoGenForm.tahun_selesai}`;
 
     const jenjangLabel = !autoGenForm.filter_sekolah
-      ? 'Semua Sekolah (SMP, SMA, SMK, Kuliah)'
-      : autoGenForm.filter_sekolah === 'Kuliah'
-      ? 'Kuliah'
-      : `${autoGenForm.filter_sekolah} Nurul Wafa`;
+      ? "Semua Sekolah (SMP, SMA, SMK, Kuliah)"
+      : autoGenForm.filter_sekolah === "Kuliah"
+        ? "Kuliah"
+        : `${autoGenForm.filter_sekolah} Nurul Wafa`;
     const targetCount = countSantriByJenjang(autoGenForm.filter_sekolah);
     const filterLabel = `Santri ${jenjangLabel} (${targetCount} Santri)`;
 
     const ok = await showConfirm(
-      'Konfirmasi Generate Tagihan',
-      `Buat tagihan "${selKomp?.nama_komponen || 'SPP'}" (${formatRupiah(selKomp?.nominal_default || 0)}) periode ${rentangLabel} untuk ${filterLabel}? Tagihan yang sudah ada akan dilewati (tidak duplikat).`,
-      'Ya, Generate Sekarang',
-      'Batal'
+      "Konfirmasi Generate Tagihan",
+      `Buat tagihan "${selKomp?.nama_komponen || "SPP"}" (${formatRupiah(selKomp?.nominal_default || 0)}) periode ${rentangLabel} untuk ${filterLabel}? Tagihan yang sudah ada akan dilewati (tidak duplikat).`,
+      "Ya, Generate Sekarang",
+      "Batal",
     );
     if (!ok) return;
 
     try {
       setGeneratingAuto(true);
-      const res = await axios.post('/api/keuangan/admin/generate-auto', {
+      const res = await axios.post("/api/keuangan/admin/generate-auto", {
         komponen_id: parseInt(autoGenForm.komponen_id),
         mode_generasi: autoGenForm.mode_generasi,
         bulan_mulai: parseInt(autoGenForm.bulan_mulai),
         tahun_mulai: parseInt(autoGenForm.tahun_mulai),
         bulan_selesai: parseInt(autoGenForm.bulan_selesai),
         tahun_selesai: parseInt(autoGenForm.tahun_selesai),
-        periode_label: autoGenForm.periode_label || 'TA 2026/2027',
-        jatuh_tempo_custom: autoGenForm.jatuh_tempo_sekali || '',
-        filter_kamar: '',
-        filter_sekolah: autoGenForm.filter_sekolah
+        periode_label: autoGenForm.periode_label || "TA 2026/2027",
+        jatuh_tempo_custom: autoGenForm.jatuh_tempo_sekali || "",
+        filter_kamar: "",
+        filter_sekolah: autoGenForm.filter_sekolah,
       });
 
       if (res.data?.success) {
-        toastSuccess('Generate Berhasil!', res.data.message);
+        toastSuccess("Generate Berhasil!", res.data.message);
         if (selectedSantriId) await fetchSantriTagihan(selectedSantriId);
         await fetchRekap();
         setIsGenerateModalOpen(false);
       }
     } catch (err) {
-      showError('Gagal Generate Tagihan', err.response?.data?.message || err.message);
+      showError(
+        "Gagal Generate Tagihan",
+        err.response?.data?.message || err.message,
+      );
     } finally {
       setGeneratingAuto(false);
     }
@@ -749,20 +806,26 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   // Handlers Modal Buat / Edit Tagihan Custom
   const openAddTagihan = () => {
     const firstKomp = dataRekap.komponenBiaya?.[0];
-    const isBulanan = !firstKomp || firstKomp.kategori === 'Bulanan';
-    const defaultPeriode = isBulanan ? 'November 2026' : 'TA 2026/2027 (Satu Kali Bayar)';
-    setFormMode('add');
-    setModalFilterTipe('Semua');
-    setSkemaBayar('belum');
-    setMetodeBayarForm('Tunai / Kasir');
+    const isBulanan = !firstKomp || firstKomp.kategori === "Bulanan";
+    const defaultPeriode = isBulanan
+      ? "November 2026"
+      : "TA 2026/2027 (Satu Kali Bayar)";
+    setFormMode("add");
+    setModalFilterTipe("Semua");
+    setSkemaBayar("belum");
+    setMetodeBayarForm("Tunai / Kasir");
     setFormTagihan({
       ...initialFormTagihan,
-      santri_id: selectedSantriId || santriList[0]?.id || '',
-      komponen_id: firstKomp?.id ? String(firstKomp.id) : '',
-      judul_tagihan: firstKomp ? `${firstKomp.nama_komponen} - ${defaultPeriode}` : '',
+      santri_id: selectedSantriId || santriList[0]?.id || "",
+      komponen_id: firstKomp?.id ? String(firstKomp.id) : "",
+      judul_tagihan: firstKomp
+        ? `${firstKomp.nama_komponen} - ${defaultPeriode}`
+        : "",
       periode_bulan: defaultPeriode,
-      total_tagihan: firstKomp ? String(parseFloat(firstKomp.nominal_default || 0)) : '',
-      sudah_dibayar: '0'
+      total_tagihan: firstKomp
+        ? String(parseFloat(firstKomp.nominal_default || 0))
+        : "",
+      sudah_dibayar: "0",
     });
     setIsModalOpen(true);
   };
@@ -770,64 +833,85 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   const openEditTagihan = (item) => {
     const tot = parseFloat(item.total_tagihan || 0);
     const dib = parseFloat(item.sudah_dibayar || 0);
-    setFormMode('edit');
-    setModalFilterTipe('Semua');
-    setSkemaBayar(dib >= tot && tot > 0 ? 'lunas' : dib > 0 ? 'cicil' : 'belum');
-    setMetodeBayarForm('Tunai / Kasir');
+    setFormMode("edit");
+    setModalFilterTipe("Semua");
+    setSkemaBayar(
+      dib >= tot && tot > 0 ? "lunas" : dib > 0 ? "cicil" : "belum",
+    );
+    setMetodeBayarForm("Tunai / Kasir");
     setFormTagihan({
       id: item.id,
       santri_id: item.santri_id || selectedSantriId,
-      komponen_id: item.komponen_id ? String(item.komponen_id) : '',
-      judul_tagihan: item.judul_tagihan || '',
+      komponen_id: item.komponen_id ? String(item.komponen_id) : "",
+      judul_tagihan: item.judul_tagihan || "",
       total_tagihan: String(tot),
       sudah_dibayar: String(dib),
-      periode_bulan: item.periode_bulan || 'November 2026',
-      jatuh_tempo: item.jatuh_tempo ? String(item.jatuh_tempo).slice(0, 10) : new Date().toISOString().slice(0, 10),
-      status: item.status || 'Belum Dibayar'
+      periode_bulan: item.periode_bulan || "November 2026",
+      jatuh_tempo: item.jatuh_tempo
+        ? String(item.jatuh_tempo).slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
+      status: item.status || "Belum Dibayar",
     });
     setIsModalOpen(true);
   };
 
   const handleSimpanTagihan = async (e) => {
     e.preventDefault();
-    if (!formTagihan.santri_id || !formTagihan.komponen_id || !formTagihan.total_tagihan) {
-      showError('Validasi Gagal', 'Santri, Komponen Biaya, dan Nominal wajib diisi');
+    if (
+      !formTagihan.santri_id ||
+      !formTagihan.komponen_id ||
+      !formTagihan.total_tagihan
+    ) {
+      showError(
+        "Validasi Gagal",
+        "Santri, Komponen Biaya, dan Nominal wajib diisi",
+      );
       return;
     }
 
-    const selKomp = (dataRekap.komponenBiaya || []).find((k) => String(k.id) === String(formTagihan.komponen_id));
-    const autoJudul = selKomp ? selKomp.nama_komponen : formTagihan.judul_tagihan;
+    const selKomp = (dataRekap.komponenBiaya || []).find(
+      (k) => String(k.id) === String(formTagihan.komponen_id),
+    );
+    const autoJudul = selKomp
+      ? selKomp.nama_komponen
+      : formTagihan.judul_tagihan;
 
     const totalNum = Math.max(0, parseFloat(formTagihan.total_tagihan) || 0);
     const dibayarNum =
-      skemaBayar === 'lunas'
+      skemaBayar === "lunas"
         ? totalNum
-        : skemaBayar === 'belum'
-        ? 0
-        : Math.min(totalNum, Math.max(0, parseFloat(formTagihan.sudah_dibayar) || 0));
+        : skemaBayar === "belum"
+          ? 0
+          : Math.min(
+              totalNum,
+              Math.max(0, parseFloat(formTagihan.sudah_dibayar) || 0),
+            );
 
     const payload = {
       ...formTagihan,
       judul_tagihan: autoJudul,
       total_tagihan: totalNum,
       sudah_dibayar: dibayarNum,
-      metode_pembayaran: metodeBayarForm
+      metode_pembayaran: metodeBayarForm,
     };
 
     try {
       setSubmitting(true);
-      if (formMode === 'add') {
-        await axios.post('/api/keuangan/admin/tagihan', payload);
-        toastSuccess('Berhasil!', 'Tagihan baru berhasil diterbitkan');
+      if (formMode === "add") {
+        await axios.post("/api/keuangan/admin/tagihan", payload);
+        toastSuccess("Berhasil!", "Tagihan baru berhasil diterbitkan");
       } else {
-        await axios.put(`/api/keuangan/admin/tagihan/${formTagihan.id}`, payload);
-        toastSuccess('Berhasil!', 'Data tagihan berhasil diperbarui');
+        await axios.put(
+          `/api/keuangan/admin/tagihan/${formTagihan.id}`,
+          payload,
+        );
+        toastSuccess("Berhasil!", "Data tagihan berhasil diperbarui");
       }
       setIsModalOpen(false);
       await fetchSantriTagihan(formTagihan.santri_id);
       await fetchRekap();
     } catch (err) {
-      showError('Gagal', err.response?.data?.message || err.message);
+      showError("Gagal", err.response?.data?.message || err.message);
     } finally {
       setSubmitting(false);
     }
@@ -836,212 +920,257 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
   const handleDeleteTagihan = (item) => {
     setDeletePinModal({
       isOpen: true,
-      mode: 'single',
+      mode: "single",
       targetItem: item,
-      scope: 'belum_dibayar',
-      pin: '',
+      scope: "belum_dibayar",
+      pin: "",
       showPin: false,
-      error: '',
-      submitting: false
+      error: "",
+      submitting: false,
     });
   };
 
   const handleOpenDeleteAllModal = () => {
     setDeletePinModal({
       isOpen: true,
-      mode: 'all',
+      mode: "all",
       targetItem: null,
-      scope: 'belum_dibayar',
-      pin: '',
+      scope: "belum_dibayar",
+      pin: "",
       showPin: false,
-      error: '',
-      submitting: false
+      error: "",
+      submitting: false,
     });
   };
 
   const handleOpenCancelTransaksiModal = (trx) => {
     setDeletePinModal({
       isOpen: true,
-      mode: 'transaksi',
+      mode: "transaksi",
       targetItem: trx,
-      scope: 'belum_dibayar',
-      pin: '',
+      scope: "belum_dibayar",
+      pin: "",
       showPin: false,
-      error: '',
-      submitting: false
+      error: "",
+      submitting: false,
     });
   };
 
   const handleConfirmDeleteWithPin = async (e) => {
     e?.preventDefault();
-    const cleanPin = String(deletePinModal.pin || '').trim();
+    const cleanPin = String(deletePinModal.pin || "").trim();
     if (cleanPin.length < 4) {
       setDeletePinModal((prev) => ({
         ...prev,
-        error: 'Masukkan minimal 4 digit PIN keamanan terlebih dahulu.'
+        error: "Masukkan minimal 4 digit PIN keamanan terlebih dahulu.",
       }));
       return;
     }
 
-    setDeletePinModal((prev) => ({ ...prev, submitting: true, error: '' }));
+    setDeletePinModal((prev) => ({ ...prev, submitting: true, error: "" }));
     try {
       let res;
-      if (deletePinModal.mode === 'transaksi') {
-        res = await axios.delete(`/api/keuangan/admin/transaksi-tunai/${deletePinModal.targetItem.id}`, {
-          data: { pin: cleanPin, require_pin: true },
-          headers: { 'X-Delete-Pin': cleanPin }
-        });
+      if (deletePinModal.mode === "transaksi") {
+        res = await axios.delete(
+          `/api/keuangan/admin/transaksi-tunai/${deletePinModal.targetItem.id}`,
+          {
+            data: { pin: cleanPin, require_pin: true },
+            headers: { "X-Delete-Pin": cleanPin },
+          },
+        );
         if (detailTrxModal.trx?.id === deletePinModal.targetItem.id) {
-          setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] });
+          setDetailTrxModal({
+            isOpen: false,
+            loading: false,
+            trx: null,
+            items: [],
+          });
         }
-      } else if (deletePinModal.mode === 'single') {
-        res = await axios.delete(`/api/keuangan/admin/tagihan/${deletePinModal.targetItem.id}`, {
-          data: { pin: cleanPin },
-          headers: { 'X-Delete-Pin': cleanPin }
-        });
+      } else if (deletePinModal.mode === "single") {
+        res = await axios.delete(
+          `/api/keuangan/admin/tagihan/${deletePinModal.targetItem.id}`,
+          {
+            data: { pin: cleanPin },
+            headers: { "X-Delete-Pin": cleanPin },
+          },
+        );
       } else {
         const payload = {
           pin: cleanPin,
-          scope: deletePinModal.scope
+          scope: deletePinModal.scope,
         };
-        if (deletePinModal.scope === 'filter') {
+        if (deletePinModal.scope === "filter") {
           payload.ids = filteredSemuaTagihan.map((t) => t.id);
         }
-        res = await axios.post('/api/keuangan/admin/tagihan/hapus-semua', payload);
+        res = await axios.post(
+          "/api/keuangan/admin/tagihan/hapus-semua",
+          payload,
+        );
       }
 
       setDeletePinModal({
         isOpen: false,
-        mode: 'single',
+        mode: "single",
         targetItem: null,
-        scope: 'belum_dibayar',
-        pin: '',
+        scope: "belum_dibayar",
+        pin: "",
         showPin: false,
-        error: '',
-        submitting: false
+        error: "",
+        submitting: false,
       });
-      toastSuccess(res?.data?.message || (deletePinModal.mode === 'transaksi' ? 'Transaksi berhasil dibatalkan' : 'Tagihan berhasil dihapus'));
+      toastSuccess(
+        res?.data?.message ||
+          (deletePinModal.mode === "transaksi"
+            ? "Transaksi berhasil dibatalkan"
+            : "Tagihan berhasil dihapus"),
+      );
       if (selectedSantriId) await fetchSantriTagihan(selectedSantriId);
       await fetchRekap();
     } catch (err) {
       setDeletePinModal((prev) => ({
         ...prev,
-        pin: '',
+        pin: "",
         submitting: false,
-        error: err.response?.data?.message || err.message || 'Gagal memproses pembatalan/penghapusan'
+        error:
+          err.response?.data?.message ||
+          err.message ||
+          "Gagal memproses pembatalan/penghapusan",
       }));
     }
   };
 
   const handleSavePinSettings = async (e) => {
     e?.preventDefault();
-    const pinLama = String(pinSettingsModal.pin_lama || '').trim();
-    const pinBaru = String(pinSettingsModal.pin_baru || '').trim();
-    const konfirmasi = String(pinSettingsModal.konfirmasi_pin || '').trim();
+    const pinLama = String(pinSettingsModal.pin_lama || "").trim();
+    const pinBaru = String(pinSettingsModal.pin_baru || "").trim();
+    const konfirmasi = String(pinSettingsModal.konfirmasi_pin || "").trim();
 
     if (!pinLama) {
-      setPinSettingsModal((prev) => ({ ...prev, error: 'PIN saat ini wajib diisi.' }));
+      setPinSettingsModal((prev) => ({
+        ...prev,
+        error: "PIN saat ini wajib diisi.",
+      }));
       return;
     }
     if (!/^\d{4,8}$/.test(pinBaru)) {
-      setPinSettingsModal((prev) => ({ ...prev, error: 'PIN baru harus 4 sampai 8 digit angka.' }));
+      setPinSettingsModal((prev) => ({
+        ...prev,
+        error: "PIN baru harus 4 sampai 8 digit angka.",
+      }));
       return;
     }
     if (pinBaru !== konfirmasi) {
-      setPinSettingsModal((prev) => ({ ...prev, error: 'Konfirmasi PIN baru tidak sama.' }));
+      setPinSettingsModal((prev) => ({
+        ...prev,
+        error: "Konfirmasi PIN baru tidak sama.",
+      }));
       return;
     }
 
-    setPinSettingsModal((prev) => ({ ...prev, saving: true, error: '' }));
+    setPinSettingsModal((prev) => ({ ...prev, saving: true, error: "" }));
     try {
-      await axios.post('/api/keuangan/admin/pin-hapus', {
+      await axios.post("/api/keuangan/admin/pin-hapus", {
         pin_lama: pinLama,
-        pin_baru: pinBaru
+        pin_baru: pinBaru,
       });
       setPinStatus({ has_custom_pin: true });
       setPinSettingsModal({
         isOpen: false,
-        pin_lama: '',
-        pin_baru: '',
-        konfirmasi_pin: '',
+        pin_lama: "",
+        pin_baru: "",
+        konfirmasi_pin: "",
         showPin: false,
-        error: '',
-        saving: false
+        error: "",
+        saving: false,
       });
-      toastSuccess('PIN keamanan hapus tagihan berhasil disimpan');
+      toastSuccess("PIN keamanan hapus tagihan berhasil disimpan");
     } catch (err) {
       setPinSettingsModal((prev) => ({
         ...prev,
         saving: false,
-        error: err.response?.data?.message || err.message || 'Gagal menyimpan PIN'
+        error:
+          err.response?.data?.message || err.message || "Gagal menyimpan PIN",
       }));
     }
   };
 
   // Rincian Awal Masuk & Komponen Biaya Handlers
   const resolveKelompokKomponen = (k = {}) => {
-    if (k.kelompok_komponen && String(k.kelompok_komponen).trim()) return String(k.kelompok_komponen).trim();
-    if (k.kategori === 'Bulanan') return 'SPP Rutin (Bulanan)';
-    const low = String(k.nama_komponen || '').toLowerCase();
-    if (low.includes('adm sekolah')) return 'Adm Sekolah';
-    if (low.includes('adm pesantren')) return 'Adm Pesantren';
-    return 'Biaya Masuk';
+    if (k.kelompok_komponen && String(k.kelompok_komponen).trim())
+      return String(k.kelompok_komponen).trim();
+    if (k.kategori === "Bulanan") return "SPP Rutin (Bulanan)";
+    const low = String(k.nama_komponen || "").toLowerCase();
+    if (low.includes("adm sekolah")) return "Adm Sekolah";
+    if (low.includes("adm pesantren")) return "Adm Pesantren";
+    return "Biaya Masuk";
   };
 
   const resolveJenjangKomponen = (k = {}) => {
-    const raw = String(k.jenjang || '').trim();
+    const raw = String(k.jenjang || "").trim();
     if (raw) {
       const low = raw.toLowerCase();
-      if (low === 'smp') return 'SMP';
-      if (low === 'sma') return 'SMA';
-      if (low === 'smk') return 'SMK';
-      if (low === 'kuliah') return 'Kuliah';
-      if (low === 'semua') return 'Semua';
+      if (low === "smp") return "SMP";
+      if (low === "sma") return "SMA";
+      if (low === "smk") return "SMK";
+      if (low === "kuliah") return "Kuliah";
+      if (low === "semua") return "Semua";
     }
-    const namaLow = String(k.nama_komponen || '').toLowerCase();
-    if (namaLow.includes('smp')) return 'SMP';
-    if (namaLow.includes('sma')) return 'SMA';
-    if (namaLow.includes('smk')) return 'SMK';
-    if (namaLow.includes('kuliah') || namaLow.includes('mahasiswa')) return 'Kuliah';
-    return 'Semua';
+    const namaLow = String(k.nama_komponen || "").toLowerCase();
+    if (namaLow.includes("smp")) return "SMP";
+    if (namaLow.includes("sma")) return "SMA";
+    if (namaLow.includes("smk")) return "SMK";
+    if (namaLow.includes("kuliah") || namaLow.includes("mahasiswa"))
+      return "Kuliah";
+    return "Semua";
   };
 
   const resetFormKomponen = (defaultJenjang) => {
     setEditingKompId(null);
     setFormKomponen({
-      kelompok_komponen: 'Adm Sekolah',
-      jenjang: defaultJenjang || rincianBiayaTab || 'Semua',
-      nama_komponen: '',
-      kategori: 'Biaya Masuk',
-      nominal_default: '',
-      deskripsi: ''
+      kelompok_komponen: "Adm Sekolah",
+      jenjang: defaultJenjang || rincianBiayaTab || "Semua",
+      nama_komponen: "",
+      kategori: "Biaya Masuk",
+      nominal_default: "",
+      deskripsi: "",
     });
   };
 
   const handleSimpanKomponen = async (e) => {
     e.preventDefault();
-    if (!formKomponen.nama_komponen.trim() || formKomponen.nominal_default === '') return;
+    if (
+      !formKomponen.nama_komponen.trim() ||
+      formKomponen.nominal_default === ""
+    )
+      return;
     try {
       setSavingKomp(true);
       const payload = {
         ...formKomponen,
-        kelompok_komponen: (formKomponen.kelompok_komponen || '').trim() || (formKomponen.kategori === 'Bulanan' ? 'SPP Rutin (Bulanan)' : 'Biaya Masuk'),
-        jenjang: formKomponen.jenjang || 'Semua',
+        kelompok_komponen:
+          (formKomponen.kelompok_komponen || "").trim() ||
+          (formKomponen.kategori === "Bulanan"
+            ? "SPP Rutin (Bulanan)"
+            : "Biaya Masuk"),
+        jenjang: formKomponen.jenjang || "Semua",
         nama_komponen: formKomponen.nama_komponen.trim(),
         nominal_default: parseFloat(formKomponen.nominal_default) || 0,
-        deskripsi: (formKomponen.deskripsi || '').trim()
+        deskripsi: (formKomponen.deskripsi || "").trim(),
       };
       if (editingKompId) {
-        await axios.put(`/api/keuangan/admin/komponen/${editingKompId}`, payload);
-        toastSuccess('Berhasil!', 'Komponen biaya diperbarui di database');
+        await axios.put(
+          `/api/keuangan/admin/komponen/${editingKompId}`,
+          payload,
+        );
+        toastSuccess("Berhasil!", "Komponen biaya diperbarui di database");
       } else {
-        await axios.post('/api/keuangan/admin/komponen', payload);
-        toastSuccess('Berhasil!', 'Komponen biaya ditambahkan ke database');
+        await axios.post("/api/keuangan/admin/komponen", payload);
+        toastSuccess("Berhasil!", "Komponen biaya ditambahkan ke database");
       }
       resetFormKomponen(rincianBiayaTab);
       await fetchRekap();
     } catch (err) {
-      showError('Gagal', err.response?.data?.message || err.message);
+      showError("Gagal", err.response?.data?.message || err.message);
     } finally {
       setSavingKomp(false);
     }
@@ -1049,64 +1178,73 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
   const handleDeleteKomponen = async (k) => {
     const ok = await showConfirm(
-      'Hapus Pos Biaya?',
+      "Hapus Pos Biaya?",
       `Hapus pos "${k.nama_komponen}" dari database?`,
-      'Ya, Hapus'
+      "Ya, Hapus",
     );
     if (!ok) return;
     try {
       await axios.delete(`/api/keuangan/admin/komponen/${k.id}`);
       if (editingKompId === k.id) resetFormKomponen(rincianBiayaTab);
-      toastSuccess('Dihapus', 'Pos biaya dihapus');
+      toastSuccess("Dihapus", "Pos biaya dihapus");
       await fetchRekap();
     } catch (err) {
-      showError('Gagal', err.message);
+      showError("Gagal", err.message);
     }
   };
 
   // Filter santri untuk autocomplete search bar
   const filteredSantriDropdown = santriList.filter((s) => {
-    if (filterSekolahKasir !== 'Semua') {
+    if (filterSekolahKasir !== "Semua") {
       if (!isSantriMatchJenjang(s, filterSekolahKasir)) return false;
     }
     if (!santriSearchText.trim()) return true;
     const q = santriSearchText.toLowerCase();
     return (
-      (s.nama_santri || '').toLowerCase().includes(q) ||
-      (s.nis || '').toLowerCase().includes(q) ||
-      (s.nama_asrama || '').toLowerCase().includes(q) ||
-      (s.nama_sekolah || '').toLowerCase().includes(q) ||
-      (s.tingkat_sekolah || '').toLowerCase().includes(q)
+      (s.nama_santri || "").toLowerCase().includes(q) ||
+      (s.nis || "").toLowerCase().includes(q) ||
+      (s.nama_asrama || "").toLowerCase().includes(q) ||
+      (s.nama_sekolah || "").toLowerCase().includes(q) ||
+      (s.tingkat_sekolah || "").toLowerCase().includes(q)
     );
   });
 
   const activeSantriObj =
-    santriList.find((s) => String(s.id) === String(selectedSantriId)) || santriProfile || {};
+    santriList.find((s) => String(s.id) === String(selectedSantriId)) ||
+    santriProfile ||
+    {};
   const totalUnpaidCount = tagihanBulanan.length + tagihanBebas.length;
 
   const filteredSemuaTagihan = (dataRekap.semuaTagihan || []).filter((t) => {
     if (!rekapSearch.trim()) return true;
     const q = rekapSearch.toLowerCase();
     return (
-      (t.nama_santri || '').toLowerCase().includes(q) ||
-      (t.nis || '').toLowerCase().includes(q) ||
-      (t.judul_tagihan || '').toLowerCase().includes(q) ||
-      (t.kode_tagihan || '').toLowerCase().includes(q)
+      (t.nama_santri || "").toLowerCase().includes(q) ||
+      (t.nis || "").toLowerCase().includes(q) ||
+      (t.judul_tagihan || "").toLowerCase().includes(q) ||
+      (t.kode_tagihan || "").toLowerCase().includes(q)
     );
   });
 
   return (
-    <div style={{ paddingBottom: selectedIds.length > 0 ? '96px' : '24px' }}>
+    <div style={{ paddingBottom: selectedIds.length > 0 ? "96px" : "24px" }}>
       {/* 1. TITLE STRIP */}
       <div className="page-title-strip">
         <div className="page-title-left">
-          <CreditCard size={22} className="page-title-icon" style={{ color: '#0284c7' }} />
+          <CreditCard
+            size={22}
+            className="page-title-icon"
+            style={{ color: "#0284c7" }}
+          />
           <div>
             <h2>Keuangan & Tagihan Santri</h2>
-            <p>Kasir pembayaran SPP bulanan, tagihan bebas, auto-generate tagihan rutin, dan riwayat transaksi</p>
+            <p>
+              Kasir pembayaran SPP bulanan, tagihan bebas, auto-generate tagihan
+              rutin, dan riwayat transaksi
+            </p>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <button
             type="button"
             className="btn btn-outline"
@@ -1115,23 +1253,29 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               fetchRekap();
             }}
           >
-            <RotateCw size={13} className={loadingRekap || loadingSantriBill ? 'animate-spin' : ''} /> Refresh
+            <RotateCw
+              size={13}
+              className={
+                loadingRekap || loadingSantriBill ? "animate-spin" : ""
+              }
+            />{" "}
+            Refresh
           </button>
           <button
             type="button"
             className="btn"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: '#059669',
-              color: '#ffffff',
-              border: 'none',
-              padding: '6px 14px',
-              borderRadius: '6px',
-              fontSize: '0.8rem',
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              background: "#059669",
+              color: "#ffffff",
+              border: "none",
+              padding: "6px 14px",
+              borderRadius: "6px",
+              fontSize: "0.8rem",
               fontWeight: 700,
-              cursor: 'pointer'
+              cursor: "pointer",
             }}
             onClick={openGenerateModal}
           >
@@ -1141,38 +1285,17 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
             type="button"
             className="btn"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: '#f8fafc',
-              color: '#0369a1',
-              border: '1px solid #7dd3fc',
-              padding: '6px 14px',
-              borderRadius: '6px',
-              fontSize: '0.8rem',
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              background: "#ecfdf5",
+              color: "#065f46",
+              border: "1px solid #6ee7b7",
+              padding: "6px 14px",
+              borderRadius: "6px",
+              fontSize: "0.8rem",
               fontWeight: 700,
-              cursor: 'pointer'
-            }}
-            onClick={() => setIsSiklusModalOpen(true)}
-            title="Atur Tanggal Terbit Tagihan & Batas Jatuh Tempo SPP"
-          >
-            <Calendar size={14} /> Siklus & Jatuh Tempo SPP
-          </button>
-          <button
-            type="button"
-            className="btn"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: '#ecfdf5',
-              color: '#065f46',
-              border: '1px solid #6ee7b7',
-              padding: '6px 14px',
-              borderRadius: '6px',
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              cursor: 'pointer'
+              cursor: "pointer",
             }}
             onClick={() => setIsRincianBiayaModalOpen(true)}
             title="Kelola Rincian Awal Masuk 2026/2027 & Komponen Biaya"
@@ -1185,15 +1308,15 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       {/* 2. TAB FILTER BAR */}
       <div className="tab-filter-bar">
         <button
-          className={`tab-btn ${viewMode === 'kasir' ? 'active' : ''}`}
-          onClick={() => setViewMode('kasir')}
+          className={`tab-btn ${viewMode === "kasir" ? "active" : ""}`}
+          onClick={() => setViewMode("kasir")}
         >
           <CreditCard size={14} /> Pembayaran
         </button>
         <button
-          className={`tab-btn ${viewMode === 'rekap' ? 'active' : ''}`}
+          className={`tab-btn ${viewMode === "rekap" ? "active" : ""}`}
           onClick={() => {
-            setViewMode('rekap');
+            setViewMode("rekap");
             fetchRekap();
           }}
         >
@@ -1209,44 +1332,55 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
           <div
             className="modal-card"
             style={{
-              maxWidth: '660px',
-              width: '100%',
-              maxHeight: '92vh',
-              overflowY: 'auto',
+              maxWidth: "660px",
+              width: "100%",
+              maxHeight: "92vh",
+              overflowY: "auto",
               padding: 0,
-              border: '1px solid #cbd5e1'
+              border: "1px solid #cbd5e1",
             }}
           >
             {/* Header Modal Gradient */}
             <div
               style={{
-                padding: '20px 24px',
-                background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                color: '#ffffff',
-                borderTopLeftRadius: '12px',
-                borderTopRightRadius: '12px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between'
+                padding: "20px 24px",
+                background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                color: "#ffffff",
+                borderTopLeftRadius: "12px",
+                borderTopRightRadius: "12px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div
+                style={{ display: "flex", alignItems: "center", gap: "12px" }}
+              >
                 <div
                   style={{
-                    background: 'rgba(255, 255, 255, 0.2)',
-                    borderRadius: '10px',
-                    padding: '8px',
-                    display: 'flex'
+                    background: "rgba(255, 255, 255, 0.2)",
+                    borderRadius: "10px",
+                    padding: "8px",
+                    display: "flex",
                   }}
                 >
                   <RotateCw size={22} color="#ffffff" />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+                  <h3
+                    style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800 }}
+                  >
                     Generate Tagihan
                   </h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#e0f2fe' }}>
-                    Terbitkan tagihan SPP serentak tanpa perlu input satu per satu
+                  <p
+                    style={{
+                      margin: "2px 0 0",
+                      fontSize: "0.8rem",
+                      color: "#e0f2fe",
+                    }}
+                  >
+                    Terbitkan tagihan SPP serentak tanpa perlu input satu per
+                    satu
                   </p>
                 </div>
               </div>
@@ -1254,16 +1388,16 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 type="button"
                 onClick={() => setIsGenerateModalOpen(false)}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.2)',
-                  border: 'none',
-                  color: '#ffffff',
-                  borderRadius: '8px',
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer'
+                  background: "rgba(255, 255, 255, 0.2)",
+                  border: "none",
+                  color: "#ffffff",
+                  borderRadius: "8px",
+                  width: "32px",
+                  height: "32px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
                 }}
                 title="Tutup Modal"
               >
@@ -1271,318 +1405,673 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               </button>
             </div>
 
-          <form onSubmit={handleSubmitAutoGenerate} style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {/* 1. Pilih Pos Biaya */}
-            <div>
-              <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
-                <span>1. Pos & Tarif Pembayaran <span style={{ color: '#ef4444' }}>*</span></span>
-                <button
-                  type="button"
-                  onClick={() => setIsRincianBiayaModalOpen(true)}
-                  style={{ background: 'none', border: 'none', color: '#0284c7', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+            <form
+              onSubmit={handleSubmitAutoGenerate}
+              style={{
+                padding: "24px 28px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "20px",
+              }}
+            >
+              {/* 1. Pilih Pos Biaya */}
+              <div>
+                <label
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: "0.82rem",
+                    fontWeight: 800,
+                    color: "#1e293b",
+                    marginBottom: "8px",
+                  }}
                 >
-                  + Kelola Tarif
-                </button>
-              </label>
-              <SearchableSelect
-                options={(dataRekap.komponenBiaya || []).map((k) => {
-                  const jenj = resolveJenjangKomponen(k);
-                  return {
-                    value: String(k.id),
-                    label: k.nama_komponen,
-                    sublabel: `${resolveKelompokKomponen(k)}${jenj !== 'Semua' ? ` (${jenj})` : ''} • ${formatRupiah(k.nominal_default)} • ${k.kategori === 'Bulanan' ? 'Rutin Bulanan' : 'Satu Kali Bayar'}`
-                  };
-                })}
-                value={autoGenForm.komponen_id}
-                onChange={(val) => {
-                  const chosen = (dataRekap.komponenBiaya || []).find((k) => String(k.id) === String(val));
-                  const nextMode =
-                    chosen && chosen.kategori !== 'Bulanan'
-                      ? 'sekali_bayar'
-                      : autoGenForm.mode_generasi === 'sekali_bayar'
-                      ? 'looping'
-                      : autoGenForm.mode_generasi;
-                  setAutoGenForm({ ...autoGenForm, komponen_id: val, mode_generasi: nextMode });
-                }}
-                placeholder="-- Pilih Pos Biaya (misal: SPP Bulanan) --"
-              />
-            </div>
-
-            {/* 2. Pilihan Cepat / Preset Periode Ajaran */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
-                2. Periode Tagihan
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '14px' }}>
-                {[
-                  {
-                    id: 'preset_tahun',
-                    label: '1 Tahun Penuh',
-                    sub: 'Juli 2026 - Juni 2027',
-                    fn: () => setAutoGenForm({ ...autoGenForm, mode_generasi: 'looping', bulan_mulai: '7', tahun_mulai: '2026', bulan_selesai: '6', tahun_selesai: '2027' })
-                  },
-                  {
-                    id: 'preset_smt1',
-                    label: 'Semester Ganjil',
-                    sub: 'Juli - Des 2026',
-                    fn: () => setAutoGenForm({ ...autoGenForm, mode_generasi: 'looping', bulan_mulai: '7', tahun_mulai: '2026', bulan_selesai: '12', tahun_selesai: '2026' })
-                  },
-                  {
-                    id: 'preset_bln_ini',
-                    label: 'Bulan Ini Saja',
-                    sub: '1 Bulan Spesifik',
-                    fn: () => setAutoGenForm({ ...autoGenForm, mode_generasi: 'single', bulan_mulai: '11', tahun_mulai: '2026' })
-                  },
-                  {
-                    id: 'preset_sekali',
-                    label: 'Sekali Bayar',
-                    sub: '1× Tagihan (Bebas)',
-                    fn: () => setAutoGenForm({ ...autoGenForm, mode_generasi: 'sekali_bayar' })
-                  }
-                ].map((p) => {
-                  const isPresetActive =
-                    p.id === 'preset_sekali'
-                      ? autoGenForm.mode_generasi === 'sekali_bayar'
-                      : p.id === 'preset_bln_ini'
-                      ? autoGenForm.mode_generasi === 'single'
-                      : autoGenForm.mode_generasi === 'looping' &&
-                        (p.id === 'preset_tahun' ? autoGenForm.bulan_selesai === '6' && autoGenForm.tahun_selesai === '2027' : autoGenForm.bulan_selesai === '12');
-
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={p.fn}
-                      style={{
-                        padding: '10px 8px',
-                        borderRadius: '10px',
-                        border: isPresetActive ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                        background: isPresetActive ? '#f0f9ff' : '#ffffff',
-                        cursor: 'pointer',
-                        textAlign: 'center'
-                      }}
-                    >
-                      <div style={{ fontWeight: 800, fontSize: '0.8rem', color: isPresetActive ? '#0369a1' : '#1e293b' }}>
-                        {p.label}
-                      </div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '2px' }}>
-                        {p.sub}
-                      </div>
-                    </button>
-                  );
-                })}
+                  <span>
+                    1. Pos & Tarif Pembayaran{" "}
+                    <span style={{ color: "#ef4444" }}>*</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsRincianBiayaModalOpen(true)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "#0284c7",
+                      fontSize: "0.74rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      padding: 0,
+                    }}
+                  >
+                    + Kelola Tarif
+                  </button>
+                </label>
+                <SearchableSelect
+                  options={(dataRekap.komponenBiaya || []).map((k) => {
+                    const jenj = resolveJenjangKomponen(k);
+                    return {
+                      value: String(k.id),
+                      label: k.nama_komponen,
+                      sublabel: `${resolveKelompokKomponen(k)}${jenj !== "Semua" ? ` (${jenj})` : ""} • ${formatRupiah(k.nominal_default)} • ${k.kategori === "Bulanan" ? "Rutin Bulanan" : "Satu Kali Bayar"}`,
+                    };
+                  })}
+                  value={autoGenForm.komponen_id}
+                  onChange={(val) => {
+                    const chosen = (dataRekap.komponenBiaya || []).find(
+                      (k) => String(k.id) === String(val),
+                    );
+                    const nextMode =
+                      chosen && chosen.kategori !== "Bulanan"
+                        ? "sekali_bayar"
+                        : autoGenForm.mode_generasi === "sekali_bayar"
+                          ? "looping"
+                          : autoGenForm.mode_generasi;
+                    setAutoGenForm({
+                      ...autoGenForm,
+                      komponen_id: val,
+                      mode_generasi: nextMode,
+                    });
+                  }}
+                  placeholder="-- Pilih Pos Biaya (misal: SPP Bulanan) --"
+                />
               </div>
 
-              {/* Input Rentang Sederhana & Kompak */}
-              <div
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '12px',
-                  padding: '14px 16px'
-                }}
-              >
-                {autoGenForm.mode_generasi === 'sekali_bayar' ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '10px', alignItems: 'end' }}>
-                    <div>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '4px' }}>
-                        Label Periode / Tahun Ajaran
-                      </label>
-                      <input
-                        type="text"
-                        value={autoGenForm.periode_label}
-                        onChange={(e) => setAutoGenForm({ ...autoGenForm, periode_label: e.target.value })}
-                        placeholder="Contoh: TA 2026/2027"
-                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 700, background: '#fff', boxSizing: 'border-box' }}
-                      />
+              {/* 2. Pilihan Cepat / Preset Periode Ajaran */}
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: "0.82rem",
+                    fontWeight: 800,
+                    color: "#1e293b",
+                    marginBottom: "8px",
+                  }}
+                >
+                  2. Periode Tagihan
+                </label>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(4, 1fr)",
+                    gap: "8px",
+                    marginBottom: "14px",
+                  }}
+                >
+                  {[
+                    {
+                      id: "preset_tahun",
+                      label: "1 Tahun Penuh",
+                      sub: "Juli 2026 - Juni 2027",
+                      fn: () =>
+                        setAutoGenForm({
+                          ...autoGenForm,
+                          mode_generasi: "looping",
+                          bulan_mulai: "7",
+                          tahun_mulai: "2026",
+                          bulan_selesai: "6",
+                          tahun_selesai: "2027",
+                        }),
+                    },
+                    {
+                      id: "preset_smt1",
+                      label: "Semester Ganjil",
+                      sub: "Juli - Des 2026",
+                      fn: () =>
+                        setAutoGenForm({
+                          ...autoGenForm,
+                          mode_generasi: "looping",
+                          bulan_mulai: "7",
+                          tahun_mulai: "2026",
+                          bulan_selesai: "12",
+                          tahun_selesai: "2026",
+                        }),
+                    },
+                    {
+                      id: "preset_bln_ini",
+                      label: "Bulan Ini Saja",
+                      sub: "1 Bulan Spesifik",
+                      fn: () =>
+                        setAutoGenForm({
+                          ...autoGenForm,
+                          mode_generasi: "single",
+                          bulan_mulai: "11",
+                          tahun_mulai: "2026",
+                        }),
+                    },
+                    {
+                      id: "preset_sekali",
+                      label: "Sekali Bayar",
+                      sub: "1× Tagihan (Bebas)",
+                      fn: () =>
+                        setAutoGenForm({
+                          ...autoGenForm,
+                          mode_generasi: "sekali_bayar",
+                        }),
+                    },
+                  ].map((p) => {
+                    const isPresetActive =
+                      p.id === "preset_sekali"
+                        ? autoGenForm.mode_generasi === "sekali_bayar"
+                        : p.id === "preset_bln_ini"
+                          ? autoGenForm.mode_generasi === "single"
+                          : autoGenForm.mode_generasi === "looping" &&
+                            (p.id === "preset_tahun"
+                              ? autoGenForm.bulan_selesai === "6" &&
+                                autoGenForm.tahun_selesai === "2027"
+                              : autoGenForm.bulan_selesai === "12");
+
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={p.fn}
+                        style={{
+                          padding: "10px 8px",
+                          borderRadius: "10px",
+                          border: isPresetActive
+                            ? "2px solid #0284c7"
+                            : "1px solid #cbd5e1",
+                          background: isPresetActive ? "#f0f9ff" : "#ffffff",
+                          cursor: "pointer",
+                          textAlign: "center",
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontWeight: 800,
+                            fontSize: "0.8rem",
+                            color: isPresetActive ? "#0369a1" : "#1e293b",
+                          }}
+                        >
+                          {p.label}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "0.7rem",
+                            color: "#64748b",
+                            marginTop: "2px",
+                          }}
+                        >
+                          {p.sub}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Input Rentang Sederhana & Kompak */}
+                <div
+                  style={{
+                    background: "#f8fafc",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "12px",
+                    padding: "14px 16px",
+                  }}
+                >
+                  {autoGenForm.mode_generasi === "sekali_bayar" ? (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1.3fr 1fr",
+                        gap: "10px",
+                        alignItems: "end",
+                      }}
+                    >
+                      <div>
+                        <label
+                          style={{
+                            fontSize: "0.72rem",
+                            fontWeight: 700,
+                            color: "#64748b",
+                            display: "block",
+                            marginBottom: "4px",
+                          }}
+                        >
+                          Label Periode / Tahun Ajaran
+                        </label>
+                        <input
+                          type="text"
+                          value={autoGenForm.periode_label}
+                          onChange={(e) =>
+                            setAutoGenForm({
+                              ...autoGenForm,
+                              periode_label: e.target.value,
+                            })
+                          }
+                          placeholder="Contoh: TA 2026/2027"
+                          style={{
+                            width: "100%",
+                            padding: "8px 10px",
+                            borderRadius: "6px",
+                            border: "1px solid #cbd5e1",
+                            fontSize: "0.8rem",
+                            fontWeight: 700,
+                            background: "#fff",
+                            boxSizing: "border-box",
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label
+                          style={{
+                            fontSize: "0.72rem",
+                            fontWeight: 700,
+                            color: "#64748b",
+                            display: "block",
+                            marginBottom: "4px",
+                          }}
+                        >
+                          Jatuh Tempo (Opsional)
+                        </label>
+                        <input
+                          type="date"
+                          value={autoGenForm.jatuh_tempo_sekali}
+                          onChange={(e) =>
+                            setAutoGenForm({
+                              ...autoGenForm,
+                              jatuh_tempo_sekali: e.target.value,
+                            })
+                          }
+                          style={{
+                            width: "100%",
+                            padding: "8px 10px",
+                            borderRadius: "6px",
+                            border: "1px solid #cbd5e1",
+                            fontSize: "0.8rem",
+                            fontWeight: 600,
+                            background: "#fff",
+                            boxSizing: "border-box",
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '4px' }}>
-                        Jatuh Tempo (Opsional)
-                      </label>
-                      <input
-                        type="date"
-                        value={autoGenForm.jatuh_tempo_sekali}
-                        onChange={(e) => setAutoGenForm({ ...autoGenForm, jatuh_tempo_sekali: e.target.value })}
-                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600, background: '#fff', boxSizing: 'border-box' }}
-                      />
+                  ) : autoGenForm.mode_generasi === "looping" ? (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr auto 1fr",
+                        gap: "8px",
+                        alignItems: "center",
+                      }}
+                    >
+                      <div>
+                        <label
+                          style={{
+                            fontSize: "0.72rem",
+                            fontWeight: 700,
+                            color: "#64748b",
+                            display: "block",
+                            marginBottom: "4px",
+                          }}
+                        >
+                          Mulai Dari
+                        </label>
+                        <div style={{ display: "flex", gap: "6px" }}>
+                          <select
+                            value={autoGenForm.bulan_mulai}
+                            onChange={(e) =>
+                              setAutoGenForm({
+                                ...autoGenForm,
+                                bulan_mulai: e.target.value,
+                              })
+                            }
+                            style={{
+                              flex: 1,
+                              padding: "8px 10px",
+                              borderRadius: "6px",
+                              border: "1px solid #cbd5e1",
+                              fontSize: "0.8rem",
+                              fontWeight: 600,
+                              background: "#fff",
+                            }}
+                          >
+                            {Object.entries(NAMA_BULAN_MAP).map(
+                              ([num, nama]) => (
+                                <option key={num} value={num}>
+                                  {nama}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                          <input
+                            type="number"
+                            value={autoGenForm.tahun_mulai}
+                            onChange={(e) =>
+                              setAutoGenForm({
+                                ...autoGenForm,
+                                tahun_mulai: e.target.value,
+                              })
+                            }
+                            style={{
+                              width: "68px",
+                              padding: "8px",
+                              borderRadius: "6px",
+                              border: "1px solid #cbd5e1",
+                              fontSize: "0.8rem",
+                              fontWeight: 600,
+                              background: "#fff",
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <span
+                        style={{
+                          fontSize: "1rem",
+                          color: "#94a3b8",
+                          fontWeight: 800,
+                          paddingTop: "16px",
+                        }}
+                      >
+                        ➔
+                      </span>
+
+                      <div>
+                        <label
+                          style={{
+                            fontSize: "0.72rem",
+                            fontWeight: 700,
+                            color: "#64748b",
+                            display: "block",
+                            marginBottom: "4px",
+                          }}
+                        >
+                          Sampai Dengan
+                        </label>
+                        <div style={{ display: "flex", gap: "6px" }}>
+                          <select
+                            value={autoGenForm.bulan_selesai}
+                            onChange={(e) =>
+                              setAutoGenForm({
+                                ...autoGenForm,
+                                bulan_selesai: e.target.value,
+                              })
+                            }
+                            style={{
+                              flex: 1,
+                              padding: "8px 10px",
+                              borderRadius: "6px",
+                              border: "1px solid #cbd5e1",
+                              fontSize: "0.8rem",
+                              fontWeight: 600,
+                              background: "#fff",
+                            }}
+                          >
+                            {Object.entries(NAMA_BULAN_MAP).map(
+                              ([num, nama]) => (
+                                <option key={num} value={num}>
+                                  {nama}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                          <input
+                            type="number"
+                            value={autoGenForm.tahun_selesai}
+                            onChange={(e) =>
+                              setAutoGenForm({
+                                ...autoGenForm,
+                                tahun_selesai: e.target.value,
+                              })
+                            }
+                            style={{
+                              width: "68px",
+                              padding: "8px",
+                              borderRadius: "6px",
+                              border: "1px solid #cbd5e1",
+                              fontSize: "0.8rem",
+                              fontWeight: 600,
+                              background: "#fff",
+                            }}
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ) : autoGenForm.mode_generasi === 'looping' ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '8px', alignItems: 'center' }}>
+                  ) : (
                     <div>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '4px' }}>
-                        Mulai Dari
+                      <label
+                        style={{
+                          fontSize: "0.72rem",
+                          fontWeight: 700,
+                          color: "#64748b",
+                          display: "block",
+                          marginBottom: "4px",
+                        }}
+                      >
+                        Bulan & Tahun Tagihan
                       </label>
-                      <div style={{ display: 'flex', gap: '6px' }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "8px",
+                          maxWidth: "320px",
+                        }}
+                      >
                         <select
                           value={autoGenForm.bulan_mulai}
-                          onChange={(e) => setAutoGenForm({ ...autoGenForm, bulan_mulai: e.target.value })}
-                          style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600, background: '#fff' }}
+                          onChange={(e) =>
+                            setAutoGenForm({
+                              ...autoGenForm,
+                              bulan_mulai: e.target.value,
+                            })
+                          }
+                          style={{
+                            flex: 1,
+                            padding: "8px 10px",
+                            borderRadius: "6px",
+                            border: "1px solid #cbd5e1",
+                            fontSize: "0.8rem",
+                            fontWeight: 600,
+                            background: "#fff",
+                          }}
                         >
                           {Object.entries(NAMA_BULAN_MAP).map(([num, nama]) => (
-                            <option key={num} value={num}>{nama}</option>
+                            <option key={num} value={num}>
+                              {nama}
+                            </option>
                           ))}
                         </select>
                         <input
                           type="number"
                           value={autoGenForm.tahun_mulai}
-                          onChange={(e) => setAutoGenForm({ ...autoGenForm, tahun_mulai: e.target.value })}
-                          style={{ width: '68px', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600, background: '#fff' }}
+                          onChange={(e) =>
+                            setAutoGenForm({
+                              ...autoGenForm,
+                              tahun_mulai: e.target.value,
+                            })
+                          }
+                          style={{
+                            width: "80px",
+                            padding: "8px",
+                            borderRadius: "6px",
+                            border: "1px solid #cbd5e1",
+                            fontSize: "0.8rem",
+                            fontWeight: 600,
+                            background: "#fff",
+                          }}
                         />
                       </div>
                     </div>
+                  )}
 
-                    <span style={{ fontSize: '1rem', color: '#94a3b8', fontWeight: 800, paddingTop: '16px' }}>➔</span>
-
-                    <div>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '4px' }}>
-                        Sampai Dengan
-                      </label>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <select
-                          value={autoGenForm.bulan_selesai}
-                          onChange={(e) => setAutoGenForm({ ...autoGenForm, bulan_selesai: e.target.value })}
-                          style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600, background: '#fff' }}
-                        >
-                          {Object.entries(NAMA_BULAN_MAP).map(([num, nama]) => (
-                            <option key={num} value={num}>{nama}</option>
-                          ))}
-                        </select>
-                        <input
-                          type="number"
-                          value={autoGenForm.tahun_selesai}
-                          onChange={(e) => setAutoGenForm({ ...autoGenForm, tahun_selesai: e.target.value })}
-                          style={{ width: '68px', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600, background: '#fff' }}
-                        />
-                      </div>
-                    </div>
+                  <div
+                    style={{
+                      fontSize: "0.72rem",
+                      color: "#0369a1",
+                      marginTop: "10px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "5px",
+                    }}
+                  >
+                    <span>🛡️</span>
+                    <span>
+                      <strong>Aman anti-duplikat:</strong> Tagihan yang sudah
+                      ada pada santri tidak akan dibuat ganda.
+                    </span>
                   </div>
-                ) : (
-                  <div>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '4px' }}>
-                      Bulan & Tahun Tagihan
-                    </label>
-                    <div style={{ display: 'flex', gap: '8px', maxWidth: '320px' }}>
-                      <select
-                        value={autoGenForm.bulan_mulai}
-                        onChange={(e) => setAutoGenForm({ ...autoGenForm, bulan_mulai: e.target.value })}
-                        style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600, background: '#fff' }}
-                      >
-                        {Object.entries(NAMA_BULAN_MAP).map(([num, nama]) => (
-                          <option key={num} value={num}>{nama}</option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        value={autoGenForm.tahun_mulai}
-                        onChange={(e) => setAutoGenForm({ ...autoGenForm, tahun_mulai: e.target.value })}
-                        style={{ width: '80px', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600, background: '#fff' }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div style={{ fontSize: '0.72rem', color: '#0369a1', marginTop: '10px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <span>🛡️</span>
-                  <span><strong>Aman anti-duplikat:</strong> Tagihan yang sudah ada pada santri tidak akan dibuat ganda.</span>
                 </div>
               </div>
-            </div>
 
-            {/* 3. Filter Berdasarkan Jenjang Sekolah */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
-                3. Filter Jenjang Sekolah
-              </label>
-              <SearchableSelect
-                options={[
-                  { value: '', label: 'Semua Sekolah (SMP, SMA, SMK, Kuliah)', sublabel: `${santriList.length} Santri` },
-                  { value: 'SMP', label: 'SMP Nurul Wafa', sublabel: `${countSantriByJenjang('SMP')} Santri` },
-                  { value: 'SMA', label: 'SMA Nurul Wafa', sublabel: `${countSantriByJenjang('SMA')} Santri` },
-                  { value: 'SMK', label: 'SMK Nurul Wafa', sublabel: `${countSantriByJenjang('SMK')} Santri` },
-                  { value: 'Kuliah', label: 'Kuliah', sublabel: `${countSantriByJenjang('Kuliah')} Santri` }
-                ]}
-                value={autoGenForm.filter_sekolah}
-                onChange={(val) => setAutoGenForm({ ...autoGenForm, filter_sekolah: val })}
-                allowClear={false}
-                usePortal={true}
-                searchPlaceholder="Cari jenjang sekolah..."
-                placeholder="Pilih jenjang sekolah..."
-                triggerStyle={{ padding: '8px 10px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700 }}
-              />
-              <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '6px' }}>
-                Target: <strong>{countSantriByJenjang(autoGenForm.filter_sekolah)} santri</strong> ({autoGenForm.filter_sekolah === 'Kuliah' ? 'Kuliah' : autoGenForm.filter_sekolah ? `${autoGenForm.filter_sekolah} Nurul Wafa` : 'Semua Sekolah'})
+              {/* 3. Filter Berdasarkan Jenjang Sekolah */}
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: "0.82rem",
+                    fontWeight: 800,
+                    color: "#1e293b",
+                    marginBottom: "8px",
+                  }}
+                >
+                  3. Filter Jenjang Sekolah
+                </label>
+                <SearchableSelect
+                  options={[
+                    {
+                      value: "",
+                      label: "Semua Sekolah (SMP, SMA, SMK, Kuliah)",
+                      sublabel: `${santriList.length} Santri`,
+                    },
+                    {
+                      value: "SMP",
+                      label: "SMP Nurul Wafa",
+                      sublabel: `${countSantriByJenjang("SMP")} Santri`,
+                    },
+                    {
+                      value: "SMA",
+                      label: "SMA Nurul Wafa",
+                      sublabel: `${countSantriByJenjang("SMA")} Santri`,
+                    },
+                    {
+                      value: "SMK",
+                      label: "SMK Nurul Wafa",
+                      sublabel: `${countSantriByJenjang("SMK")} Santri`,
+                    },
+                    {
+                      value: "Kuliah",
+                      label: "Kuliah",
+                      sublabel: `${countSantriByJenjang("Kuliah")} Santri`,
+                    },
+                  ]}
+                  value={autoGenForm.filter_sekolah}
+                  onChange={(val) =>
+                    setAutoGenForm({ ...autoGenForm, filter_sekolah: val })
+                  }
+                  allowClear={false}
+                  usePortal={true}
+                  searchPlaceholder="Cari jenjang sekolah..."
+                  placeholder="Pilih jenjang sekolah..."
+                  triggerStyle={{
+                    padding: "8px 10px",
+                    borderRadius: "8px",
+                    fontSize: "0.8rem",
+                    fontWeight: 700,
+                  }}
+                />
+                <div
+                  style={{
+                    fontSize: "0.72rem",
+                    color: "#475569",
+                    marginTop: "6px",
+                  }}
+                >
+                  Target:{" "}
+                  <strong>
+                    {countSantriByJenjang(autoGenForm.filter_sekolah)} santri
+                  </strong>{" "}
+                  (
+                  {autoGenForm.filter_sekolah === "Kuliah"
+                    ? "Kuliah"
+                    : autoGenForm.filter_sekolah
+                      ? `${autoGenForm.filter_sekolah} Nurul Wafa`
+                      : "Semua Sekolah"}
+                  )
+                </div>
               </div>
-            </div>
 
-            {/* 5. Tombol Aksi */}
-            <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
-              <button
-                type="submit"
-                disabled={generatingAuto}
-                style={{
-                  flex: 1,
-                  padding: '12px 20px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                  color: '#ffffff',
-                  fontWeight: 800,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 12px rgba(2, 132, 199, 0.25)'
-                }}
-              >
-                <RotateCw size={16} className={generatingAuto ? 'animate-spin' : ''} />
-                {generatingAuto ? 'Memproses Tagihan...' : 'Terbitkan Tagihan Sekarang'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsGenerateModalOpen(false)}
-                style={{
-                  padding: '12px 18px',
-                  borderRadius: '10px',
-                  border: '1px solid #cbd5e1',
-                  background: '#f8fafc',
-                  color: '#475569',
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer'
-                }}
-              >
-                Batal
-              </button>
-            </div>
-          </form>
+              {/* 5. Tombol Aksi */}
+              <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
+                <button
+                  type="submit"
+                  disabled={generatingAuto}
+                  style={{
+                    flex: 1,
+                    padding: "12px 20px",
+                    borderRadius: "10px",
+                    border: "none",
+                    background:
+                      "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                    color: "#ffffff",
+                    fontWeight: 800,
+                    fontSize: "0.88rem",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                    boxShadow: "0 4px 12px rgba(2, 132, 199, 0.25)",
+                  }}
+                >
+                  <RotateCw
+                    size={16}
+                    className={generatingAuto ? "animate-spin" : ""}
+                  />
+                  {generatingAuto
+                    ? "Memproses Tagihan..."
+                    : "Terbitkan Tagihan Sekarang"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsGenerateModalOpen(false)}
+                  style={{
+                    padding: "12px 18px",
+                    borderRadius: "10px",
+                    border: "1px solid #cbd5e1",
+                    background: "#f8fafc",
+                    color: "#475569",
+                    fontWeight: 700,
+                    fontSize: "0.82rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      </div>
       )}
 
       {/* =========================================================================
           VIEW 1: KASIR & INPUT PEMBAYARAN SANTRI (DATA TABLE CARD STANDAR MASTER SANTRI)
       ========================================================================= */}
-      {viewMode === 'kasir' && (
+      {viewMode === "kasir" && (
         <div>
           {/* 1. FILTER SEARCH BAR STRIP (STANDAR MASTER SANTRI) */}
-          <div className="filter-search-box" style={{ marginBottom: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ minWidth: '150px' }}>
+          <div
+            className="filter-search-box"
+            style={{
+              marginBottom: "12px",
+              display: "flex",
+              gap: "8px",
+              flexWrap: "wrap",
+              alignItems: "center",
+            }}
+          >
+            <div style={{ minWidth: "150px" }}>
               <select
                 value={filterSekolahKasir}
                 onChange={(e) => setFilterSekolahKasir(e.target.value)}
                 style={{
-                  width: '100%',
-                  padding: '6px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.78rem',
+                  width: "100%",
+                  padding: "6px 10px",
+                  borderRadius: "6px",
+                  border: "1px solid #cbd5e1",
+                  fontSize: "0.78rem",
                   fontWeight: 700,
-                  color: '#1e293b',
-                  background: '#f8fafc'
+                  color: "#1e293b",
+                  background: "#f8fafc",
                 }}
               >
                 <option value="Semua">🏫 Semua Sekolah</option>
@@ -1593,7 +2082,11 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               </select>
             </div>
 
-            <div className="filter-search-input" ref={searchBoxRef} style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
+            <div
+              className="filter-search-input"
+              ref={searchBoxRef}
+              style={{ position: "relative", flex: 1, minWidth: "220px" }}
+            >
               <Search size={15} color="#94a3b8" />
               <input
                 type="text"
@@ -1609,15 +2102,20 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 <button
                   type="button"
                   onClick={() => {
-                    setSantriSearchText('');
-                    setSelectedSantriId('');
+                    setSantriSearchText("");
+                    setSelectedSantriId("");
                     setTagihanBulanan([]);
                     setTagihanBebas([]);
                     setRiwayatSantri([]);
                     setSelectedPayMap({});
                     setIsSantriDropdownOpen(true);
                   }}
-                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    cursor: "pointer",
+                    color: "#94a3b8",
+                  }}
                 >
                   <X size={14} />
                 </button>
@@ -1627,17 +2125,17 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               {isSantriDropdownOpen && (
                 <div
                   style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 6px)',
+                    position: "absolute",
+                    top: "calc(100% + 6px)",
                     left: 0,
                     right: 0,
-                    maxHeight: '260px',
-                    overflowY: 'auto',
-                    background: '#ffffff',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '8px',
-                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.15)',
-                    zIndex: 100
+                    maxHeight: "260px",
+                    overflowY: "auto",
+                    background: "#ffffff",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "8px",
+                    boxShadow: "0 10px 25px rgba(15, 23, 42, 0.15)",
+                    zIndex: 100,
                   }}
                 >
                   {filteredSantriDropdown.map((s) => (
@@ -1645,26 +2143,56 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                       key={s.id}
                       onClick={() => handleSelectSantri(s)}
                       style={{
-                        padding: '8px 12px',
-                        borderBottom: '1px solid #f1f5f9',
-                        cursor: 'pointer',
-                        background: String(s.id) === String(selectedSantriId) ? '#f0f9ff' : '#ffffff',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
+                        padding: "8px 12px",
+                        borderBottom: "1px solid #f1f5f9",
+                        cursor: "pointer",
+                        background:
+                          String(s.id) === String(selectedSantriId)
+                            ? "#f0f9ff"
+                            : "#ffffff",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.78rem', color: '#0f172a' }}>{s.nama_santri}</div>
-                        <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
-                          NIS: {s.nis} • {s.nama_asrama || 'Asrama'} • <b style={{ color: '#0369a1' }}>{s.nama_sekolah || 'SMP Nurul Wafa'} ({s.tingkat_sekolah || '-'})</b>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: "0.78rem",
+                            color: "#0f172a",
+                          }}
+                        >
+                          {s.nama_santri}
+                        </div>
+                        <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
+                          NIS: {s.nis} • {s.nama_asrama || "Asrama"} •{" "}
+                          <b style={{ color: "#0369a1" }}>
+                            {s.nama_sekolah || "SMP Nurul Wafa"} (
+                            {s.tingkat_sekolah || "-"})
+                          </b>
                         </div>
                       </div>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#0284c7' }}>Pilih</span>
+                      <span
+                        style={{
+                          fontSize: "0.68rem",
+                          fontWeight: 700,
+                          color: "#0284c7",
+                        }}
+                      >
+                        Pilih
+                      </span>
                     </div>
                   ))}
                   {filteredSantriDropdown.length === 0 && (
-                    <div style={{ padding: '12px', textAlign: 'center', color: '#94a3b8', fontSize: '0.74rem' }}>
+                    <div
+                      style={{
+                        padding: "12px",
+                        textAlign: "center",
+                        color: "#94a3b8",
+                        fontSize: "0.74rem",
+                      }}
+                    >
                       Santri tidak ditemukan
                     </div>
                   )}
@@ -1674,38 +2202,77 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
             {/* Profil Ringkas Santri Aktif (Hanya jika santri sudah dipilih) */}
             {selectedSantriId && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 4px', flexWrap: 'wrap' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a' }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "0 4px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
+                    color: "#0f172a",
+                  }}
+                >
                   {activeSantriObj.nama_santri}
                 </div>
-                <span className="badge badge-info" style={{ fontSize: '0.65rem' }}>
-                  NIS: {activeSantriObj.nis || '-'}
+                <span
+                  className="badge badge-info"
+                  style={{ fontSize: "0.65rem" }}
+                >
+                  NIS: {activeSantriObj.nis || "-"}
                 </span>
-                <span className="badge badge-success" style={{ fontSize: '0.65rem' }}>
-                  {activeSantriObj.nama_asrama || 'Asrama Pondok'}
+                <span
+                  className="badge badge-success"
+                  style={{ fontSize: "0.65rem" }}
+                >
+                  {activeSantriObj.nama_asrama || "Asrama Pondok"}
                 </span>
-                <span className="badge" style={{ fontSize: '0.65rem', background: '#e0f2fe', color: '#0369a1', fontWeight: 800 }}>
-                  🏫 {activeSantriObj.nama_sekolah || 'SMP Nurul Wafa'} {activeSantriObj.tingkat_sekolah ? `(${activeSantriObj.tingkat_sekolah})` : ''}
+                <span
+                  className="badge"
+                  style={{
+                    fontSize: "0.65rem",
+                    background: "#e0f2fe",
+                    color: "#0369a1",
+                    fontWeight: 800,
+                  }}
+                >
+                  🏫 {activeSantriObj.nama_sekolah || "SMP Nurul Wafa"}{" "}
+                  {activeSantriObj.tingkat_sekolah
+                    ? `(${activeSantriObj.tingkat_sekolah})`
+                    : ""}
                 </span>
               </div>
             )}
 
             {/* Tab Sub: Tagihan vs Riwayat Bayar (Hanya jika santri sudah dipilih) */}
             {selectedSantriId && (
-              <div style={{ marginLeft: 'auto', display: 'flex', gap: '4px' }}>
+              <div style={{ marginLeft: "auto", display: "flex", gap: "4px" }}>
                 <button
                   type="button"
-                  className={`btn btn-sm ${santriSubTab === 'tagihan' ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setSantriSubTab('tagihan')}
-                  style={{ padding: '4px 10px', fontSize: '0.72rem', fontWeight: 700 }}
+                  className={`btn btn-sm ${santriSubTab === "tagihan" ? "btn-primary" : "btn-outline"}`}
+                  onClick={() => setSantriSubTab("tagihan")}
+                  style={{
+                    padding: "4px 10px",
+                    fontSize: "0.72rem",
+                    fontWeight: 700,
+                  }}
                 >
                   Tagihan Belum Lunas ({totalUnpaidCount})
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-sm ${santriSubTab === 'riwayat' ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setSantriSubTab('riwayat')}
-                  style={{ padding: '4px 10px', fontSize: '0.72rem', fontWeight: 700 }}
+                  className={`btn btn-sm ${santriSubTab === "riwayat" ? "btn-primary" : "btn-outline"}`}
+                  onClick={() => setSantriSubTab("riwayat")}
+                  style={{
+                    padding: "4px 10px",
+                    fontSize: "0.72rem",
+                    fontWeight: 700,
+                  }}
                 >
                   <History size={12} /> Riwayat ({riwayatSantri.length})
                 </button>
@@ -1717,77 +2284,128 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
             <div
               className="table-container-card"
               style={{
-                padding: '48px 24px',
-                textAlign: 'center',
-                background: '#ffffff',
-                border: '1px dashed #cbd5e1',
-                borderRadius: '12px'
+                padding: "48px 24px",
+                textAlign: "center",
+                background: "#ffffff",
+                border: "1px dashed #cbd5e1",
+                borderRadius: "12px",
               }}
             >
               <div
                 style={{
-                  width: '56px',
-                  height: '56px',
-                  borderRadius: '50%',
-                  background: '#f0f9ff',
-                  color: '#0284c7',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  margin: '0 auto 14px'
+                  width: "56px",
+                  height: "56px",
+                  borderRadius: "50%",
+                  background: "#f0f9ff",
+                  color: "#0284c7",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  margin: "0 auto 14px",
                 }}
               >
                 <Search size={26} />
               </div>
-              <h4 style={{ margin: '0 0 6px 0', fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
+              <h4
+                style={{
+                  margin: "0 0 6px 0",
+                  fontSize: "0.95rem",
+                  fontWeight: 800,
+                  color: "#0f172a",
+                }}
+              >
                 Cari & Pilih Nama Santri Terlebih Dahulu
               </h4>
-              <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748b', maxWidth: '420px', marginInline: 'auto' }}>
-                Ketik nama atau NIS santri pada kolom pencarian di atas untuk memuat tagihan SPP bulanan, tunggakan, serta riwayat pembayarannya.
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: "0.78rem",
+                  color: "#64748b",
+                  maxWidth: "420px",
+                  marginInline: "auto",
+                }}
+              >
+                Ketik nama atau NIS santri pada kolom pencarian di atas untuk
+                memuat tagihan SPP bulanan, tunggakan, serta riwayat
+                pembayarannya.
               </p>
             </div>
           ) : loadingSantriBill ? (
-            <div className="table-container-card" style={{ padding: '32px', textAlign: 'center', color: '#64748b', fontSize: '0.8rem' }}>
+            <div
+              className="table-container-card"
+              style={{
+                padding: "32px",
+                textAlign: "center",
+                color: "#64748b",
+                fontSize: "0.8rem",
+              }}
+            >
               Memuat data tagihan santri...
             </div>
-          ) : santriSubTab === 'tagihan' ? (
+          ) : santriSubTab === "tagihan" ? (
             <>
               {/* =================================================================
                   SECTION 1: TAGIHAN SPP RUTIN (BULANAN) - STANDAR DATA-TABLE MASTER SANTRI
               ================================================================= */}
-              <div className="table-container-card" style={{ marginBottom: '14px' }}>
+              <div
+                className="table-container-card"
+                style={{ marginBottom: "14px" }}
+              >
                 {/* Header Strip SPP Rutin Bulanan */}
                 <div
                   style={{
-                    padding: '8px 14px',
-                    background: '#f8fafc',
-                    borderBottom: '1px solid #e2e8f0',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '8px'
+                    padding: "8px 14px",
+                    background: "#f8fafc",
+                    borderBottom: "1px solid #e2e8f0",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "8px",
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontWeight: 800,
+                        fontSize: "0.78rem",
+                        color: "#0f172a",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                      }}
+                    >
                       📅 Tagihan SPP Rutin (Bulanan)
                     </span>
 
                     {tagihanBulanan.length > 0 && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          flexWrap: "wrap",
+                        }}
+                      >
                         <button
                           type="button"
                           onClick={() => handleSelectMonthsCount(3)}
                           style={{
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            border: '1px solid #93c5fd',
-                            background: '#eff6ff',
-                            color: '#1d4ed8',
-                            fontSize: '0.68rem',
+                            padding: "2px 8px",
+                            borderRadius: "4px",
+                            border: "1px solid #93c5fd",
+                            background: "#eff6ff",
+                            color: "#1d4ed8",
+                            fontSize: "0.68rem",
                             fontWeight: 700,
-                            cursor: 'pointer'
+                            cursor: "pointer",
                           }}
                           title="Pilih 3 Bulan SPP Pertama / Kedepan"
                         >
@@ -1795,16 +2413,16 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleSelectMonthsCount('all')}
+                          onClick={() => handleSelectMonthsCount("all")}
                           style={{
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            border: '1px solid #86efac',
-                            background: '#f0fdf4',
-                            color: '#15803d',
-                            fontSize: '0.68rem',
+                            padding: "2px 8px",
+                            borderRadius: "4px",
+                            border: "1px solid #86efac",
+                            background: "#f0fdf4",
+                            color: "#15803d",
+                            fontSize: "0.68rem",
                             fontWeight: 700,
-                            cursor: 'pointer'
+                            cursor: "pointer",
                           }}
                           title="Pilih Seluruh Bulan SPP yang Belum Lunas"
                         >
@@ -1814,25 +2432,28 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                         <label
                           onClick={handleToggleAllBulanan}
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            background: '#ffffff',
-                            border: '1px solid #cbd5e1',
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            fontSize: '0.68rem',
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "4px",
+                            background: "#ffffff",
+                            border: "1px solid #cbd5e1",
+                            padding: "2px 8px",
+                            borderRadius: "4px",
+                            fontSize: "0.68rem",
                             fontWeight: 700,
-                            color: '#334155',
-                            cursor: 'pointer',
-                            userSelect: 'none'
+                            color: "#334155",
+                            cursor: "pointer",
+                            userSelect: "none",
                           }}
                         >
                           <input
                             type="checkbox"
                             checked={allBulananSelected}
                             onChange={() => {}}
-                            style={{ accentColor: '#0284c7', cursor: 'pointer' }}
+                            style={{
+                              accentColor: "#0284c7",
+                              cursor: "pointer",
+                            }}
                           />
                           Pilih Semua
                         </label>
@@ -1840,60 +2461,100 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     )}
                   </div>
 
-                  <span className="badge badge-info" style={{ fontSize: '0.65rem', fontWeight: 800 }}>
+                  <span
+                    className="badge badge-info"
+                    style={{ fontSize: "0.65rem", fontWeight: 800 }}
+                  >
                     {tagihanBulanan.length} Tagihan
                   </span>
                 </div>
 
                 {/* Tabel SPP Rutin Bulanan */}
-                <div style={{ overflowX: 'auto' }}>
-                  <table className="data-table" style={{ fontSize: '0.76rem' }}>
+                <div style={{ overflowX: "auto" }}>
+                  <table className="data-table" style={{ fontSize: "0.76rem" }}>
                     <thead>
                       <tr>
-                        <th className="td-center" style={{ width: '36px' }}>
+                        <th className="td-center" style={{ width: "36px" }}>
                           <input
                             type="checkbox"
                             checked={allBulananSelected}
                             onChange={handleToggleAllBulanan}
-                            style={{ accentColor: '#0284c7', cursor: 'pointer' }}
+                            style={{
+                              accentColor: "#0284c7",
+                              cursor: "pointer",
+                            }}
                           />
                         </th>
-                        <th style={{ minWidth: '340px' }}>POS PEMBAYARAN</th>
-                        <th style={{ width: '240px' }}>TIPE & PERIODE TAGIHAN</th>
-                        <th style={{ width: '140px', textAlign: 'right' }}>NOMINAL TAGIHAN</th>
-                        <th style={{ width: '140px', textAlign: 'right' }}>SISA TAGIHAN</th>
-                        <th style={{ width: '190px', textAlign: 'right' }}>NOMINAL BAYAR (RP)</th>
+                        <th style={{ minWidth: "340px" }}>POS PEMBAYARAN</th>
+                        <th style={{ width: "240px" }}>
+                          TIPE & PERIODE TAGIHAN
+                        </th>
+                        <th style={{ width: "140px", textAlign: "right" }}>
+                          NOMINAL TAGIHAN
+                        </th>
+                        <th style={{ width: "140px", textAlign: "right" }}>
+                          SISA TAGIHAN
+                        </th>
+                        <th style={{ width: "190px", textAlign: "right" }}>
+                          NOMINAL BAYAR (RP)
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {tagihanBulanan.map((b) => {
                         const isChecked = selectedPayMap[b.id] !== undefined;
-                        const isMenunggak = isTunggakanBulanLalu(b.periode_bulan, b.jatuh_tempo);
-                        const sisa = Math.round(parseFloat(b.sisa_tagihan || 0));
+                        const isMenunggak = isTunggakanBulanLalu(
+                          b.periode_bulan,
+                          b.jatuh_tempo,
+                        );
+                        const sisa = Math.round(
+                          parseFloat(b.sisa_tagihan || 0),
+                        );
 
                         return (
                           <tr
                             key={b.id}
                             style={{
-                              background: isChecked ? '#f0f9ff' : undefined,
-                              cursor: 'pointer'
+                              background: isChecked ? "#f0f9ff" : undefined,
+                              cursor: "pointer",
                             }}
                             onClick={() => handleToggleBill(b)}
                           >
-                            <td className="td-center" onClick={(e) => e.stopPropagation()}>
+                            <td
+                              className="td-center"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <input
                                 type="checkbox"
                                 checked={isChecked}
                                 onChange={() => handleToggleBill(b)}
-                                style={{ accentColor: '#0284c7', cursor: 'pointer', width: '14px', height: '14px' }}
+                                style={{
+                                  accentColor: "#0284c7",
+                                  cursor: "pointer",
+                                  width: "14px",
+                                  height: "14px",
+                                }}
                               />
                             </td>
 
                             <td>
-                              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.78rem' }}>
-                                {b.nama_komponen || b.judul_tagihan || 'SPP Bulanan'}
+                              <div
+                                style={{
+                                  fontWeight: 700,
+                                  color: "#0f172a",
+                                  fontSize: "0.78rem",
+                                }}
+                              >
+                                {b.nama_komponen ||
+                                  b.judul_tagihan ||
+                                  "SPP Bulanan"}
                               </div>
-                              <div style={{ fontSize: '0.65rem', color: '#64748b' }}>
+                              <div
+                                style={{
+                                  fontSize: "0.65rem",
+                                  color: "#64748b",
+                                }}
+                              >
                                 Kode: {b.kode_tagihan}
                               </div>
                             </td>
@@ -1901,57 +2562,121 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                             <td>
                               {isMenunggak ? (
                                 <div>
-                                  <span className="badge badge-danger" style={{ fontSize: '0.65rem', fontWeight: 800 }}>
+                                  <span
+                                    className="badge badge-danger"
+                                    style={{
+                                      fontSize: "0.65rem",
+                                      fontWeight: 800,
+                                    }}
+                                  >
                                     ⚠️ Tunggakan {b.periode_bulan}
                                   </span>
-                                  <div style={{ fontSize: '0.65rem', color: '#ef4444', marginTop: '2px', fontWeight: 600 }}>
+                                  <div
+                                    style={{
+                                      fontSize: "0.65rem",
+                                      color: "#ef4444",
+                                      marginTop: "2px",
+                                      fontWeight: 600,
+                                    }}
+                                  >
                                     Tagihan SPP Bulan Lalu (Menunggak)
                                   </div>
                                 </div>
                               ) : (
                                 <div>
-                                  <span className="badge badge-info" style={{ fontSize: '0.65rem', fontWeight: 800 }}>
+                                  <span
+                                    className="badge badge-info"
+                                    style={{
+                                      fontSize: "0.65rem",
+                                      fontWeight: 800,
+                                    }}
+                                  >
                                     📅 {b.periode_bulan}
                                   </span>
-                                  <div style={{ fontSize: '0.65rem', color: '#64748b', marginTop: '2px' }}>
+                                  <div
+                                    style={{
+                                      fontSize: "0.65rem",
+                                      color: "#64748b",
+                                      marginTop: "2px",
+                                    }}
+                                  >
                                     Tagihan SPP Rutin (Berjalan)
                                   </div>
                                 </div>
                               )}
                             </td>
 
-                            <td style={{ fontWeight: 600, color: '#1e293b', textAlign: 'right' }}>
+                            <td
+                              style={{
+                                fontWeight: 600,
+                                color: "#1e293b",
+                                textAlign: "right",
+                              }}
+                            >
                               {formatRupiah(b.total_tagihan)}
                             </td>
 
-                            <td style={{ fontWeight: 800, color: '#dc2626', textAlign: 'right' }}>
+                            <td
+                              style={{
+                                fontWeight: 800,
+                                color: "#dc2626",
+                                textAlign: "right",
+                              }}
+                            >
                               {formatRupiah(sisa)}
                             </td>
 
-                            <td onClick={(e) => e.stopPropagation()} style={{ textAlign: 'right' }}>
+                            <td
+                              onClick={(e) => e.stopPropagation()}
+                              style={{ textAlign: "right" }}
+                            >
                               {isChecked ? (
-                                <div style={{ display: 'inline-flex', alignItems: 'center', width: '100%', maxWidth: '170px' }}>
-                                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginRight: '4px' }}>Rp</span>
+                                <div
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    width: "100%",
+                                    maxWidth: "170px",
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      fontSize: "0.7rem",
+                                      fontWeight: 700,
+                                      color: "#64748b",
+                                      marginRight: "4px",
+                                    }}
+                                  >
+                                    Rp
+                                  </span>
                                   <input
                                     type="text"
                                     inputMode="numeric"
-                                    value={formatNumberWithSeparator(selectedPayMap[b.id])}
-                                    onChange={(e) => handleChangeNominalBayar(b.id, sisa, e.target.value)}
+                                    value={formatNumberWithSeparator(
+                                      selectedPayMap[b.id],
+                                    )}
+                                    onChange={(e) =>
+                                      handleChangeNominalBayar(
+                                        b.id,
+                                        sisa,
+                                        e.target.value,
+                                      )
+                                    }
                                     style={{
-                                      width: '100%',
-                                      padding: '4px 8px',
-                                      borderRadius: '4px',
-                                      border: '1.5px solid #0284c7',
+                                      width: "100%",
+                                      padding: "4px 8px",
+                                      borderRadius: "4px",
+                                      border: "1.5px solid #0284c7",
                                       fontWeight: 800,
-                                      fontSize: '0.78rem',
-                                      color: '#0f172a',
-                                      background: '#ffffff',
-                                      textAlign: 'right'
+                                      fontSize: "0.78rem",
+                                      color: "#0f172a",
+                                      background: "#ffffff",
+                                      textAlign: "right",
                                     }}
                                   />
                                 </div>
                               ) : (
-                                <span style={{ color: '#94a3b8' }}>-</span>
+                                <span style={{ color: "#94a3b8" }}>-</span>
                               )}
                             </td>
                           </tr>
@@ -1959,8 +2684,17 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                       })}
                       {tagihanBulanan.length === 0 && (
                         <tr>
-                          <td colSpan={6} style={{ padding: '20px', textAlign: 'center', color: '#94a3b8', fontSize: '0.76rem' }}>
-                            Seluruh tagihan SPP Rutin Bulanan santri ini sudah Lunas.
+                          <td
+                            colSpan={6}
+                            style={{
+                              padding: "20px",
+                              textAlign: "center",
+                              color: "#94a3b8",
+                              fontSize: "0.76rem",
+                            }}
+                          >
+                            Seluruh tagihan SPP Rutin Bulanan santri ini sudah
+                            Lunas.
                           </td>
                         </tr>
                       )}
@@ -1976,18 +2710,34 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 {/* Header Strip Tagihan Tipe Bebas */}
                 <div
                   style={{
-                    padding: '8px 14px',
-                    background: '#fffbeb',
-                    borderBottom: '1px solid #fde68a',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '8px'
+                    padding: "8px 14px",
+                    background: "#fffbeb",
+                    borderBottom: "1px solid #fde68a",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "8px",
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontWeight: 800,
+                        fontSize: "0.78rem",
+                        color: "#0f172a",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                      }}
+                    >
                       💰 Tagihan Tipe Bebas (Non-Bulanan)
                     </span>
 
@@ -1995,149 +2745,260 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                       <label
                         onClick={handleToggleAllBebas}
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          background: '#ffffff',
-                          border: '1px solid #cbd5e1',
-                          padding: '2px 8px',
-                          borderRadius: '4px',
-                          fontSize: '0.68rem',
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px",
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          padding: "2px 8px",
+                          borderRadius: "4px",
+                          fontSize: "0.68rem",
                           fontWeight: 700,
-                          color: '#334155',
-                          cursor: 'pointer',
-                          userSelect: 'none'
+                          color: "#334155",
+                          cursor: "pointer",
+                          userSelect: "none",
                         }}
                       >
                         <input
                           type="checkbox"
                           checked={allBebasSelected}
                           onChange={() => {}}
-                          style={{ accentColor: '#d97706', cursor: 'pointer' }}
+                          style={{ accentColor: "#d97706", cursor: "pointer" }}
                         />
                         Pilih Semua (Pelunasan Sekaligus)
                       </label>
                     )}
                   </div>
 
-                  <span className="badge badge-warning" style={{ fontSize: '0.65rem', fontWeight: 800 }}>
+                  <span
+                    className="badge badge-warning"
+                    style={{ fontSize: "0.65rem", fontWeight: 800 }}
+                  >
                     {tagihanBebas.length} Tagihan
                   </span>
                 </div>
 
                 {/* Tabel Tagihan Tipe Bebas */}
-                <div style={{ overflowX: 'auto' }}>
-                  <table className="data-table" style={{ fontSize: '0.76rem' }}>
+                <div style={{ overflowX: "auto" }}>
+                  <table className="data-table" style={{ fontSize: "0.76rem" }}>
                     <thead>
                       <tr>
-                        <th className="td-center" style={{ width: '36px' }}>
+                        <th className="td-center" style={{ width: "36px" }}>
                           <input
                             type="checkbox"
                             checked={allBebasSelected}
                             onChange={handleToggleAllBebas}
-                            style={{ accentColor: '#d97706', cursor: 'pointer' }}
+                            style={{
+                              accentColor: "#d97706",
+                              cursor: "pointer",
+                            }}
                           />
                         </th>
-                        <th style={{ minWidth: '340px' }}>POS PEMBAYARAN</th>
-                        <th style={{ width: '240px' }}>TIPE & PERIODE TAGIHAN</th>
-                        <th style={{ width: '140px', textAlign: 'right' }}>NOMINAL TAGIHAN</th>
-                        <th style={{ width: '140px', textAlign: 'right' }}>SISA TAGIHAN</th>
-                        <th style={{ width: '190px', textAlign: 'right' }}>NOMINAL BAYAR (RP)</th>
+                        <th style={{ minWidth: "340px" }}>POS PEMBAYARAN</th>
+                        <th style={{ width: "240px" }}>
+                          TIPE & PERIODE TAGIHAN
+                        </th>
+                        <th style={{ width: "140px", textAlign: "right" }}>
+                          NOMINAL TAGIHAN
+                        </th>
+                        <th style={{ width: "140px", textAlign: "right" }}>
+                          SISA TAGIHAN
+                        </th>
+                        <th style={{ width: "190px", textAlign: "right" }}>
+                          NOMINAL BAYAR (RP)
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {tagihanBebas.map((b) => {
                         const isChecked = selectedPayMap[b.id] !== undefined;
-                        const sisa = Math.round(parseFloat(b.sisa_tagihan || 0));
-                        const sudah = Math.round(parseFloat(b.sudah_dibayar || 0));
+                        const sisa = Math.round(
+                          parseFloat(b.sisa_tagihan || 0),
+                        );
+                        const sudah = Math.round(
+                          parseFloat(b.sudah_dibayar || 0),
+                        );
 
                         return (
                           <tr
                             key={b.id}
                             style={{
-                              background: isChecked ? '#fffbeb' : undefined,
-                              cursor: 'pointer'
+                              background: isChecked ? "#fffbeb" : undefined,
+                              cursor: "pointer",
                             }}
                             onClick={() => handleToggleBill(b)}
                           >
-                            <td className="td-center" onClick={(e) => e.stopPropagation()}>
+                            <td
+                              className="td-center"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <input
                                 type="checkbox"
                                 checked={isChecked}
                                 onChange={() => handleToggleBill(b)}
-                                style={{ accentColor: '#d97706', cursor: 'pointer', width: '14px', height: '14px' }}
+                                style={{
+                                  accentColor: "#d97706",
+                                  cursor: "pointer",
+                                  width: "14px",
+                                  height: "14px",
+                                }}
                               />
                             </td>
 
                             <td>
-                              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.78rem' }}>
+                              <div
+                                style={{
+                                  fontWeight: 700,
+                                  color: "#0f172a",
+                                  fontSize: "0.78rem",
+                                }}
+                              >
                                 {b.nama_komponen || b.judul_tagihan}
                               </div>
-                              <div style={{ fontSize: '0.65rem', color: '#64748b' }}>
+                              <div
+                                style={{
+                                  fontSize: "0.65rem",
+                                  color: "#64748b",
+                                }}
+                              >
                                 Kode: {b.kode_tagihan}
                               </div>
                             </td>
 
                             <td>
-                              <span className="badge badge-warning" style={{ fontSize: '0.65rem', fontWeight: 800 }}>
-                                💳 {b.periode_bulan || 'Satu Kali Bayar (Bebas / Bisa Dicicil)'}
+                              <span
+                                className="badge badge-warning"
+                                style={{ fontSize: "0.65rem", fontWeight: 800 }}
+                              >
+                                💳{" "}
+                                {b.periode_bulan ||
+                                  "Satu Kali Bayar (Bebas / Bisa Dicicil)"}
                               </span>
-                              <div style={{ fontSize: '0.65rem', color: '#64748b', marginTop: '2px' }}>
+                              <div
+                                style={{
+                                  fontSize: "0.65rem",
+                                  color: "#64748b",
+                                  marginTop: "2px",
+                                }}
+                              >
                                 {sudah > 0
                                   ? `Sudah Dicicil: ${formatRupiah(sudah)}`
-                                  : 'Tagihan Tipe Bebas (Dapat Dicicil)'}
+                                  : "Tagihan Tipe Bebas (Dapat Dicicil)"}
                               </div>
                             </td>
 
-                            <td style={{ fontWeight: 600, color: '#1e293b', textAlign: 'right' }}>
+                            <td
+                              style={{
+                                fontWeight: 600,
+                                color: "#1e293b",
+                                textAlign: "right",
+                              }}
+                            >
                               {formatRupiah(b.total_tagihan)}
                             </td>
 
-                            <td style={{ fontWeight: 800, color: '#dc2626', textAlign: 'right' }}>
+                            <td
+                              style={{
+                                fontWeight: 800,
+                                color: "#dc2626",
+                                textAlign: "right",
+                              }}
+                            >
                               {formatRupiah(sisa)}
                             </td>
 
-                            <td onClick={(e) => e.stopPropagation()} style={{ textAlign: 'right' }}>
+                            <td
+                              onClick={(e) => e.stopPropagation()}
+                              style={{ textAlign: "right" }}
+                            >
                               {isChecked ? (
-                                <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', width: '100%', maxWidth: '170px' }}>
-                                  <div style={{ display: 'inline-flex', alignItems: 'center', width: '100%' }}>
-                                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginRight: '4px' }}>Rp</span>
+                                <div
+                                  style={{
+                                    display: "inline-flex",
+                                    flexDirection: "column",
+                                    alignItems: "flex-end",
+                                    width: "100%",
+                                    maxWidth: "170px",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      width: "100%",
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        fontSize: "0.7rem",
+                                        fontWeight: 700,
+                                        color: "#64748b",
+                                        marginRight: "4px",
+                                      }}
+                                    >
+                                      Rp
+                                    </span>
                                     <input
                                       type="text"
                                       inputMode="numeric"
-                                      value={formatNumberWithSeparator(selectedPayMap[b.id])}
-                                      onChange={(e) => handleChangeNominalBayar(b.id, sisa, e.target.value)}
+                                      value={formatNumberWithSeparator(
+                                        selectedPayMap[b.id],
+                                      )}
+                                      onChange={(e) =>
+                                        handleChangeNominalBayar(
+                                          b.id,
+                                          sisa,
+                                          e.target.value,
+                                        )
+                                      }
                                       style={{
-                                        width: '100%',
-                                        padding: '4px 8px',
-                                        borderRadius: '4px',
-                                        border: '1.5px solid #d97706',
+                                        width: "100%",
+                                        padding: "4px 8px",
+                                        borderRadius: "4px",
+                                        border: "1.5px solid #d97706",
                                         fontWeight: 800,
-                                        fontSize: '0.78rem',
-                                        color: '#0f172a',
-                                        background: '#ffffff',
-                                        textAlign: 'right'
+                                        fontSize: "0.78rem",
+                                        color: "#0f172a",
+                                        background: "#ffffff",
+                                        textAlign: "right",
                                       }}
                                     />
                                   </div>
-                                  <div style={{ display: 'flex', gap: '3px', marginTop: '3px', width: '100%', justifyContent: 'flex-end' }}>
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      gap: "3px",
+                                      marginTop: "3px",
+                                      width: "100%",
+                                      justifyContent: "flex-end",
+                                    }}
+                                  >
                                     {[
-                                      { label: '50%', val: Math.round(sisa * 0.5) },
-                                      { label: 'Lunas', val: sisa }
+                                      {
+                                        label: "50%",
+                                        val: Math.round(sisa * 0.5),
+                                      },
+                                      { label: "Lunas", val: sisa },
                                     ].map((qBtn) => (
                                       <button
                                         key={qBtn.label}
                                         type="button"
-                                        onClick={() => handleChangeNominalBayar(b.id, sisa, qBtn.val)}
+                                        onClick={() =>
+                                          handleChangeNominalBayar(
+                                            b.id,
+                                            sisa,
+                                            qBtn.val,
+                                          )
+                                        }
                                         style={{
                                           flex: 1,
-                                          fontSize: '0.62rem',
+                                          fontSize: "0.62rem",
                                           fontWeight: 700,
-                                          padding: '1px 3px',
-                                          borderRadius: '3px',
-                                          border: '1px solid #cbd5e1',
-                                          background: '#f8fafc',
-                                          cursor: 'pointer'
+                                          padding: "1px 3px",
+                                          borderRadius: "3px",
+                                          border: "1px solid #cbd5e1",
+                                          background: "#f8fafc",
+                                          cursor: "pointer",
                                         }}
                                       >
                                         {qBtn.label}
@@ -2146,7 +3007,7 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                                   </div>
                                 </div>
                               ) : (
-                                <span style={{ color: '#94a3b8' }}>-</span>
+                                <span style={{ color: "#94a3b8" }}>-</span>
                               )}
                             </td>
                           </tr>
@@ -2154,7 +3015,15 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                       })}
                       {tagihanBebas.length === 0 && (
                         <tr>
-                          <td colSpan={6} style={{ padding: '20px', textAlign: 'center', color: '#94a3b8', fontSize: '0.76rem' }}>
+                          <td
+                            colSpan={6}
+                            style={{
+                              padding: "20px",
+                              textAlign: "center",
+                              color: "#94a3b8",
+                              fontSize: "0.76rem",
+                            }}
+                          >
                             Tidak ada tagihan tipe bebas yang belum lunas.
                           </td>
                         </tr>
@@ -2172,84 +3041,124 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: '42px' }}>NO</th>
+                    <th className="td-center" style={{ width: "42px" }}>
+                      NO
+                    </th>
                     <th>NOMOR TRANSAKSI & KUITANSI</th>
                     <th className="td-center">METODE</th>
-                    <th style={{ textAlign: 'right' }}>TOTAL DIBAYAR</th>
+                    <th style={{ textAlign: "right" }}>TOTAL DIBAYAR</th>
                     <th className="td-center">STATUS</th>
                     <th>TANGGAL BAYAR</th>
-                    <th className="td-center" style={{ width: '215px' }}>RINCIAN &amp; AKSI</th>
+                    <th className="td-center" style={{ width: "215px" }}>
+                      RINCIAN &amp; AKSI
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {riwayatSantri.map((r, idx) => {
                     const itemCount = countItemDibayar(r.item_dibayar);
                     const statusBadgeClass =
-                      r.status_pembayaran === 'Berhasil'
-                        ? 'badge-success'
-                        : r.status_pembayaran === 'Pending'
-                        ? 'badge-warning'
-                        : 'badge-danger';
+                      r.status_pembayaran === "Berhasil"
+                        ? "badge-success"
+                        : r.status_pembayaran === "Pending"
+                          ? "badge-warning"
+                          : "badge-danger";
                     return (
                       <tr key={r.id || idx}>
-                        <td className="td-center" style={{ fontWeight: 600, color: '#64748b' }}>{idx + 1}</td>
+                        <td
+                          className="td-center"
+                          style={{ fontWeight: 600, color: "#64748b" }}
+                        >
+                          {idx + 1}
+                        </td>
                         <td>
-                          <div style={{ fontWeight: 800, color: '#0f172a' }}>{r.nomor_transaksi}</div>
-                          <div style={{ fontSize: '0.7rem', color: '#0284c7', fontWeight: 700 }}>
-                            Kuitansi: {r.kuitansi_nomor || '-'}
+                          <div style={{ fontWeight: 800, color: "#0f172a" }}>
+                            {r.nomor_transaksi}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "0.7rem",
+                              color: "#0284c7",
+                              fontWeight: 700,
+                            }}
+                          >
+                            Kuitansi: {r.kuitansi_nomor || "-"}
                           </div>
                         </td>
                         <td className="td-center">
-                          <span className="badge badge-info">{r.channel_pembayaran || r.metode_pembayaran}</span>
+                          <span className="badge badge-info">
+                            {r.channel_pembayaran || r.metode_pembayaran}
+                          </span>
                         </td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>
+                        <td
+                          style={{
+                            textAlign: "right",
+                            fontWeight: 800,
+                            color: "#059669",
+                          }}
+                        >
                           {formatRupiah(r.total_bayar)}
                         </td>
                         <td className="td-center">
-                          <span className={`badge ${statusBadgeClass}`}>{r.status_pembayaran}</span>
+                          <span className={`badge ${statusBadgeClass}`}>
+                            {r.status_pembayaran}
+                          </span>
                         </td>
-                        <td style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                          {r.tanggal_bayar ? new Date(r.tanggal_bayar).toLocaleString('id-ID') : '-'}
+                        <td style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                          {r.tanggal_bayar
+                            ? new Date(r.tanggal_bayar).toLocaleString("id-ID")
+                            : "-"}
                         </td>
                         <td className="td-center">
-                          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                          <div
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              gap: "6px",
+                            }}
+                          >
                             <button
                               type="button"
                               onClick={() => handleOpenDetailRiwayat(r)}
                               style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                background: '#eff6ff',
-                                color: '#1d4ed8',
-                                border: '1px solid #bfdbfe',
-                                borderRadius: '8px',
-                                padding: '5px 10px',
-                                fontSize: '0.72rem',
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "5px",
+                                background: "#eff6ff",
+                                color: "#1d4ed8",
+                                border: "1px solid #bfdbfe",
+                                borderRadius: "8px",
+                                padding: "5px 10px",
+                                fontSize: "0.72rem",
                                 fontWeight: 700,
-                                cursor: 'pointer'
+                                cursor: "pointer",
                               }}
                             >
                               <Eye size={13} />
-                              {itemCount > 0 ? `Detail (${itemCount} Pos)` : 'Lihat Detail'}
+                              {itemCount > 0
+                                ? `Detail (${itemCount} Pos)`
+                                : "Lihat Detail"}
                             </button>
-                            {r.status_pembayaran !== 'Batal' && (
+                            {r.status_pembayaran !== "Batal" && (
                               <button
                                 type="button"
-                                onClick={() => handleOpenCancelTransaksiModal(r)}
+                                onClick={() =>
+                                  handleOpenCancelTransaksiModal(r)
+                                }
                                 title="Batalkan transaksi & kembalikan tagihan"
                                 style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  background: '#fef2f2',
-                                  color: '#dc2626',
-                                  border: '1px solid #fecaca',
-                                  borderRadius: '8px',
-                                  padding: '5px 9px',
-                                  fontSize: '0.72rem',
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "4px",
+                                  background: "#fef2f2",
+                                  color: "#dc2626",
+                                  border: "1px solid #fecaca",
+                                  borderRadius: "8px",
+                                  padding: "5px 9px",
+                                  fontSize: "0.72rem",
                                   fontWeight: 700,
-                                  cursor: 'pointer'
+                                  cursor: "pointer",
                                 }}
                               >
                                 <Trash2 size={13} /> Batalkan
@@ -2262,7 +3171,14 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   })}
                   {riwayatSantri.length === 0 && (
                     <tr>
-                      <td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>
+                      <td
+                        colSpan={7}
+                        style={{
+                          padding: "32px",
+                          textAlign: "center",
+                          color: "#94a3b8",
+                        }}
+                      >
                         Belum ada riwayat transaksi pembayaran untuk santri ini.
                       </td>
                     </tr>
@@ -2278,109 +3194,153 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
           {selectedIds.length > 0 && (
             <div
               style={{
-                position: 'fixed',
-                bottom: '16px',
-                left: '260px',
-                right: '24px',
-                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-                color: '#ffffff',
-                borderRadius: '14px',
-                padding: '14px 22px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '14px',
-                boxShadow: '0 20px 40px rgba(15, 23, 42, 0.45)',
-                border: '1px solid rgba(255,255,255,0.15)',
-                zIndex: 900
+                position: "fixed",
+                bottom: "16px",
+                left: "260px",
+                right: "24px",
+                background: "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)",
+                color: "#ffffff",
+                borderRadius: "14px",
+                padding: "14px 22px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "14px",
+                boxShadow: "0 20px 40px rgba(15, 23, 42, 0.45)",
+                border: "1px solid rgba(255,255,255,0.15)",
+                zIndex: 900,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div
+                style={{ display: "flex", alignItems: "center", gap: "16px" }}
+              >
                 <div>
-                  <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700 }}>
+                  <div
+                    style={{
+                      fontSize: "0.7rem",
+                      color: "#94a3b8",
+                      fontWeight: 700,
+                    }}
+                  >
                     TOTAL PEMBAYARAN ({selectedIds.length} TAGIHAN TERPILIH)
                   </div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#34d399' }}>
+                  <div
+                    style={{
+                      fontSize: "1.25rem",
+                      fontWeight: 800,
+                      color: "#34d399",
+                    }}
+                  >
                     {formatRupiah(totalSelectedBayar)}
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  flexWrap: "wrap",
+                }}
+              >
                 <select
                   value={metodeBayarKasir}
                   onChange={(e) => setMetodeBayarKasir(e.target.value)}
                   style={{
-                    padding: '9px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(255,255,255,0.25)',
-                    background: 'rgba(255,255,255,0.1)',
-                    color: '#ffffff',
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid rgba(255,255,255,0.25)",
+                    background: "rgba(255,255,255,0.1)",
+                    color: "#ffffff",
                     fontWeight: 700,
-                    fontSize: '0.8rem'
+                    fontSize: "0.8rem",
                   }}
                 >
-                  <option value="Tunai / Kasir" style={{ color: '#0f172a' }}>Cash / Tunai (Langsung Sah)</option>
-                  <option value="Transfer Bank (Pending)" style={{ color: '#0f172a' }}>Transfer Bank (Belum Masuk / Pending)</option>
-                  <option value="Transfer Bank (Sah)" style={{ color: '#0f172a' }}>Transfer Bank (Sudah Masuk Rekening)</option>
+                  <option value="Tunai / Kasir" style={{ color: "#0f172a" }}>
+                    Cash / Tunai (Langsung Sah)
+                  </option>
+                  <option
+                    value="Transfer Bank (Pending)"
+                    style={{ color: "#0f172a" }}
+                  >
+                    Transfer Bank (Belum Masuk / Pending)
+                  </option>
+                  <option
+                    value="Transfer Bank (Sah)"
+                    style={{ color: "#0f172a" }}
+                  >
+                    Transfer Bank (Sudah Masuk Rekening)
+                  </option>
                   {midtransEnabled && (
-                    <option value="QRIS Pesantren" style={{ color: '#0f172a' }}>QRIS Pesantren (Langsung Sah)</option>
+                    <option value="QRIS Pesantren" style={{ color: "#0f172a" }}>
+                      QRIS Pesantren (Langsung Sah)
+                    </option>
                   )}
                 </select>
 
-                {metodeBayarKasir.includes('Transfer') && (
-                  rekeningTujuanList.length > 0 ? (
+                {metodeBayarKasir.includes("Transfer") &&
+                  (rekeningTujuanList.length > 0 ? (
                     <select
                       value={selectedRekeningKasirId}
-                      onChange={(e) => setSelectedRekeningKasirId(e.target.value)}
+                      onChange={(e) =>
+                        setSelectedRekeningKasirId(e.target.value)
+                      }
                       style={{
-                        padding: '9px 12px',
-                        borderRadius: '8px',
-                        border: '1px solid rgba(52, 211, 153, 0.55)',
-                        background: 'rgba(6, 78, 59, 0.55)',
-                        color: '#ffffff',
+                        padding: "9px 12px",
+                        borderRadius: "8px",
+                        border: "1px solid rgba(52, 211, 153, 0.55)",
+                        background: "rgba(6, 78, 59, 0.55)",
+                        color: "#ffffff",
                         fontWeight: 700,
-                        fontSize: '0.8rem',
-                        maxWidth: '290px'
+                        fontSize: "0.8rem",
+                        maxWidth: "290px",
                       }}
                     >
-                      <option value="" style={{ color: '#0f172a' }}>-- Pilih Bank & Rekening Tujuan --</option>
+                      <option value="" style={{ color: "#0f172a" }}>
+                        -- Pilih Bank & Rekening Tujuan --
+                      </option>
                       {rekeningTujuanList.map((r) => (
-                        <option key={r.id} value={String(r.id)} style={{ color: '#0f172a' }}>
-                          {r.nama_bank} • {r.nomor_rekening} (a.n. {r.atas_nama})
+                        <option
+                          key={r.id}
+                          value={String(r.id)}
+                          style={{ color: "#0f172a" }}
+                        >
+                          {r.nama_bank} • {r.nomor_rekening} (a.n. {r.atas_nama}
+                          )
                         </option>
                       ))}
                     </select>
                   ) : (
                     <span
                       style={{
-                        padding: '7px 11px',
-                        borderRadius: '8px',
-                        background: 'rgba(245, 158, 11, 0.2)',
-                        border: '1px solid rgba(251, 191, 36, 0.5)',
-                        color: '#fde68a',
-                        fontSize: '0.74rem',
-                        fontWeight: 700
+                        padding: "7px 11px",
+                        borderRadius: "8px",
+                        background: "rgba(245, 158, 11, 0.2)",
+                        border: "1px solid rgba(251, 191, 36, 0.5)",
+                        color: "#fde68a",
+                        fontSize: "0.74rem",
+                        fontWeight: 700,
                       }}
                     >
-                      Belum ada rekening aktif (Atur di Transfer Manual &amp; Rekening)
+                      Belum ada rekening aktif (Atur di Transfer Manual &amp;
+                      Rekening)
                     </span>
-                  )
-                )}
+                  ))}
 
                 <button
                   type="button"
                   onClick={() => setSelectedPayMap({})}
                   style={{
-                    padding: '9px 14px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(255,255,255,0.25)',
-                    background: 'transparent',
-                    color: '#cbd5e1',
+                    padding: "9px 14px",
+                    borderRadius: "8px",
+                    border: "1px solid rgba(255,255,255,0.25)",
+                    background: "transparent",
+                    color: "#cbd5e1",
                     fontWeight: 700,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer'
+                    fontSize: "0.78rem",
+                    cursor: "pointer",
                   }}
                 >
                   Reset Pilihan
@@ -2391,22 +3351,25 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   disabled={processingPay}
                   onClick={handleProsesPembayaranKasir}
                   style={{
-                    padding: '10px 20px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                    color: '#ffffff',
+                    padding: "10px 20px",
+                    borderRadius: "8px",
+                    border: "none",
+                    background:
+                      "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                    color: "#ffffff",
                     fontWeight: 800,
-                    fontSize: '0.84rem',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    boxShadow: '0 4px 14px rgba(16, 185, 129, 0.4)'
+                    fontSize: "0.84rem",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    boxShadow: "0 4px 14px rgba(16, 185, 129, 0.4)",
                   }}
                 >
                   <CheckCircle2 size={16} />
-                  {processingPay ? 'Memproses...' : `Proses Pembayaran (${formatRupiah(totalSelectedBayar)})`}
+                  {processingPay
+                    ? "Memproses..."
+                    : `Proses Pembayaran (${formatRupiah(totalSelectedBayar)})`}
                 </button>
               </div>
             </div>
@@ -2417,68 +3380,113 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       {/* =========================================================================
           VIEW 2: REKAP TUNGGAKAN SEMUA SANTRI & LOG TRANSAKSI
       ========================================================================= */}
-      {viewMode === 'rekap' && (
+      {viewMode === "rekap" && (
         <div>
           <div className="top-stats-grid">
             <div className="stat-card-colored stat-card-blue">
               <div>
-                <div className="stat-colored-title">TOTAL TAGIHAN DITERBITKAN</div>
-                <div className="stat-colored-number" style={{ fontSize: '1.35rem' }}>
+                <div className="stat-colored-title">
+                  TOTAL TAGIHAN DITERBITKAN
+                </div>
+                <div
+                  className="stat-colored-number"
+                  style={{ fontSize: "1.35rem" }}
+                >
                   {formatRupiah(dataRekap.summary?.total_nominal_tagihan)}
                 </div>
               </div>
-              <div className="stat-colored-icon-box"><DollarSign size={22} /></div>
+              <div className="stat-colored-icon-box">
+                <DollarSign size={22} />
+              </div>
             </div>
 
             <div className="stat-card-colored stat-card-green">
               <div>
-                <div className="stat-colored-title">PEMBAYARAN TERVERIFIKASI</div>
-                <div className="stat-colored-number" style={{ fontSize: '1.35rem' }}>
+                <div className="stat-colored-title">
+                  PEMBAYARAN TERVERIFIKASI
+                </div>
+                <div
+                  className="stat-colored-number"
+                  style={{ fontSize: "1.35rem" }}
+                >
                   {formatRupiah(dataRekap.summary?.total_terbayar)}
                 </div>
               </div>
-              <div className="stat-colored-icon-box"><CheckCircle2 size={22} /></div>
+              <div className="stat-colored-icon-box">
+                <CheckCircle2 size={22} />
+              </div>
             </div>
 
             <div className="stat-card-colored stat-card-amber">
               <div>
                 <div className="stat-colored-title">TOTAL SISA TUNGGAKAN</div>
-                <div className="stat-colored-number" style={{ fontSize: '1.35rem' }}>
+                <div
+                  className="stat-colored-number"
+                  style={{ fontSize: "1.35rem" }}
+                >
                   {formatRupiah(dataRekap.summary?.total_tunggakan)}
                 </div>
               </div>
-              <div className="stat-colored-icon-box"><Clock size={22} /></div>
+              <div className="stat-colored-icon-box">
+                <Clock size={22} />
+              </div>
             </div>
 
             <div className="stat-card-colored stat-card-purple">
               <div>
                 <div className="stat-colored-title">POS KOMPONEN BIAYA</div>
-                <div className="stat-colored-number">{dataRekap.komponenBiaya?.length || 0} Pos</div>
+                <div className="stat-colored-number">
+                  {dataRekap.komponenBiaya?.length || 0} Pos
+                </div>
               </div>
-              <div className="stat-colored-icon-box"><Layers size={22} /></div>
+              <div className="stat-colored-icon-box">
+                <Layers size={22} />
+              </div>
             </div>
           </div>
 
           <div className="tab-filter-bar">
-            <button className={`tab-btn ${rekapTab === 'semua' ? 'active' : ''}`} onClick={() => setRekapTab('semua')}>
+            <button
+              className={`tab-btn ${rekapTab === "semua" ? "active" : ""}`}
+              onClick={() => setRekapTab("semua")}
+            >
               Daftar Semua Tagihan ({dataRekap.semuaTagihan?.length || 0})
             </button>
-            <button className={`tab-btn ${rekapTab === 'tunggakan' ? 'active' : ''}`} onClick={() => setRekapTab('tunggakan')}>
-              Rekap Tunggakan per Santri ({dataRekap.tunggakanSantri?.length || 0})
+            <button
+              className={`tab-btn ${rekapTab === "tunggakan" ? "active" : ""}`}
+              onClick={() => setRekapTab("tunggakan")}
+            >
+              Rekap Tunggakan per Santri (
+              {dataRekap.tunggakanSantri?.length || 0})
             </button>
-            <button className={`tab-btn ${rekapTab === 'transaksi' ? 'active' : ''}`} onClick={() => setRekapTab('transaksi')}>
-              Log Transaksi &amp; Kuitansi ({dataRekap.transaksiTerakhir?.length || 0})
+            <button
+              className={`tab-btn ${rekapTab === "transaksi" ? "active" : ""}`}
+              onClick={() => setRekapTab("transaksi")}
+            >
+              Log Transaksi &amp; Kuitansi (
+              {dataRekap.transaksiTerakhir?.length || 0})
             </button>
-            <button className={`tab-btn ${rekapTab === 'pending' ? 'active' : ''}`} onClick={() => setRekapTab('pending')}>
+            <button
+              className={`tab-btn ${rekapTab === "pending" ? "active" : ""}`}
+              onClick={() => setRekapTab("pending")}
+            >
               Pending Transfer ({dataRekap.transaksiPending?.length || 0})
             </button>
           </div>
 
           <div
             className="filter-search-box"
-            style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}
+            style={{
+              display: "flex",
+              gap: "8px",
+              alignItems: "center",
+              flexWrap: "wrap",
+            }}
           >
-            <div className="filter-search-input" style={{ flex: 1, minWidth: '240px' }}>
+            <div
+              className="filter-search-input"
+              style={{ flex: 1, minWidth: "240px" }}
+            >
               <Search size={15} color="#94a3b8" />
               <input
                 type="text"
@@ -2488,33 +3496,33 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               />
             </div>
 
-            {rekapTab === 'semua' && (
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {rekapTab === "semua" && (
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <button
                   type="button"
                   onClick={() =>
                     setPinSettingsModal({
                       isOpen: true,
-                      pin_lama: '',
-                      pin_baru: '',
-                      konfirmasi_pin: '',
+                      pin_lama: "",
+                      pin_baru: "",
+                      konfirmasi_pin: "",
                       showPin: false,
-                      error: '',
-                      saving: false
+                      error: "",
+                      saving: false,
                     })
                   }
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '7px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    background: '#ffffff',
-                    color: '#334155',
-                    fontSize: '0.76rem',
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "7px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #cbd5e1",
+                    background: "#ffffff",
+                    color: "#334155",
+                    fontSize: "0.76rem",
                     fontWeight: 700,
-                    cursor: 'pointer'
+                    cursor: "pointer",
                   }}
                   title="Atur atau Ubah PIN Keamanan Hapus Tagihan"
                 >
@@ -2525,17 +3533,23 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   disabled={(dataRekap.semuaTagihan || []).length === 0}
                   onClick={handleOpenDeleteAllModal}
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '7px 14px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: (dataRekap.semuaTagihan || []).length === 0 ? '#fca5a5' : '#dc2626',
-                    color: '#ffffff',
-                    fontSize: '0.76rem',
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "7px 14px",
+                    borderRadius: "8px",
+                    border: "none",
+                    background:
+                      (dataRekap.semuaTagihan || []).length === 0
+                        ? "#fca5a5"
+                        : "#dc2626",
+                    color: "#ffffff",
+                    fontSize: "0.76rem",
                     fontWeight: 700,
-                    cursor: (dataRekap.semuaTagihan || []).length === 0 ? 'not-allowed' : 'pointer'
+                    cursor:
+                      (dataRekap.semuaTagihan || []).length === 0
+                        ? "not-allowed"
+                        : "pointer",
                   }}
                 >
                   <Trash2 size={13} /> Hapus Semua
@@ -2545,74 +3559,116 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
           </div>
 
           <div className="table-container-card">
-            {rekapTab === 'semua' && (
+            {rekapTab === "semua" && (
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: '40px' }}>NO</th>
+                    <th className="td-center" style={{ width: "40px" }}>
+                      NO
+                    </th>
                     <th>SANTRI & NIS</th>
                     <th>POS TAGIHAN & PERIODE</th>
                     <th className="td-center">KATEGORI</th>
-                    <th style={{ textAlign: 'right' }}>TOTAL</th>
-                    <th style={{ textAlign: 'right' }}>DIBAYAR</th>
-                    <th style={{ textAlign: 'right' }}>SISA</th>
+                    <th style={{ textAlign: "right" }}>TOTAL</th>
+                    <th style={{ textAlign: "right" }}>DIBAYAR</th>
+                    <th style={{ textAlign: "right" }}>SISA</th>
                     <th className="td-center">STATUS</th>
-                    <th className="td-center" style={{ width: '110px' }}>AKSI</th>
+                    <th className="td-center" style={{ width: "110px" }}>
+                      AKSI
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredSemuaTagihan.map((item, idx) => (
-                      <tr key={item.id || idx}>
-                        <td className="td-center">{idx + 1}</td>
-                        <td>
-                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.nama_santri}</div>
-                          <div style={{ fontSize: '0.68rem', color: '#0284c7' }}>NIS: {item.nis}</div>
-                        </td>
-                        <td>
-                          <div style={{ fontWeight: 700 }}>{item.judul_tagihan}</div>
-                          <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
-                            {item.kode_tagihan} • {item.periode_bulan || '-'}
-                          </div>
-                        </td>
-                        <td className="td-center">
-                          <span className={`badge ${item.kategori === 'Bulanan' ? 'badge-info' : 'badge-purple'}`}>
-                            {item.kategori}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatRupiah(item.total_tagihan)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700, color: '#059669' }}>{formatRupiah(item.sudah_dibayar)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#dc2626' }}>{formatRupiah(item.sisa_tagihan)}</td>
-                        <td className="td-center">
-                          <span className={`badge ${item.status === 'Lunas' ? 'badge-success' : item.status === 'Cicilan' ? 'badge-warning' : 'badge-danger'}`}>
-                            {item.status}
-                          </span>
-                        </td>
-                        <td className="td-center">
-                          <div style={{ display: 'inline-flex', gap: '6px' }}>
-                            <button className="btn-action btn-action-edit" onClick={() => openEditTagihan(item)} title="Edit / Cicil">
-                              <Edit3 size={13} />
-                            </button>
-                            <button className="btn-action btn-action-delete" onClick={() => handleDeleteTagihan(item)} title="Hapus">
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    <tr key={item.id || idx}>
+                      <td className="td-center">{idx + 1}</td>
+                      <td>
+                        <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                          {item.nama_santri}
+                        </div>
+                        <div style={{ fontSize: "0.68rem", color: "#0284c7" }}>
+                          NIS: {item.nis}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>
+                          {item.judul_tagihan}
+                        </div>
+                        <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
+                          {item.kode_tagihan} • {item.periode_bulan || "-"}
+                        </div>
+                      </td>
+                      <td className="td-center">
+                        <span
+                          className={`badge ${item.kategori === "Bulanan" ? "badge-info" : "badge-purple"}`}
+                        >
+                          {item.kategori}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: "right", fontWeight: 700 }}>
+                        {formatRupiah(item.total_tagihan)}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          fontWeight: 700,
+                          color: "#059669",
+                        }}
+                      >
+                        {formatRupiah(item.sudah_dibayar)}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          fontWeight: 800,
+                          color: "#dc2626",
+                        }}
+                      >
+                        {formatRupiah(item.sisa_tagihan)}
+                      </td>
+                      <td className="td-center">
+                        <span
+                          className={`badge ${item.status === "Lunas" ? "badge-success" : item.status === "Cicilan" ? "badge-warning" : "badge-danger"}`}
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="td-center">
+                        <div style={{ display: "inline-flex", gap: "6px" }}>
+                          <button
+                            className="btn-action btn-action-edit"
+                            onClick={() => openEditTagihan(item)}
+                            title="Edit / Cicil"
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                          <button
+                            className="btn-action btn-action-delete"
+                            onClick={() => handleDeleteTagihan(item)}
+                            title="Hapus"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             )}
 
-            {rekapTab === 'tunggakan' && (
+            {rekapTab === "tunggakan" && (
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: '40px' }}>NO</th>
+                    <th className="td-center" style={{ width: "40px" }}>
+                      NO
+                    </th>
                     <th>NAMA SANTRI & NIS</th>
                     <th>ASRAMA</th>
-                    <th style={{ textAlign: 'right' }}>TUNGGAKAN BULANAN</th>
-                    <th style={{ textAlign: 'right' }}>TUNGGAKAN BEBAS</th>
-                    <th style={{ textAlign: 'right' }}>TOTAL TUNGGAKAN</th>
+                    <th style={{ textAlign: "right" }}>TUNGGAKAN BULANAN</th>
+                    <th style={{ textAlign: "right" }}>TUNGGAKAN BEBAS</th>
+                    <th style={{ textAlign: "right" }}>TOTAL TUNGGAKAN</th>
                     <th className="td-center">AKSI</th>
                   </tr>
                 </thead>
@@ -2621,21 +3677,51 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     <tr key={item.santri_id || idx}>
                       <td className="td-center">{idx + 1}</td>
                       <td>
-                        <div style={{ fontWeight: 700 }}>{item.nama_santri}</div>
-                        <div style={{ fontSize: '0.68rem', color: '#0284c7' }}>NIS: {item.nis}</div>
+                        <div style={{ fontWeight: 700 }}>
+                          {item.nama_santri}
+                        </div>
+                        <div style={{ fontSize: "0.68rem", color: "#0284c7" }}>
+                          NIS: {item.nis}
+                        </div>
                       </td>
-                      <td>{item.nama_asrama || '-'}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#d97706' }}>{formatRupiah(item.tunggakan_bulanan)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#0284c7' }}>{formatRupiah(item.tunggakan_biaya_masuk)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, color: '#dc2626' }}>{formatRupiah(item.total_tunggakan)}</td>
+                      <td>{item.nama_asrama || "-"}</td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          fontWeight: 700,
+                          color: "#d97706",
+                        }}
+                      >
+                        {formatRupiah(item.tunggakan_bulanan)}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          fontWeight: 700,
+                          color: "#0284c7",
+                        }}
+                      >
+                        {formatRupiah(item.tunggakan_biaya_masuk)}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          fontWeight: 800,
+                          color: "#dc2626",
+                        }}
+                      >
+                        {formatRupiah(item.total_tunggakan)}
+                      </td>
                       <td className="td-center">
                         <button
                           type="button"
                           className="btn btn-primary"
                           onClick={() => {
                             setSelectedSantriId(String(item.santri_id));
-                            setSantriSearchText(`${item.nama_santri} (${item.nis})`);
-                            setViewMode('kasir');
+                            setSantriSearchText(
+                              `${item.nama_santri} (${item.nis})`,
+                            );
+                            setViewMode("kasir");
                           }}
                         >
                           Buka Kasir Santri
@@ -2647,71 +3733,106 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               </table>
             )}
 
-            {rekapTab === 'transaksi' && (
+            {rekapTab === "transaksi" && (
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: '40px' }}>NO</th>
+                    <th className="td-center" style={{ width: "40px" }}>
+                      NO
+                    </th>
                     <th>NOMOR TRANSAKSI</th>
                     <th>NAMA SANTRI</th>
                     <th className="td-center">METODE</th>
-                    <th style={{ textAlign: 'right' }}>TOTAL BAYAR</th>
+                    <th style={{ textAlign: "right" }}>TOTAL BAYAR</th>
                     <th>KUITANSI</th>
                     <th>TANGGAL BAYAR</th>
-                    <th className="td-center" style={{ width: '195px' }}>AKSI</th>
+                    <th className="td-center" style={{ width: "195px" }}>
+                      AKSI
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {(dataRekap.transaksiTerakhir || []).map((trx, idx) => (
                     <tr key={trx.id || idx}>
                       <td className="td-center">{idx + 1}</td>
-                      <td><code>{trx.nomor_transaksi}</code></td>
+                      <td>
+                        <code>{trx.nomor_transaksi}</code>
+                      </td>
                       <td>
                         <div style={{ fontWeight: 700 }}>{trx.nama_santri}</div>
-                        <div style={{ fontSize: '0.68rem', color: '#64748b' }}>NIS: {trx.nis}</div>
+                        <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
+                          NIS: {trx.nis}
+                        </div>
                       </td>
-                      <td className="td-center"><span className="badge badge-info">{trx.channel_pembayaran || trx.metode_pembayaran}</span></td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>{formatRupiah(trx.total_bayar)}</td>
-                      <td><code>{trx.kuitansi_nomor || '-'}</code></td>
-                      <td>{trx.tanggal_bayar ? new Date(trx.tanggal_bayar).toLocaleString('id-ID') : '-'}</td>
                       <td className="td-center">
-                        <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                        <span className="badge badge-info">
+                          {trx.channel_pembayaran || trx.metode_pembayaran}
+                        </span>
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          fontWeight: 800,
+                          color: "#059669",
+                        }}
+                      >
+                        {formatRupiah(trx.total_bayar)}
+                      </td>
+                      <td>
+                        <code>{trx.kuitansi_nomor || "-"}</code>
+                      </td>
+                      <td>
+                        {trx.tanggal_bayar
+                          ? new Date(trx.tanggal_bayar).toLocaleString("id-ID")
+                          : "-"}
+                      </td>
+                      <td className="td-center">
+                        <div
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "6px",
+                          }}
+                        >
                           <button
                             type="button"
                             onClick={() => handleOpenDetailRiwayat(trx)}
                             style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '5px',
-                              background: '#eff6ff',
-                              color: '#1d4ed8',
-                              border: '1px solid #bfdbfe',
-                              borderRadius: '8px',
-                              padding: '5px 10px',
-                              fontSize: '0.72rem',
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "5px",
+                              background: "#eff6ff",
+                              color: "#1d4ed8",
+                              border: "1px solid #bfdbfe",
+                              borderRadius: "8px",
+                              padding: "5px 10px",
+                              fontSize: "0.72rem",
                               fontWeight: 700,
-                              cursor: 'pointer'
+                              cursor: "pointer",
                             }}
                           >
                             <Eye size={13} /> Detail
                           </button>
-                          {trx.status_pembayaran !== 'Batal' && (
+                          {trx.status_pembayaran !== "Batal" && (
                             <button
                               type="button"
-                              onClick={() => handleOpenCancelTransaksiModal(trx)}
+                              onClick={() =>
+                                handleOpenCancelTransaksiModal(trx)
+                              }
                               title="Batalkan transaksi & kembalikan tagihan"
                               style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                background: '#fef2f2',
-                                color: '#dc2626',
-                                border: '1px solid #fecaca',
-                                borderRadius: '8px',
-                                padding: '5px 9px',
-                                fontSize: '0.72rem',
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "4px",
+                                background: "#fef2f2",
+                                color: "#dc2626",
+                                border: "1px solid #fecaca",
+                                borderRadius: "8px",
+                                padding: "5px 9px",
+                                fontSize: "0.72rem",
                                 fontWeight: 700,
-                                cursor: 'pointer'
+                                cursor: "pointer",
                               }}
                             >
                               <Trash2 size={13} /> Batalkan
@@ -2725,15 +3846,17 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
               </table>
             )}
 
-            {rekapTab === 'pending' && (
+            {rekapTab === "pending" && (
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: '40px' }}>NO</th>
+                    <th className="td-center" style={{ width: "40px" }}>
+                      NO
+                    </th>
                     <th>NOMOR TRANSAKSI</th>
                     <th>NAMA SANTRI</th>
                     <th className="td-center">METODE</th>
-                    <th style={{ textAlign: 'right' }}>NOMINAL</th>
+                    <th style={{ textAlign: "right" }}>NOMINAL</th>
                     <th className="td-center">STATUS</th>
                     <th className="td-center">AKSI VERIFIKASI</th>
                   </tr>
@@ -2742,24 +3865,47 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                   {(dataRekap.transaksiPending || []).map((trx, idx) => (
                     <tr key={trx.id || idx}>
                       <td className="td-center">{idx + 1}</td>
-                      <td><code>{trx.nomor_transaksi}</code></td>
+                      <td>
+                        <code>{trx.nomor_transaksi}</code>
+                      </td>
                       <td>
                         <div style={{ fontWeight: 700 }}>{trx.nama_santri}</div>
-                        <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
-                          NIS: {trx.nis} {trx.rincian_item ? `• ${trx.rincian_item}` : ''}
+                        <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
+                          NIS: {trx.nis}{" "}
+                          {trx.rincian_item ? `• ${trx.rincian_item}` : ""}
                         </div>
                       </td>
-                      <td className="td-center"><span className="badge badge-warning">{trx.channel_pembayaran || trx.metode_pembayaran || 'Transfer'}</span></td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, color: '#d97706' }}>{formatRupiah(trx.total_bayar)}</td>
-                      <td className="td-center"><span className="badge badge-warning">Pending (Belum Masuk Kas)</span></td>
                       <td className="td-center">
-                        <div style={{ display: 'inline-flex', gap: '6px' }}>
+                        <span className="badge badge-warning">
+                          {trx.channel_pembayaran ||
+                            trx.metode_pembayaran ||
+                            "Transfer"}
+                        </span>
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          fontWeight: 800,
+                          color: "#d97706",
+                        }}
+                      >
+                        {formatRupiah(trx.total_bayar)}
+                      </td>
+                      <td className="td-center">
+                        <span className="badge badge-warning">
+                          Pending (Belum Masuk Kas)
+                        </span>
+                      </td>
+                      <td className="td-center">
+                        <div style={{ display: "inline-flex", gap: "6px" }}>
                           <button
                             type="button"
                             className="btn btn-primary"
                             disabled={processingPay}
-                            onClick={() => handleKonfirmasiTransferPendingAdmin(trx)}
-                            style={{ padding: '5px 10px', fontSize: '0.72rem' }}
+                            onClick={() =>
+                              handleKonfirmasiTransferPendingAdmin(trx)
+                            }
+                            style={{ padding: "5px 10px", fontSize: "0.72rem" }}
                           >
                             Konfirmasi Masuk
                           </button>
@@ -2768,7 +3914,12 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                             className="btn btn-outline"
                             disabled={processingPay}
                             onClick={() => handleBatalkanPendingAdmin(trx)}
-                            style={{ padding: '5px 10px', fontSize: '0.72rem', color: '#dc2626', borderColor: '#fecaca' }}
+                            style={{
+                              padding: "5px 10px",
+                              fontSize: "0.72rem",
+                              color: "#dc2626",
+                              borderColor: "#fecaca",
+                            }}
                           >
                             Batal
                           </button>
@@ -2776,9 +3927,17 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                       </td>
                     </tr>
                   ))}
-                  {(!dataRekap.transaksiPending || dataRekap.transaksiPending.length === 0) && (
+                  {(!dataRekap.transaksiPending ||
+                    dataRekap.transaksiPending.length === 0) && (
                     <tr>
-                      <td colSpan={7} style={{ padding: '28px', textAlign: 'center', color: '#94a3b8' }}>
+                      <td
+                        colSpan={7}
+                        style={{
+                          padding: "28px",
+                          textAlign: "center",
+                          color: "#94a3b8",
+                        }}
+                      >
                         Tidak ada transaksi transfer yang masih pending.
                       </td>
                     </tr>
@@ -2793,1504 +3952,2467 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       {/* =========================================================================
           MODAL TAMBAH / EDIT TAGIHAN CUSTOM (FULL-SCREEN 2 KOLOM TANPA JUDUL MANUAL)
       ========================================================================= */}
-      {isModalOpen && (() => {
-        const selectedSantriObj = santriList.find((s) => String(s.id) === String(formTagihan.santri_id));
-        const selectedKompObj = (dataRekap.komponenBiaya || []).find((k) => String(k.id) === String(formTagihan.komponen_id));
-        const isBulananKomp = !selectedKompObj || selectedKompObj.kategori === 'Bulanan';
+      {isModalOpen &&
+        (() => {
+          const selectedSantriObj = santriList.find(
+            (s) => String(s.id) === String(formTagihan.santri_id),
+          );
+          const selectedKompObj = (dataRekap.komponenBiaya || []).find(
+            (k) => String(k.id) === String(formTagihan.komponen_id),
+          );
+          const isBulananKomp =
+            !selectedKompObj || selectedKompObj.kategori === "Bulanan";
 
-        const filteredModalKomponen = (dataRekap.komponenBiaya || []).filter((k) => {
-          if (modalFilterTipe === 'Bulanan') return k.kategori === 'Bulanan';
-          if (modalFilterTipe === 'Sekali Bayar') return k.kategori !== 'Bulanan';
-          return true;
-        });
+          const filteredModalKomponen = (dataRekap.komponenBiaya || []).filter(
+            (k) => {
+              if (modalFilterTipe === "Bulanan")
+                return k.kategori === "Bulanan";
+              if (modalFilterTipe === "Sekali Bayar")
+                return k.kategori !== "Bulanan";
+              return true;
+            },
+          );
 
-        const totalNum = Math.max(0, parseFloat(formTagihan.total_tagihan) || 0);
-        const dibayarNum =
-          skemaBayar === 'lunas'
-            ? totalNum
-            : skemaBayar === 'belum'
-            ? 0
-            : Math.min(totalNum, Math.max(0, parseFloat(formTagihan.sudah_dibayar) || 0));
-        const sisaNum = Math.max(0, totalNum - dibayarNum);
-        const persenLunas = totalNum > 0 ? Math.min(100, Math.round((dibayarNum / totalNum) * 100)) : 0;
+          const totalNum = Math.max(
+            0,
+            parseFloat(formTagihan.total_tagihan) || 0,
+          );
+          const dibayarNum =
+            skemaBayar === "lunas"
+              ? totalNum
+              : skemaBayar === "belum"
+                ? 0
+                : Math.min(
+                    totalNum,
+                    Math.max(0, parseFloat(formTagihan.sudah_dibayar) || 0),
+                  );
+          const sisaNum = Math.max(0, totalNum - dibayarNum);
+          const persenLunas =
+            totalNum > 0
+              ? Math.min(100, Math.round((dibayarNum / totalNum) * 100))
+              : 0;
 
-        const autoJudulPreview = selectedKompObj
-          ? `${selectedKompObj.nama_komponen}${formTagihan.periode_bulan ? ` - ${formTagihan.periode_bulan}` : ''}`
-          : 'Pilih Komponen Biaya';
+          const autoJudulPreview = selectedKompObj
+            ? `${selectedKompObj.nama_komponen}${formTagihan.periode_bulan ? ` - ${formTagihan.periode_bulan}` : ""}`
+            : "Pilih Komponen Biaya";
 
-        return (
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(15, 23, 42, 0.72)',
-              backdropFilter: 'blur(6px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 9999,
-              padding: '16px'
-            }}
-          >
+          return (
             <div
               style={{
-                background: '#f8fafc',
-                borderRadius: '18px',
-                width: '96vw',
-                maxWidth: '1160px',
-                minHeight: '82vh',
-                maxHeight: '94vh',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-                boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.45)',
-                border: '1px solid #cbd5e1'
+                position: "fixed",
+                inset: 0,
+                background: "rgba(15, 23, 42, 0.72)",
+                backdropFilter: "blur(6px)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                zIndex: 9999,
+                padding: "16px",
               }}
             >
-              {/* Header */}
               <div
                 style={{
-                  padding: '16px 24px',
-                  background: 'linear-gradient(135deg, #064e3b 0%, #047857 55%, #059669 100%)',
-                  color: '#ffffff',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
+                  background: "#f8fafc",
+                  borderRadius: "18px",
+                  width: "96vw",
+                  maxWidth: "1160px",
+                  minHeight: "82vh",
+                  maxHeight: "94vh",
+                  display: "flex",
+                  flexDirection: "column",
+                  overflow: "hidden",
+                  boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.45)",
+                  border: "1px solid #cbd5e1",
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <CreditCard size={22} />
-                  <div>
-                    <h3 style={{ margin: 0, fontWeight: 800, fontSize: '1.05rem' }}>
-                      {formMode === 'add' ? 'Tambah Tagihan Custom Santri' : 'Kelola Tagihan & Cicilan Santri'}
-                    </h3>
-                    <div style={{ fontSize: '0.74rem', color: '#d1fae5' }}>
-                      Pilih Pos Biaya Bulanan atau Satu Kali Bayar (Bisa Dicicil)
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  style={{
-                    background: 'rgba(255,255,255,0.18)',
-                    border: 'none',
-                    color: '#fff',
-                    cursor: 'pointer',
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <X size={16} /> Tutup
-                </button>
-              </div>
-
-              <form
-                onSubmit={handleSimpanTagihan}
-                style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
-              >
+                {/* Header */}
                 <div
                   style={{
-                    padding: '22px 24px',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(440px, 1fr))',
-                    gap: '22px',
-                    alignItems: 'start'
+                    padding: "16px 24px",
+                    background:
+                      "linear-gradient(135deg, #064e3b 0%, #047857 55%, #059669 100%)",
+                    color: "#ffffff",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
                   }}
                 >
-                  {/* Kolom Kiri */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px', border: '1px solid #e2e8f0' }}>
-                      <label style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '8px' }}>
-                        1. Pilih Santri *
-                      </label>
-                      <SearchableSelect
-                        options={santriList.map((s) => ({
-                          value: s.id,
-                          label: s.nama_santri,
-                          sublabel: `NIS: ${s.nis} • ${s.nama_asrama || 'Asrama'}`
-                        }))}
-                        value={formTagihan.santri_id}
-                        onChange={(val) => setFormTagihan({ ...formTagihan, santri_id: val })}
-                        placeholder="-- Pilih atau cari santri --"
-                      />
-                      {selectedSantriObj && (
-                        <div style={{ marginTop: '10px', fontSize: '0.75rem', color: '#0369a1', fontWeight: 700 }}>
-                          NIS: {selectedSantriObj.nis} • {selectedSantriObj.nama_asrama || 'Asrama'}
-                        </div>
-                      )}
-                    </div>
-
-                    <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px', border: '1px solid #e2e8f0' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                        <label style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>2. Pilih Komponen Pos Biaya *</label>
-                        <div style={{ display: 'flex', gap: '4px', background: '#f1f5f9', padding: '3px', borderRadius: '8px' }}>
-                          {['Semua', 'Bulanan', 'Sekali Bayar'].map((t) => (
-                            <button
-                              key={t}
-                              type="button"
-                              onClick={() => setModalFilterTipe(t)}
-                              style={{
-                                border: 'none',
-                                padding: '4px 9px',
-                                borderRadius: '6px',
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                background: modalFilterTipe === t ? '#0284c7' : 'transparent',
-                                color: modalFilterTipe === t ? '#fff' : '#64748b'
-                              }}
-                            >
-                              {t}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '10px' }}>
-                        {filteredModalKomponen.map((k) => {
-                          const isSelected = String(formTagihan.komponen_id) === String(k.id);
-                          const isBulan = k.kategori === 'Bulanan';
-                          return (
-                            <div
-                              key={k.id}
-                              onClick={() => {
-                                const nextPeriode = isBulan ? 'November 2026' : 'TA 2026/2027 (Satu Kali Bayar)';
-                                const nextTotal = String(parseFloat(k.nominal_default || 0));
-                                setFormTagihan({
-                                  ...formTagihan,
-                                  komponen_id: String(k.id),
-                                  total_tagihan: nextTotal,
-                                  sudah_dibayar: skemaBayar === 'lunas' ? nextTotal : formTagihan.sudah_dibayar,
-                                  periode_bulan: nextPeriode
-                                });
-                              }}
-                              style={{
-                                padding: '12px',
-                                borderRadius: '10px',
-                                border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
-                                background: isSelected ? '#ecfdf5' : '#ffffff',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              <div style={{ fontSize: '0.65rem', fontWeight: 800, color: isBulan ? '#0284c7' : '#d97706' }}>
-                                {isBulan ? 'SPP RUTIN BULANAN' : 'BEBAS / SATU KALI BAYAR'}
-                              </div>
-                              <div style={{ fontWeight: 800, fontSize: '0.82rem', color: '#0f172a', margin: '4px 0' }}>
-                                {k.nama_komponen}
-                              </div>
-                              <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#059669' }}>
-                                {formatRupiah(k.nominal_default)}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px', border: '1px solid #e2e8f0' }}>
-                      <label style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '10px' }}>
-                        3. Periode & Jatuh Tempo
-                      </label>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                        <div>
-                          <label style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
-                            Periode Tagihan
-                          </label>
-                          {isBulananKomp ? (
-                            <select
-                              value={formTagihan.periode_bulan}
-                              onChange={(e) => setFormTagihan({ ...formTagihan, periode_bulan: e.target.value })}
-                              style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: 600 }}
-                            >
-                              {[
-                                'Oktober 2026', 'November 2026', 'Desember 2026', 'Januari 2027',
-                                'Februari 2027', 'Maret 2027', 'April 2027', 'Mei 2027', 'Juni 2027'
-                              ].map((b) => (
-                                <option key={b} value={b}>{b}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              type="text"
-                              value={formTagihan.periode_bulan}
-                              onChange={(e) => setFormTagihan({ ...formTagihan, periode_bulan: e.target.value })}
-                              style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
-                            />
-                          )}
-                        </div>
-                        <div>
-                          <label style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
-                            Jatuh Tempo
-                          </label>
-                          <input
-                            type="date"
-                            value={formTagihan.jatuh_tempo}
-                            onChange={(e) => setFormTagihan({ ...formTagihan, jatuh_tempo: e.target.value })}
-                            style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
-                          />
-                        </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                    }}
+                  >
+                    <CreditCard size={22} />
+                    <div>
+                      <h3
+                        style={{
+                          margin: 0,
+                          fontWeight: 800,
+                          fontSize: "1.05rem",
+                        }}
+                      >
+                        {formMode === "add"
+                          ? "Tambah Tagihan Custom Santri"
+                          : "Kelola Tagihan & Cicilan Santri"}
+                      </h3>
+                      <div style={{ fontSize: "0.74rem", color: "#d1fae5" }}>
+                        Pilih Pos Biaya Bulanan atau Satu Kali Bayar (Bisa
+                        Dicicil)
                       </div>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    style={{
+                      background: "rgba(255,255,255,0.18)",
+                      border: "none",
+                      color: "#fff",
+                      cursor: "pointer",
+                      padding: "6px 12px",
+                      borderRadius: "8px",
+                      fontWeight: 700,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                    }}
+                  >
+                    <X size={16} /> Tutup
+                  </button>
+                </div>
 
-                  {/* Kolom Kanan */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px', border: '1px solid #e2e8f0' }}>
-                      <label style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '8px' }}>
-                        4. Nominal Total Tagihan (Rp) *
-                      </label>
-                      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                        <span style={{ position: 'absolute', left: '14px', fontSize: '0.9rem', fontWeight: 700, color: '#64748b' }}>Rp</span>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          required
-                          value={formatNumberWithSeparator(formTagihan.total_tagihan)}
-                          onChange={(e) => setFormTagihan({ ...formTagihan, total_tagihan: String(parseNumberFromFormatted(e.target.value)) })}
-                          placeholder="0"
+                <form
+                  onSubmit={handleSimpanTagihan}
+                  style={{
+                    flex: 1,
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: "22px 24px",
+                      display: "grid",
+                      gridTemplateColumns:
+                        "repeat(auto-fit, minmax(440px, 1fr))",
+                      gap: "22px",
+                      alignItems: "start",
+                    }}
+                  >
+                    {/* Kolom Kiri */}
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "16px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          background: "#ffffff",
+                          borderRadius: "14px",
+                          padding: "18px",
+                          border: "1px solid #e2e8f0",
+                        }}
+                      >
+                        <label
                           style={{
-                            width: '100%',
-                            padding: '11px 14px 11px 44px',
-                            borderRadius: '10px',
-                            border: '1.5px solid #cbd5e1',
-                            fontSize: '1.05rem',
+                            fontSize: "0.82rem",
                             fontWeight: 800,
-                            boxSizing: 'border-box',
-                            textAlign: 'right'
+                            color: "#0f172a",
+                            display: "block",
+                            marginBottom: "8px",
                           }}
+                        >
+                          1. Pilih Santri *
+                        </label>
+                        <SearchableSelect
+                          options={santriList.map((s) => ({
+                            value: s.id,
+                            label: s.nama_santri,
+                            sublabel: `NIS: ${s.nis} • ${s.nama_asrama || "Asrama"}`,
+                          }))}
+                          value={formTagihan.santri_id}
+                          onChange={(val) =>
+                            setFormTagihan({ ...formTagihan, santri_id: val })
+                          }
+                          placeholder="-- Pilih atau cari santri --"
                         />
-                      </div>
-                    </div>
-
-                    <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px', border: '1px solid #e2e8f0' }}>
-                      <label style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '10px' }}>
-                        5. Skema Pembayaran (Belum Bayar / Cicilan / Lunas)
-                      </label>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: skemaBayar === 'cicil' ? '12px' : 0 }}>
-                        {[
-                          { id: 'belum', label: '⏳ Belum Bayar' },
-                          { id: 'cicil', label: '💳 Bayar Cicilan' },
-                          { id: 'lunas', label: '✅ Langsung Lunas' }
-                        ].map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => {
-                              setSkemaBayar(s.id);
-                              if (s.id === 'belum') setFormTagihan({ ...formTagihan, sudah_dibayar: '0' });
-                              if (s.id === 'lunas') setFormTagihan({ ...formTagihan, sudah_dibayar: String(totalNum) });
-                              if (s.id === 'cicil') setFormTagihan({ ...formTagihan, sudah_dibayar: String(Math.round(totalNum * 0.5)) });
-                            }}
+                        {selectedSantriObj && (
+                          <div
                             style={{
-                              padding: '10px',
-                              borderRadius: '8px',
-                              border: skemaBayar === s.id ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                              background: skemaBayar === s.id ? '#e0f2fe' : '#ffffff',
-                              fontWeight: 800,
-                              fontSize: '0.76rem',
-                              cursor: 'pointer'
+                              marginTop: "10px",
+                              fontSize: "0.75rem",
+                              color: "#0369a1",
+                              fontWeight: 700,
                             }}
                           >
-                            {s.label}
-                          </button>
-                        ))}
+                            NIS: {selectedSantriObj.nis} •{" "}
+                            {selectedSantriObj.nama_asrama || "Asrama"}
+                          </div>
+                        )}
                       </div>
 
-                      {skemaBayar === 'cicil' && (
-                        <div>
-                          <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', display: 'block', marginBottom: '4px' }}>
-                            Nominal Cicilan Dibayar (Rp)
+                      <div
+                        style={{
+                          background: "#ffffff",
+                          borderRadius: "14px",
+                          padding: "18px",
+                          border: "1px solid #e2e8f0",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            marginBottom: "10px",
+                          }}
+                        >
+                          <label
+                            style={{
+                              fontSize: "0.82rem",
+                              fontWeight: 800,
+                              color: "#0f172a",
+                            }}
+                          >
+                            2. Pilih Komponen Pos Biaya *
                           </label>
-                          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                            <span style={{ position: 'absolute', left: '12px', fontSize: '0.85rem', fontWeight: 700, color: '#b45309' }}>Rp</span>
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              value={formatNumberWithSeparator(formTagihan.sudah_dibayar)}
-                              onChange={(e) => setFormTagihan({ ...formTagihan, sudah_dibayar: String(parseNumberFromFormatted(e.target.value)) })}
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: "4px",
+                              background: "#f1f5f9",
+                              padding: "3px",
+                              borderRadius: "8px",
+                            }}
+                          >
+                            {["Semua", "Bulanan", "Sekali Bayar"].map((t) => (
+                              <button
+                                key={t}
+                                type="button"
+                                onClick={() => setModalFilterTipe(t)}
+                                style={{
+                                  border: "none",
+                                  padding: "4px 9px",
+                                  borderRadius: "6px",
+                                  fontSize: "0.7rem",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                  background:
+                                    modalFilterTipe === t
+                                      ? "#0284c7"
+                                      : "transparent",
+                                  color:
+                                    modalFilterTipe === t ? "#fff" : "#64748b",
+                                }}
+                              >
+                                {t}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns:
+                              "repeat(auto-fill, minmax(200px, 1fr))",
+                            gap: "10px",
+                          }}
+                        >
+                          {filteredModalKomponen.map((k) => {
+                            const isSelected =
+                              String(formTagihan.komponen_id) === String(k.id);
+                            const isBulan = k.kategori === "Bulanan";
+                            return (
+                              <div
+                                key={k.id}
+                                onClick={() => {
+                                  const nextPeriode = isBulan
+                                    ? "November 2026"
+                                    : "TA 2026/2027 (Satu Kali Bayar)";
+                                  const nextTotal = String(
+                                    parseFloat(k.nominal_default || 0),
+                                  );
+                                  setFormTagihan({
+                                    ...formTagihan,
+                                    komponen_id: String(k.id),
+                                    total_tagihan: nextTotal,
+                                    sudah_dibayar:
+                                      skemaBayar === "lunas"
+                                        ? nextTotal
+                                        : formTagihan.sudah_dibayar,
+                                    periode_bulan: nextPeriode,
+                                  });
+                                }}
+                                style={{
+                                  padding: "12px",
+                                  borderRadius: "10px",
+                                  border: isSelected
+                                    ? "2px solid #059669"
+                                    : "1px solid #cbd5e1",
+                                  background: isSelected
+                                    ? "#ecfdf5"
+                                    : "#ffffff",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    fontSize: "0.65rem",
+                                    fontWeight: 800,
+                                    color: isBulan ? "#0284c7" : "#d97706",
+                                  }}
+                                >
+                                  {isBulan
+                                    ? "SPP RUTIN BULANAN"
+                                    : "BEBAS / SATU KALI BAYAR"}
+                                </div>
+                                <div
+                                  style={{
+                                    fontWeight: 800,
+                                    fontSize: "0.82rem",
+                                    color: "#0f172a",
+                                    margin: "4px 0",
+                                  }}
+                                >
+                                  {k.nama_komponen}
+                                </div>
+                                <div
+                                  style={{
+                                    fontWeight: 800,
+                                    fontSize: "0.85rem",
+                                    color: "#059669",
+                                  }}
+                                >
+                                  {formatRupiah(k.nominal_default)}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          background: "#ffffff",
+                          borderRadius: "14px",
+                          padding: "18px",
+                          border: "1px solid #e2e8f0",
+                        }}
+                      >
+                        <label
+                          style={{
+                            fontSize: "0.82rem",
+                            fontWeight: 800,
+                            color: "#0f172a",
+                            display: "block",
+                            marginBottom: "10px",
+                          }}
+                        >
+                          3. Periode & Jatuh Tempo
+                        </label>
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "1fr 1fr",
+                            gap: "12px",
+                          }}
+                        >
+                          <div>
+                            <label
                               style={{
-                                width: '100%',
-                                padding: '10px 12px 10px 42px',
-                                borderRadius: '8px',
-                                border: '1.5px solid #f59e0b',
-                                fontWeight: 800,
-                                boxSizing: 'border-box',
-                                textAlign: 'right'
+                                fontSize: "0.74rem",
+                                fontWeight: 700,
+                                color: "#475569",
+                                display: "block",
+                                marginBottom: "4px",
+                              }}
+                            >
+                              Periode Tagihan
+                            </label>
+                            {isBulananKomp ? (
+                              <select
+                                value={formTagihan.periode_bulan}
+                                onChange={(e) =>
+                                  setFormTagihan({
+                                    ...formTagihan,
+                                    periode_bulan: e.target.value,
+                                  })
+                                }
+                                style={{
+                                  width: "100%",
+                                  padding: "9px 12px",
+                                  borderRadius: "8px",
+                                  border: "1px solid #cbd5e1",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {[
+                                  "Oktober 2026",
+                                  "November 2026",
+                                  "Desember 2026",
+                                  "Januari 2027",
+                                  "Februari 2027",
+                                  "Maret 2027",
+                                  "April 2027",
+                                  "Mei 2027",
+                                  "Juni 2027",
+                                ].map((b) => (
+                                  <option key={b} value={b}>
+                                    {b}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type="text"
+                                value={formTagihan.periode_bulan}
+                                onChange={(e) =>
+                                  setFormTagihan({
+                                    ...formTagihan,
+                                    periode_bulan: e.target.value,
+                                  })
+                                }
+                                style={{
+                                  width: "100%",
+                                  padding: "9px 12px",
+                                  borderRadius: "8px",
+                                  border: "1px solid #cbd5e1",
+                                  boxSizing: "border-box",
+                                }}
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "0.74rem",
+                                fontWeight: 700,
+                                color: "#475569",
+                                display: "block",
+                                marginBottom: "4px",
+                              }}
+                            >
+                              Jatuh Tempo
+                            </label>
+                            <input
+                              type="date"
+                              value={formTagihan.jatuh_tempo}
+                              onChange={(e) =>
+                                setFormTagihan({
+                                  ...formTagihan,
+                                  jatuh_tempo: e.target.value,
+                                })
+                              }
+                              style={{
+                                width: "100%",
+                                padding: "9px 12px",
+                                borderRadius: "8px",
+                                border: "1px solid #cbd5e1",
+                                boxSizing: "border-box",
                               }}
                             />
                           </div>
                         </div>
-                      )}
+                      </div>
                     </div>
 
-                    <div style={{ background: '#0f172a', color: '#ffffff', borderRadius: '14px', padding: '18px' }}>
-                      <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700 }}>RINGKASAN TAGIHAN</div>
-                      <div style={{ fontSize: '0.96rem', fontWeight: 800, margin: '4px 0 12px' }}>{autoJudulPreview}</div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '10px' }}>
-                        <div>
-                          <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Total</div>
-                          <div style={{ fontWeight: 800 }}>{formatRupiah(totalNum)}</div>
+                    {/* Kolom Kanan */}
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "16px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          background: "#ffffff",
+                          borderRadius: "14px",
+                          padding: "18px",
+                          border: "1px solid #e2e8f0",
+                        }}
+                      >
+                        <label
+                          style={{
+                            fontSize: "0.82rem",
+                            fontWeight: 800,
+                            color: "#0f172a",
+                            display: "block",
+                            marginBottom: "8px",
+                          }}
+                        >
+                          4. Nominal Total Tagihan (Rp) *
+                        </label>
+                        <div
+                          style={{
+                            position: "relative",
+                            display: "flex",
+                            alignItems: "center",
+                          }}
+                        >
+                          <span
+                            style={{
+                              position: "absolute",
+                              left: "14px",
+                              fontSize: "0.9rem",
+                              fontWeight: 700,
+                              color: "#64748b",
+                            }}
+                          >
+                            Rp
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            value={formatNumberWithSeparator(
+                              formTagihan.total_tagihan,
+                            )}
+                            onChange={(e) =>
+                              setFormTagihan({
+                                ...formTagihan,
+                                total_tagihan: String(
+                                  parseNumberFromFormatted(e.target.value),
+                                ),
+                              })
+                            }
+                            placeholder="0"
+                            style={{
+                              width: "100%",
+                              padding: "11px 14px 11px 44px",
+                              borderRadius: "10px",
+                              border: "1.5px solid #cbd5e1",
+                              fontSize: "1.05rem",
+                              fontWeight: 800,
+                              boxSizing: "border-box",
+                              textAlign: "right",
+                            }}
+                          />
                         </div>
-                        <div>
-                          <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Dibayar</div>
-                          <div style={{ fontWeight: 800, color: '#34d399' }}>{formatRupiah(dibayarNum)}</div>
+                      </div>
+
+                      <div
+                        style={{
+                          background: "#ffffff",
+                          borderRadius: "14px",
+                          padding: "18px",
+                          border: "1px solid #e2e8f0",
+                        }}
+                      >
+                        <label
+                          style={{
+                            fontSize: "0.82rem",
+                            fontWeight: 800,
+                            color: "#0f172a",
+                            display: "block",
+                            marginBottom: "10px",
+                          }}
+                        >
+                          5. Skema Pembayaran (Belum Bayar / Cicilan / Lunas)
+                        </label>
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(3, 1fr)",
+                            gap: "8px",
+                            marginBottom: skemaBayar === "cicil" ? "12px" : 0,
+                          }}
+                        >
+                          {[
+                            { id: "belum", label: "⏳ Belum Bayar" },
+                            { id: "cicil", label: "💳 Bayar Cicilan" },
+                            { id: "lunas", label: "✅ Langsung Lunas" },
+                          ].map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                setSkemaBayar(s.id);
+                                if (s.id === "belum")
+                                  setFormTagihan({
+                                    ...formTagihan,
+                                    sudah_dibayar: "0",
+                                  });
+                                if (s.id === "lunas")
+                                  setFormTagihan({
+                                    ...formTagihan,
+                                    sudah_dibayar: String(totalNum),
+                                  });
+                                if (s.id === "cicil")
+                                  setFormTagihan({
+                                    ...formTagihan,
+                                    sudah_dibayar: String(
+                                      Math.round(totalNum * 0.5),
+                                    ),
+                                  });
+                              }}
+                              style={{
+                                padding: "10px",
+                                borderRadius: "8px",
+                                border:
+                                  skemaBayar === s.id
+                                    ? "2px solid #0284c7"
+                                    : "1px solid #cbd5e1",
+                                background:
+                                  skemaBayar === s.id ? "#e0f2fe" : "#ffffff",
+                                fontWeight: 800,
+                                fontSize: "0.76rem",
+                                cursor: "pointer",
+                              }}
+                            >
+                              {s.label}
+                            </button>
+                          ))}
                         </div>
-                        <div>
-                          <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Sisa</div>
-                          <div style={{ fontWeight: 800, color: '#f87171' }}>{formatRupiah(sisaNum)}</div>
+
+                        {skemaBayar === "cicil" && (
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "0.75rem",
+                                fontWeight: 700,
+                                color: "#92400e",
+                                display: "block",
+                                marginBottom: "4px",
+                              }}
+                            >
+                              Nominal Cicilan Dibayar (Rp)
+                            </label>
+                            <div
+                              style={{
+                                position: "relative",
+                                display: "flex",
+                                alignItems: "center",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  position: "absolute",
+                                  left: "12px",
+                                  fontSize: "0.85rem",
+                                  fontWeight: 700,
+                                  color: "#b45309",
+                                }}
+                              >
+                                Rp
+                              </span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={formatNumberWithSeparator(
+                                  formTagihan.sudah_dibayar,
+                                )}
+                                onChange={(e) =>
+                                  setFormTagihan({
+                                    ...formTagihan,
+                                    sudah_dibayar: String(
+                                      parseNumberFromFormatted(e.target.value),
+                                    ),
+                                  })
+                                }
+                                style={{
+                                  width: "100%",
+                                  padding: "10px 12px 10px 42px",
+                                  borderRadius: "8px",
+                                  border: "1.5px solid #f59e0b",
+                                  fontWeight: 800,
+                                  boxSizing: "border-box",
+                                  textAlign: "right",
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div
+                        style={{
+                          background: "#0f172a",
+                          color: "#ffffff",
+                          borderRadius: "14px",
+                          padding: "18px",
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: "0.7rem",
+                            color: "#94a3b8",
+                            fontWeight: 700,
+                          }}
+                        >
+                          RINGKASAN TAGIHAN
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "0.96rem",
+                            fontWeight: 800,
+                            margin: "4px 0 12px",
+                          }}
+                        >
+                          {autoJudulPreview}
+                        </div>
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(3, 1fr)",
+                            gap: "10px",
+                            borderTop: "1px solid rgba(255,255,255,0.15)",
+                            paddingTop: "10px",
+                          }}
+                        >
+                          <div>
+                            <div
+                              style={{ fontSize: "0.68rem", color: "#94a3b8" }}
+                            >
+                              Total
+                            </div>
+                            <div style={{ fontWeight: 800 }}>
+                              {formatRupiah(totalNum)}
+                            </div>
+                          </div>
+                          <div>
+                            <div
+                              style={{ fontSize: "0.68rem", color: "#94a3b8" }}
+                            >
+                              Dibayar
+                            </div>
+                            <div style={{ fontWeight: 800, color: "#34d399" }}>
+                              {formatRupiah(dibayarNum)}
+                            </div>
+                          </div>
+                          <div>
+                            <div
+                              style={{ fontSize: "0.68rem", color: "#94a3b8" }}
+                            >
+                              Sisa
+                            </div>
+                            <div style={{ fontWeight: 800, color: "#f87171" }}>
+                              {formatRupiah(sisaNum)}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div style={{ padding: '14px 24px', background: '#ffffff', borderTop: '1px solid #cbd5e1', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                  <button type="button" className="btn btn-outline" onClick={() => setIsModalOpen(false)}>Batal</button>
-                  <button type="submit" disabled={submitting} className="btn btn-primary">
-                    <Save size={14} /> {submitting ? 'Menyimpan...' : 'Simpan Tagihan'}
-                  </button>
-                </div>
-              </form>
+                  <div
+                    style={{
+                      padding: "14px 24px",
+                      background: "#ffffff",
+                      borderTop: "1px solid #cbd5e1",
+                      display: "flex",
+                      justifyContent: "flex-end",
+                      gap: "10px",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => setIsModalOpen(false)}
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="btn btn-primary"
+                    >
+                      <Save size={14} />{" "}
+                      {submitting ? "Menyimpan..." : "Simpan Tagihan"}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
 
       {/* =========================================================================
           MODAL RINCIAN AWAL MASUK 2026/2027 & KELOLA KOMPONEN BIAYA (FULL SCREEN)
       ========================================================================= */}
-      {isRincianBiayaModalOpen && (() => {
-        const allKomp = dataRekap.komponenBiaya || [];
+      {isRincianBiayaModalOpen &&
+        (() => {
+          const allKomp = dataRekap.komponenBiaya || [];
 
-        const groupThemes = [
-          { bg: '#faf5ff', border: '#a855f7', color: '#7e22ce', chipBg: '#f3e8ff' },
-          { bg: '#f0fdf4', border: '#22c55e', color: '#15803d', chipBg: '#dcfce7' },
-          { bg: '#eff6ff', border: '#3b82f6', color: '#1d4ed8', chipBg: '#dbeafe' },
-          { bg: '#fffbeb', border: '#f59e0b', color: '#b45309', chipBg: '#fef3c7' },
-          { bg: '#f0fdfa', border: '#14b8a6', color: '#0f766e', chipBg: '#ccfbf1' }
-        ];
+          const groupThemes = [
+            {
+              bg: "#faf5ff",
+              border: "#a855f7",
+              color: "#7e22ce",
+              chipBg: "#f3e8ff",
+            },
+            {
+              bg: "#f0fdf4",
+              border: "#22c55e",
+              color: "#15803d",
+              chipBg: "#dcfce7",
+            },
+            {
+              bg: "#eff6ff",
+              border: "#3b82f6",
+              color: "#1d4ed8",
+              chipBg: "#dbeafe",
+            },
+            {
+              bg: "#fffbeb",
+              border: "#f59e0b",
+              color: "#b45309",
+              chipBg: "#fef3c7",
+            },
+            {
+              bg: "#f0fdfa",
+              border: "#14b8a6",
+              color: "#0f766e",
+              chipBg: "#ccfbf1",
+            },
+          ];
 
-        const isItemInTab = (item, tab) => {
-          if (!tab || tab === 'Semua') return true;
-          const j = resolveJenjangKomponen(item);
-          return j === tab || j === 'Semua';
-        };
-
-        const tabItems = allKomp.filter((item) => isItemInTab(item, rincianBiayaTab));
-        const allGroupNames = Array.from(new Set(allKomp.map((it) => resolveKelompokKomponen(it))));
-        const tabGroupNames = Array.from(new Set(tabItems.map((it) => resolveKelompokKomponen(it))));
-        const groupColorMap = new Map(
-          allGroupNames.map((name, idx) => [name, groupThemes[idx % groupThemes.length]])
-        );
-
-        const qKomp = komponenSearch.trim().toLowerCase();
-        const filteredKomp = tabItems.filter((item) => {
-          const gName = resolveKelompokKomponen(item);
-          if (komponenGroupFilter !== 'Semua' && gName !== komponenGroupFilter) return false;
-          if (!qKomp) return true;
-          return (
-            String(item.nama_komponen || '').toLowerCase().includes(qKomp) ||
-            String(gName).toLowerCase().includes(qKomp) ||
-            String(resolveJenjangKomponen(item)).toLowerCase().includes(qKomp) ||
-            String(item.deskripsi || '').toLowerCase().includes(qKomp)
-          );
-        });
-
-        const groupMap = new Map();
-        for (const item of filteredKomp) {
-          const groupName = resolveKelompokKomponen(item);
-          if (!groupMap.has(groupName)) groupMap.set(groupName, []);
-          groupMap.get(groupName).push(item);
-        }
-
-        const groupedKomponen = Array.from(groupMap.entries()).map(([name, items]) => ({
-          name,
-          items,
-          subtotal: items.reduce((sum, it) => sum + (parseFloat(it.nominal_default) || 0), 0)
-        }));
-
-        const grandTotalKomponen = groupedKomponen.reduce((sum, g) => sum + g.subtotal, 0);
-
-        const jenjangTabs = ['Semua', 'SMP', 'SMA', 'SMK', 'Kuliah'].map((key) => {
-          const itemsForJ = allKomp.filter((it) => isItemInTab(it, key));
-          const totalForJ = itemsForJ.reduce((s, it) => s + (parseFloat(it.nominal_default) || 0), 0);
-          return {
-            key,
-            label: key === 'Semua' ? 'Semua Jenjang' : key === 'Kuliah' ? 'Kuliah' : `Jenjang ${key}`,
-            count: itemsForJ.length,
-            total: totalForJ
+          const isItemInTab = (item, tab) => {
+            if (!tab || tab === "Semua") return true;
+            const j = resolveJenjangKomponen(item);
+            return j === tab || j === "Semua";
           };
-        });
 
-        const komponenSuggestions = Array.from(
-          new Set([
-            'Adm Sekolah',
-            'Adm Pesantren',
-            'SPP Rutin (Bulanan)',
-            'Biaya Ulangan Semester',
-            'Biaya Masuk',
-            'Daftar Ulang',
-            'Biaya Kuliah',
-            'Kegiatan & Ujian',
-            'Lainnya',
-            ...allGroupNames
-          ])
-        );
+          const tabItems = allKomp.filter((item) =>
+            isItemInTab(item, rincianBiayaTab),
+          );
+          const allGroupNames = Array.from(
+            new Set(allKomp.map((it) => resolveKelompokKomponen(it))),
+          );
+          const tabGroupNames = Array.from(
+            new Set(tabItems.map((it) => resolveKelompokKomponen(it))),
+          );
+          const groupColorMap = new Map(
+            allGroupNames.map((name, idx) => [
+              name,
+              groupThemes[idx % groupThemes.length],
+            ]),
+          );
 
-        const compactInputStyle = {
-          width: '100%',
-          height: '34px',
-          padding: '0 10px',
-          borderRadius: '7px',
-          border: '1px solid #cbd5e1',
-          fontSize: '0.78rem',
-          fontWeight: 600,
-          background: '#ffffff',
-          color: '#0f172a',
-          boxSizing: 'border-box'
-        };
+          const qKomp = komponenSearch.trim().toLowerCase();
+          const filteredKomp = tabItems.filter((item) => {
+            const gName = resolveKelompokKomponen(item);
+            if (
+              komponenGroupFilter !== "Semua" &&
+              gName !== komponenGroupFilter
+            )
+              return false;
+            if (!qKomp) return true;
+            return (
+              String(item.nama_komponen || "")
+                .toLowerCase()
+                .includes(qKomp) ||
+              String(gName).toLowerCase().includes(qKomp) ||
+              String(resolveJenjangKomponen(item))
+                .toLowerCase()
+                .includes(qKomp) ||
+              String(item.deskripsi || "")
+                .toLowerCase()
+                .includes(qKomp)
+            );
+          });
 
-        const targetGrpNorm =
-          (formKomponen.kelompok_komponen || '').trim().toLowerCase() ||
-          (formKomponen.kategori === 'Bulanan' ? 'spp rutin (bulanan)' : 'biaya masuk');
-        const existingGrpSum = tabItems
-          .filter((it) => {
-            if (editingKompId && String(it.id) === String(editingKompId)) return false;
-            return resolveKelompokKomponen(it).toLowerCase() === targetGrpNorm;
-          })
-          .reduce((sum, it) => sum + (parseFloat(it.nominal_default) || 0), 0);
-        const liveSubtotalPreview = existingGrpSum + (parseFloat(formKomponen.nominal_default) || 0);
-        const tabSummaryTotal = tabItems.reduce((s, it) => s + (parseFloat(it.nominal_default) || 0), 0);
-        const activeTabLabel =
-          rincianBiayaTab === 'Semua'
-            ? 'Semua Jenjang'
-            : rincianBiayaTab === 'Kuliah'
-            ? 'Kuliah'
-            : `Jenjang ${rincianBiayaTab}`;
+          const groupMap = new Map();
+          for (const item of filteredKomp) {
+            const groupName = resolveKelompokKomponen(item);
+            if (!groupMap.has(groupName)) groupMap.set(groupName, []);
+            groupMap.get(groupName).push(item);
+          }
 
-        return (
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              width: '100vw',
-              height: '100vh',
-              background: '#f1f5f9',
-              display: 'flex',
-              flexDirection: 'column',
-              zIndex: 9999,
-              overflow: 'hidden'
-            }}
-          >
-            {/* 1. Compact Full-Width Top Header */}
+          const groupedKomponen = Array.from(groupMap.entries()).map(
+            ([name, items]) => ({
+              name,
+              items,
+              subtotal: items.reduce(
+                (sum, it) => sum + (parseFloat(it.nominal_default) || 0),
+                0,
+              ),
+            }),
+          );
+
+          const grandTotalKomponen = groupedKomponen.reduce(
+            (sum, g) => sum + g.subtotal,
+            0,
+          );
+
+          const jenjangTabs = ["Semua", "SMP", "SMA", "SMK", "Kuliah"].map(
+            (key) => {
+              const itemsForJ = allKomp.filter((it) => isItemInTab(it, key));
+              const totalForJ = itemsForJ.reduce(
+                (s, it) => s + (parseFloat(it.nominal_default) || 0),
+                0,
+              );
+              return {
+                key,
+                label:
+                  key === "Semua"
+                    ? "Semua Jenjang"
+                    : key === "Kuliah"
+                      ? "Kuliah"
+                      : `Jenjang ${key}`,
+                count: itemsForJ.length,
+                total: totalForJ,
+              };
+            },
+          );
+
+          const komponenSuggestions = Array.from(
+            new Set([
+              "Adm Sekolah",
+              "Adm Pesantren",
+              "SPP Rutin (Bulanan)",
+              "Biaya Ulangan Semester",
+              "Biaya Masuk",
+              "Daftar Ulang",
+              "Biaya Kuliah",
+              "Kegiatan & Ujian",
+              "Lainnya",
+              ...allGroupNames,
+            ]),
+          );
+
+          const compactInputStyle = {
+            width: "100%",
+            height: "34px",
+            padding: "0 10px",
+            borderRadius: "7px",
+            border: "1px solid #cbd5e1",
+            fontSize: "0.78rem",
+            fontWeight: 600,
+            background: "#ffffff",
+            color: "#0f172a",
+            boxSizing: "border-box",
+          };
+
+          const targetGrpNorm =
+            (formKomponen.kelompok_komponen || "").trim().toLowerCase() ||
+            (formKomponen.kategori === "Bulanan"
+              ? "spp rutin (bulanan)"
+              : "biaya masuk");
+          const existingGrpSum = tabItems
+            .filter((it) => {
+              if (editingKompId && String(it.id) === String(editingKompId))
+                return false;
+              return (
+                resolveKelompokKomponen(it).toLowerCase() === targetGrpNorm
+              );
+            })
+            .reduce(
+              (sum, it) => sum + (parseFloat(it.nominal_default) || 0),
+              0,
+            );
+          const liveSubtotalPreview =
+            existingGrpSum + (parseFloat(formKomponen.nominal_default) || 0);
+          const tabSummaryTotal = tabItems.reduce(
+            (s, it) => s + (parseFloat(it.nominal_default) || 0),
+            0,
+          );
+          const activeTabLabel =
+            rincianBiayaTab === "Semua"
+              ? "Semua Jenjang"
+              : rincianBiayaTab === "Kuliah"
+                ? "Kuliah"
+                : `Jenjang ${rincianBiayaTab}`;
+
+          return (
             <div
               style={{
-                padding: '10px 18px',
-                background: 'linear-gradient(135deg, #0f172a 0%, #0f766e 55%, #0284c7 100%)',
-                color: '#ffffff',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '12px',
-                flexShrink: 0,
-                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.18)'
+                position: "fixed",
+                inset: 0,
+                width: "100vw",
+                height: "100vh",
+                background: "#f1f5f9",
+                display: "flex",
+                flexDirection: "column",
+                zIndex: 9999,
+                overflow: "hidden",
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '9px',
-                    background: 'rgba(255,255,255,0.16)',
-                    border: '1px solid rgba(255,255,255,0.22)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <FileText size={17} color="#ffffff" />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: '0.96rem', lineHeight: 1.2 }}>
-                    RINCIAN AWAL MASUK 2026/2027
-                  </div>
-                  <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.82)' }}>
-                    Kelola komponen biaya database (Adm Sekolah, Adm Pesantren, SPP, Biaya Ulangan Semester, dll)
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700 }}>
-                  {tabGroupNames.length} Komponen
-                </span>
-                <span style={{ background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700 }}>
-                  {tabItems.length} Item Biaya
-                </span>
-                <span style={{ background: 'rgba(16,185,129,0.25)', border: '1px solid rgba(110,231,183,0.45)', color: '#a7f3d0', padding: '4px 11px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800 }}>
-                  Total {activeTabLabel}: {formatRupiah(tabSummaryTotal)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetFormKomponen('Semua');
-                    setKomponenSearch('');
-                    setKomponenGroupFilter('Semua');
-                    setIsRincianBiayaModalOpen(false);
-                  }}
-                  style={{
-                    background: 'rgba(255,255,255,0.18)',
-                    border: '1px solid rgba(255,255,255,0.28)',
-                    color: '#ffffff',
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    fontSize: '0.76rem',
-                    fontWeight: 700
-                  }}
-                >
-                  <X size={15} /> Tutup
-                </button>
-              </div>
-            </div>
-
-            {/* 2. Jenjang Tabs Strip */}
-            <div
-              style={{
-                padding: '7px 18px',
-                background: '#ffffff',
-                borderBottom: '1px solid #e2e8f0',
-                display: 'flex',
-                gap: '6px',
-                flexWrap: 'wrap',
-                flexShrink: 0
-              }}
-            >
-              {jenjangTabs.map((t) => {
-                const isActive = rincianBiayaTab === t.key;
-                return (
-                  <button
-                    key={t.key}
-                    type="button"
-                    onClick={() => {
-                      setRincianBiayaTab(t.key);
-                      setKomponenGroupFilter('Semua');
-                      if (!editingKompId) {
-                        setFormKomponen((prev) => ({ ...prev, jenjang: t.key }));
-                      }
-                    }}
-                    style={{
-                      flex: '1 1 150px',
-                      padding: '6px 10px',
-                      borderRadius: '8px',
-                      border: isActive ? '1.5px solid #0f766e' : '1px solid #e2e8f0',
-                      background: isActive ? '#0f766e' : '#f8fafc',
-                      color: isActive ? '#ffffff' : '#334155',
-                      fontWeight: 800,
-                      fontSize: '0.74rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    <span>{t.label}</span>
-                    <span
-                      style={{
-                        fontSize: '0.68rem',
-                        fontWeight: 700,
-                        padding: '1px 6px',
-                        borderRadius: '999px',
-                        background: isActive ? 'rgba(255,255,255,0.2)' : '#e2e8f0',
-                        color: isActive ? '#ffffff' : '#0f766e'
-                      }}
-                    >
-                      {formatRupiah(t.total)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* 3. Compact 1-Row Input Form Strip */}
-            <form
-              onSubmit={handleSimpanKomponen}
-              style={{
-                padding: '9px 18px',
-                background: editingKompId ? '#fffbeb' : '#ffffff',
-                borderBottom: editingKompId ? '1.5px solid #f59e0b' : '1px solid #e2e8f0',
-                flexShrink: 0
-              }}
-            >
-              <datalist id="master-komponen-group-list">
-                {komponenSuggestions.map((opt) => (
-                  <option key={opt} value={opt} />
-                ))}
-              </datalist>
-
+              {/* 1. Compact Full-Width Top Header */}
               <div
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1.25fr 1.6fr 1fr 1fr 1.5fr auto',
-                  gap: '8px',
-                  alignItems: 'end'
+                  padding: "10px 18px",
+                  background:
+                    "linear-gradient(135deg, #0f172a 0%, #0f766e 55%, #0284c7 100%)",
+                  color: "#ffffff",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "12px",
+                  flexShrink: 0,
+                  boxShadow: "0 2px 10px rgba(15, 23, 42, 0.18)",
                 }}
               >
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', marginBottom: '3px' }}>
-                    <label style={{ fontSize: '0.66rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
-                      Komponen *
-                    </label>
-                    <div style={{ display: 'inline-flex', background: '#e2e8f0', borderRadius: '5px', padding: '1px' }}>
-                      {[
-                        { val: 'Bulanan', label: 'Bulanan' },
-                        { val: 'Biaya Masuk', label: 'Sekali Bayar' }
-                      ].map((t) => {
-                        const active = formKomponen.kategori === t.val;
-                        return (
-                          <button
-                            key={t.val}
-                            type="button"
-                            onClick={() => {
-                              const curGrp = (formKomponen.kelompok_komponen || '').trim();
-                              const shouldAutoGrp =
-                                !curGrp ||
-                                curGrp === 'SPP Rutin (Bulanan)' ||
-                                curGrp === 'Biaya Masuk';
-                              setFormKomponen({
-                                ...formKomponen,
-                                kategori: t.val,
-                                kelompok_komponen: shouldAutoGrp
-                                  ? t.val === 'Bulanan'
-                                    ? 'SPP Rutin (Bulanan)'
-                                    : 'Biaya Masuk'
-                                  : curGrp
-                              });
-                            }}
-                            style={{
-                              border: 'none',
-                              padding: '1px 5px',
-                              borderRadius: '4px',
-                              fontSize: '0.6rem',
-                              fontWeight: 800,
-                              cursor: 'pointer',
-                              background: active ? '#0f766e' : 'transparent',
-                              color: active ? '#ffffff' : '#475569'
-                            }}
-                          >
-                            {t.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <input
-                    type="text"
-                    list="master-komponen-group-list"
-                    required
-                    placeholder="Adm Sekolah / Biaya Ulangan..."
-                    value={formKomponen.kelompok_komponen}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const low = val.trim().toLowerCase();
-                      const autoKat = low.includes('bulanan') || low.includes('spp')
-                        ? 'Bulanan'
-                        : low.includes('adm') || low.includes('masuk') || low.includes('ulangan') || low.includes('kuliah') || low.includes('daftar')
-                        ? 'Biaya Masuk'
-                        : formKomponen.kategori;
-                      setFormKomponen({ ...formKomponen, kelompok_komponen: val, kategori: autoKat });
-                    }}
-                    style={compactInputStyle}
-                  />
-                </div>
-
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', marginBottom: '3px' }}>
-                    <label style={{ fontSize: '0.66rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
-                      Uraian Biaya *
-                    </label>
-                    <select
-                      value={formKomponen.jenjang || 'Semua'}
-                      onChange={(e) => setFormKomponen({ ...formKomponen, jenjang: e.target.value })}
-                      title="Jenjang Sekolah Sasaran"
-                      style={{
-                        height: '18px',
-                        padding: '0 4px',
-                        borderRadius: '4px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.62rem',
-                        fontWeight: 700,
-                        background: '#f8fafc',
-                        color: '#0f766e',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <option value="Semua">Umum (Semua)</option>
-                      <option value="SMP">SMP</option>
-                      <option value="SMA">SMA</option>
-                      <option value="SMK">SMK</option>
-                      <option value="Kuliah">Kuliah</option>
-                    </select>
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Contoh: Biaya Ulangan Semester"
-                    value={formKomponen.nama_komponen}
-                    onChange={(e) => setFormKomponen({ ...formKomponen, nama_komponen: e.target.value })}
-                    style={{ ...compactInputStyle, fontWeight: 500 }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.66rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '3px' }}>
-                    Jumlah Biaya *
-                  </label>
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <span style={{ position: 'absolute', left: '9px', fontSize: '0.74rem', fontWeight: 700, color: '#64748b' }}>
-                      Rp
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      required
-                      placeholder="0"
-                      value={formatNumberWithSeparator(formKomponen.nominal_default)}
-                      onChange={(e) => {
-                        const raw = e.target.value.replace(/\D/g, '');
-                        setFormKomponen({ ...formKomponen, nominal_default: raw });
-                      }}
-                      style={{ ...compactInputStyle, paddingLeft: '28px', textAlign: 'right', fontWeight: 800 }}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.66rem', fontWeight: 800, color: '#0f766e', textTransform: 'uppercase', marginBottom: '3px' }}>
-                    Subtotal (Otomatis)
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={formatRupiah(liveSubtotalPreview)}
+                <div
+                  style={{ display: "flex", alignItems: "center", gap: "10px" }}
+                >
+                  <div
                     style={{
-                      ...compactInputStyle,
-                      background: '#f0fdfa',
-                      border: '1px solid #99f6e4',
-                      color: '#0f766e',
-                      fontWeight: 800,
-                      textAlign: 'right',
-                      cursor: 'default'
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.66rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '3px' }}>
-                    Keterangan
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Keterangan biaya (opsional)..."
-                    value={formKomponen.deskripsi}
-                    onChange={(e) => setFormKomponen({ ...formKomponen, deskripsi: e.target.value })}
-                    style={{ ...compactInputStyle, fontWeight: 500 }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  {editingKompId && (
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={() => resetFormKomponen(rincianBiayaTab)}
-                      style={{ height: '34px', padding: '0 10px', fontSize: '0.76rem' }}
-                    >
-                      Batal
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={savingKomp}
-                    className="btn btn-primary"
-                    style={{
-                      height: '34px',
-                      padding: '0 14px',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      background: editingKompId ? '#d97706' : '#0f766e',
-                      borderColor: editingKompId ? '#d97706' : '#0f766e',
-                      whiteSpace: 'nowrap',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px'
+                      width: "34px",
+                      height: "34px",
+                      borderRadius: "9px",
+                      background: "rgba(255,255,255,0.16)",
+                      border: "1px solid rgba(255,255,255,0.22)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
                   >
-                    <Save size={14} /> {savingKomp ? 'Menyimpan...' : editingKompId ? 'Simpan Edit' : 'Tambah'}
+                    <FileText size={17} color="#ffffff" />
+                  </div>
+                  <div>
+                    <div
+                      style={{
+                        fontWeight: 800,
+                        fontSize: "0.96rem",
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      RINCIAN AWAL MASUK 2026/2027
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "0.7rem",
+                        color: "rgba(255,255,255,0.82)",
+                      }}
+                    >
+                      Kelola komponen biaya database (Adm Sekolah, Adm
+                      Pesantren, SPP, Biaya Ulangan Semester, dll)
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span
+                    style={{
+                      background: "rgba(255,255,255,0.14)",
+                      border: "1px solid rgba(255,255,255,0.2)",
+                      padding: "4px 10px",
+                      borderRadius: "999px",
+                      fontSize: "0.72rem",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {tabGroupNames.length} Komponen
+                  </span>
+                  <span
+                    style={{
+                      background: "rgba(255,255,255,0.14)",
+                      border: "1px solid rgba(255,255,255,0.2)",
+                      padding: "4px 10px",
+                      borderRadius: "999px",
+                      fontSize: "0.72rem",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {tabItems.length} Item Biaya
+                  </span>
+                  <span
+                    style={{
+                      background: "rgba(16,185,129,0.25)",
+                      border: "1px solid rgba(110,231,183,0.45)",
+                      color: "#a7f3d0",
+                      padding: "4px 11px",
+                      borderRadius: "999px",
+                      fontSize: "0.72rem",
+                      fontWeight: 800,
+                    }}
+                  >
+                    Total {activeTabLabel}: {formatRupiah(tabSummaryTotal)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetFormKomponen("Semua");
+                      setKomponenSearch("");
+                      setKomponenGroupFilter("Semua");
+                      setIsRincianBiayaModalOpen(false);
+                    }}
+                    style={{
+                      background: "rgba(255,255,255,0.18)",
+                      border: "1px solid rgba(255,255,255,0.28)",
+                      color: "#ffffff",
+                      padding: "6px 12px",
+                      borderRadius: "8px",
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      fontSize: "0.76rem",
+                      fontWeight: 700,
+                    }}
+                  >
+                    <X size={15} /> Tutup
                   </button>
                 </div>
               </div>
-            </form>
 
-            {/* 4. Filter Pills & Compact Search Strip */}
-            <div
-              style={{
-                padding: '7px 18px',
-                background: '#f8fafc',
-                borderBottom: '1px solid #e2e8f0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '10px',
-                flexWrap: 'wrap',
-                flexShrink: 0
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => setKomponenGroupFilter('Semua')}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '999px',
-                    border: komponenGroupFilter === 'Semua' ? '1px solid #0f766e' : '1px solid #cbd5e1',
-                    background: komponenGroupFilter === 'Semua' ? '#0f766e' : '#ffffff',
-                    color: komponenGroupFilter === 'Semua' ? '#ffffff' : '#475569',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Semua ({tabItems.length})
-                </button>
-                {tabGroupNames.map((gName) => {
-                  const theme = groupColorMap.get(gName) || groupThemes[0];
-                  const active = komponenGroupFilter === gName;
-                  const cnt = tabItems.filter((it) => resolveKelompokKomponen(it) === gName).length;
+              {/* 2. Jenjang Tabs Strip */}
+              <div
+                style={{
+                  padding: "7px 18px",
+                  background: "#ffffff",
+                  borderBottom: "1px solid #e2e8f0",
+                  display: "flex",
+                  gap: "6px",
+                  flexWrap: "wrap",
+                  flexShrink: 0,
+                }}
+              >
+                {jenjangTabs.map((t) => {
+                  const isActive = rincianBiayaTab === t.key;
                   return (
                     <button
-                      key={gName}
+                      key={t.key}
                       type="button"
-                      onClick={() => setKomponenGroupFilter(active ? 'Semua' : gName)}
+                      onClick={() => {
+                        setRincianBiayaTab(t.key);
+                        setKomponenGroupFilter("Semua");
+                        if (!editingKompId) {
+                          setFormKomponen((prev) => ({
+                            ...prev,
+                            jenjang: t.key,
+                          }));
+                        }
+                      }}
                       style={{
-                        padding: '4px 10px',
-                        borderRadius: '999px',
-                        border: active ? `1px solid ${theme.border}` : '1px solid #e2e8f0',
-                        background: active ? theme.chipBg : '#ffffff',
-                        color: active ? theme.color : '#334155',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
+                        flex: "1 1 150px",
+                        padding: "6px 10px",
+                        borderRadius: "8px",
+                        border: isActive
+                          ? "1.5px solid #0f766e"
+                          : "1px solid #e2e8f0",
+                        background: isActive ? "#0f766e" : "#f8fafc",
+                        color: isActive ? "#ffffff" : "#334155",
+                        fontWeight: 800,
+                        fontSize: "0.74rem",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "6px",
+                        transition: "all 0.15s",
                       }}
                     >
-                      {gName} ({cnt})
+                      <span>{t.label}</span>
+                      <span
+                        style={{
+                          fontSize: "0.68rem",
+                          fontWeight: 700,
+                          padding: "1px 6px",
+                          borderRadius: "999px",
+                          background: isActive
+                            ? "rgba(255,255,255,0.2)"
+                            : "#e2e8f0",
+                          color: isActive ? "#ffffff" : "#0f766e",
+                        }}
+                      >
+                        {formatRupiah(t.total)}
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
-              <div style={{ position: 'relative', width: '260px', maxWidth: '100%' }}>
-                <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
-                <input
-                  type="text"
-                  placeholder="Cari uraian, komponen, keterangan..."
-                  value={komponenSearch}
-                  onChange={(e) => setKomponenSearch(e.target.value)}
-                  style={{
-                    width: '100%',
-                    height: '30px',
-                    padding: '0 26px 0 30px',
-                    borderRadius: '999px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.74rem',
-                    background: '#ffffff',
-                    boxSizing: 'border-box'
-                  }}
-                />
-                {komponenSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setKomponenSearch('')}
-                    style={{
-                      position: 'absolute',
-                      right: '8px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: '#94a3b8',
-                      cursor: 'pointer',
-                      padding: 0,
-                      display: 'flex'
-                    }}
-                  >
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* 5. Full-Width Dense Grouped Table */}
-            <div style={{ padding: '10px 18px 14px', flex: 1, overflowY: 'auto' }}>
-              <div
+              {/* 3. Compact 1-Row Input Form Strip */}
+              <form
+                onSubmit={handleSimpanKomponen}
                 style={{
-                  background: '#ffffff',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '10px',
-                  overflow: 'hidden',
-                  boxShadow: '0 1px 4px rgba(15, 23, 42, 0.05)'
+                  padding: "9px 18px",
+                  background: editingKompId ? "#fffbeb" : "#ffffff",
+                  borderBottom: editingKompId
+                    ? "1.5px solid #f59e0b"
+                    : "1px solid #e2e8f0",
+                  flexShrink: 0,
                 }}
               >
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.77rem' }}>
-                  <thead>
-                    <tr style={{ background: '#1e293b', color: '#f8fafc', textAlign: 'left' }}>
-                      <th style={{ padding: '8px 10px', borderRight: '1px solid rgba(255,255,255,0.1)', width: '185px', fontSize: '0.7rem', letterSpacing: '0.03em' }}>
-                        KOMPONEN
-                      </th>
-                      <th style={{ padding: '8px 10px', borderRight: '1px solid rgba(255,255,255,0.1)', fontSize: '0.7rem', letterSpacing: '0.03em' }}>
-                        URAIAN BIAYA
-                      </th>
-                      <th style={{ padding: '8px 10px', textAlign: 'right', borderRight: '1px solid rgba(255,255,255,0.1)', width: '130px', fontSize: '0.7rem', letterSpacing: '0.03em' }}>
-                        JUMLAH BIAYA
-                      </th>
-                      <th style={{ padding: '8px 10px', textAlign: 'right', borderRight: '1px solid rgba(255,255,255,0.1)', width: '140px', fontSize: '0.7rem', letterSpacing: '0.03em' }}>
-                        SUBTOTAL
-                      </th>
-                      <th style={{ padding: '8px 10px', borderRight: '1px solid rgba(255,255,255,0.1)', width: '32%', fontSize: '0.7rem', letterSpacing: '0.03em' }}>
-                        KETERANGAN
-                      </th>
-                      <th style={{ padding: '8px 8px', textAlign: 'center', width: '74px', fontSize: '0.7rem', letterSpacing: '0.03em' }}>
-                        AKSI
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {groupedKomponen.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: '#94a3b8' }}>
-                          {komponenSearch || komponenGroupFilter !== 'Semua'
-                            ? 'Tidak ada pos biaya yang cocok dengan filter.'
-                            : 'Belum ada data komponen biaya di database. Tambahkan lewat form di atas.'}
-                        </td>
-                      </tr>
-                    ) : (
-                      groupedKomponen.map((grp) => {
-                        const theme = groupColorMap.get(grp.name) || groupThemes[0];
-                        return grp.items.map((k, iIdx) => {
-                          const isFirst = iIdx === 0;
-                          const isLast = iIdx === grp.items.length - 1;
-                          const isEditingRow = editingKompId === k.id;
-                          const itemJenjang = resolveJenjangKomponen(k);
+                <datalist id="master-komponen-group-list">
+                  {komponenSuggestions.map((opt) => (
+                    <option key={opt} value={opt} />
+                  ))}
+                </datalist>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1.25fr 1.6fr 1fr 1fr 1.5fr auto",
+                    gap: "8px",
+                    alignItems: "end",
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "4px",
+                        marginBottom: "3px",
+                      }}
+                    >
+                      <label
+                        style={{
+                          fontSize: "0.66rem",
+                          fontWeight: 800,
+                          color: "#475569",
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        Komponen *
+                      </label>
+                      <div
+                        style={{
+                          display: "inline-flex",
+                          background: "#e2e8f0",
+                          borderRadius: "5px",
+                          padding: "1px",
+                        }}
+                      >
+                        {[
+                          { val: "Bulanan", label: "Bulanan" },
+                          { val: "Biaya Masuk", label: "Sekali Bayar" },
+                        ].map((t) => {
+                          const active = formKomponen.kategori === t.val;
                           return (
-                            <tr
-                              key={k.id}
+                            <button
+                              key={t.val}
+                              type="button"
+                              onClick={() => {
+                                const curGrp = (
+                                  formKomponen.kelompok_komponen || ""
+                                ).trim();
+                                const shouldAutoGrp =
+                                  !curGrp ||
+                                  curGrp === "SPP Rutin (Bulanan)" ||
+                                  curGrp === "Biaya Masuk";
+                                setFormKomponen({
+                                  ...formKomponen,
+                                  kategori: t.val,
+                                  kelompok_komponen: shouldAutoGrp
+                                    ? t.val === "Bulanan"
+                                      ? "SPP Rutin (Bulanan)"
+                                      : "Biaya Masuk"
+                                    : curGrp,
+                                });
+                              }}
                               style={{
-                                background: isEditingRow ? '#fef3c7' : iIdx % 2 === 1 ? '#f8fafc' : '#ffffff',
-                                borderBottom: isLast ? '1.5px solid #cbd5e1' : '1px solid #e2e8f0'
+                                border: "none",
+                                padding: "1px 5px",
+                                borderRadius: "4px",
+                                fontSize: "0.6rem",
+                                fontWeight: 800,
+                                cursor: "pointer",
+                                background: active ? "#0f766e" : "transparent",
+                                color: active ? "#ffffff" : "#475569",
                               }}
                             >
-                              {isFirst && (
-                                <td
-                                  rowSpan={grp.items.length}
-                                  style={{
-                                    verticalAlign: 'top',
-                                    padding: '8px 10px',
-                                    fontWeight: 800,
-                                    color: theme.color,
-                                    background: theme.bg,
-                                    borderLeft: `4px solid ${theme.border}`,
-                                    borderRight: '1px solid #cbd5e1',
-                                    borderBottom: '1.5px solid #cbd5e1'
-                                  }}
-                                >
-                                  <div style={{ lineHeight: 1.25 }}>{grp.name}</div>
-                                  <div style={{ fontSize: '0.66rem', fontWeight: 600, color: '#64748b', marginTop: '2px' }}>
-                                    {grp.items.length} item
-                                  </div>
-                                </td>
-                              )}
+                              {t.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      list="master-komponen-group-list"
+                      required
+                      placeholder="Adm Sekolah / Biaya Ulangan..."
+                      value={formKomponen.kelompok_komponen}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const low = val.trim().toLowerCase();
+                        const autoKat =
+                          low.includes("bulanan") || low.includes("spp")
+                            ? "Bulanan"
+                            : low.includes("adm") ||
+                                low.includes("masuk") ||
+                                low.includes("ulangan") ||
+                                low.includes("kuliah") ||
+                                low.includes("daftar")
+                              ? "Biaya Masuk"
+                              : formKomponen.kategori;
+                        setFormKomponen({
+                          ...formKomponen,
+                          kelompok_komponen: val,
+                          kategori: autoKat,
+                        });
+                      }}
+                      style={compactInputStyle}
+                    />
+                  </div>
 
-                              <td style={{ padding: '6px 10px', borderRight: '1px solid #e2e8f0' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{k.nama_komponen}</span>
-                                  <span
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "4px",
+                        marginBottom: "3px",
+                      }}
+                    >
+                      <label
+                        style={{
+                          fontSize: "0.66rem",
+                          fontWeight: 800,
+                          color: "#475569",
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        Uraian Biaya *
+                      </label>
+                      <select
+                        value={formKomponen.jenjang || "Semua"}
+                        onChange={(e) =>
+                          setFormKomponen({
+                            ...formKomponen,
+                            jenjang: e.target.value,
+                          })
+                        }
+                        title="Jenjang Sekolah Sasaran"
+                        style={{
+                          height: "18px",
+                          padding: "0 4px",
+                          borderRadius: "4px",
+                          border: "1px solid #cbd5e1",
+                          fontSize: "0.62rem",
+                          fontWeight: 700,
+                          background: "#f8fafc",
+                          color: "#0f766e",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <option value="Semua">Umum (Semua)</option>
+                        <option value="SMP">SMP</option>
+                        <option value="SMA">SMA</option>
+                        <option value="SMK">SMK</option>
+                        <option value="Kuliah">Kuliah</option>
+                      </select>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Biaya Ulangan Semester"
+                      value={formKomponen.nama_komponen}
+                      onChange={(e) =>
+                        setFormKomponen({
+                          ...formKomponen,
+                          nama_komponen: e.target.value,
+                        })
+                      }
+                      style={{ ...compactInputStyle, fontWeight: 500 }}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: "0.66rem",
+                        fontWeight: 800,
+                        color: "#475569",
+                        textTransform: "uppercase",
+                        marginBottom: "3px",
+                      }}
+                    >
+                      Jumlah Biaya *
+                    </label>
+                    <div
+                      style={{
+                        position: "relative",
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      <span
+                        style={{
+                          position: "absolute",
+                          left: "9px",
+                          fontSize: "0.74rem",
+                          fontWeight: 700,
+                          color: "#64748b",
+                        }}
+                      >
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        placeholder="0"
+                        value={formatNumberWithSeparator(
+                          formKomponen.nominal_default,
+                        )}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, "");
+                          setFormKomponen({
+                            ...formKomponen,
+                            nominal_default: raw,
+                          });
+                        }}
+                        style={{
+                          ...compactInputStyle,
+                          paddingLeft: "28px",
+                          textAlign: "right",
+                          fontWeight: 800,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: "0.66rem",
+                        fontWeight: 800,
+                        color: "#0f766e",
+                        textTransform: "uppercase",
+                        marginBottom: "3px",
+                      }}
+                    >
+                      Subtotal (Otomatis)
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={formatRupiah(liveSubtotalPreview)}
+                      style={{
+                        ...compactInputStyle,
+                        background: "#f0fdfa",
+                        border: "1px solid #99f6e4",
+                        color: "#0f766e",
+                        fontWeight: 800,
+                        textAlign: "right",
+                        cursor: "default",
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: "0.66rem",
+                        fontWeight: 800,
+                        color: "#475569",
+                        textTransform: "uppercase",
+                        marginBottom: "3px",
+                      }}
+                    >
+                      Keterangan
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Keterangan biaya (opsional)..."
+                      value={formKomponen.deskripsi}
+                      onChange={(e) =>
+                        setFormKomponen({
+                          ...formKomponen,
+                          deskripsi: e.target.value,
+                        })
+                      }
+                      style={{ ...compactInputStyle, fontWeight: 500 }}
+                    />
+                  </div>
+
+                  <div style={{ display: "flex", gap: "6px" }}>
+                    {editingKompId && (
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={() => resetFormKomponen(rincianBiayaTab)}
+                        style={{
+                          height: "34px",
+                          padding: "0 10px",
+                          fontSize: "0.76rem",
+                        }}
+                      >
+                        Batal
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={savingKomp}
+                      className="btn btn-primary"
+                      style={{
+                        height: "34px",
+                        padding: "0 14px",
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        background: editingKompId ? "#d97706" : "#0f766e",
+                        borderColor: editingKompId ? "#d97706" : "#0f766e",
+                        whiteSpace: "nowrap",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                      }}
+                    >
+                      <Save size={14} />{" "}
+                      {savingKomp
+                        ? "Menyimpan..."
+                        : editingKompId
+                          ? "Simpan Edit"
+                          : "Tambah"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              {/* 4. Filter Pills & Compact Search Strip */}
+              <div
+                style={{
+                  padding: "7px 18px",
+                  background: "#f8fafc",
+                  borderBottom: "1px solid #e2e8f0",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "10px",
+                  flexWrap: "wrap",
+                  flexShrink: 0,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setKomponenGroupFilter("Semua")}
+                    style={{
+                      padding: "4px 10px",
+                      borderRadius: "999px",
+                      border:
+                        komponenGroupFilter === "Semua"
+                          ? "1px solid #0f766e"
+                          : "1px solid #cbd5e1",
+                      background:
+                        komponenGroupFilter === "Semua" ? "#0f766e" : "#ffffff",
+                      color:
+                        komponenGroupFilter === "Semua" ? "#ffffff" : "#475569",
+                      fontSize: "0.72rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Semua ({tabItems.length})
+                  </button>
+                  {tabGroupNames.map((gName) => {
+                    const theme = groupColorMap.get(gName) || groupThemes[0];
+                    const active = komponenGroupFilter === gName;
+                    const cnt = tabItems.filter(
+                      (it) => resolveKelompokKomponen(it) === gName,
+                    ).length;
+                    return (
+                      <button
+                        key={gName}
+                        type="button"
+                        onClick={() =>
+                          setKomponenGroupFilter(active ? "Semua" : gName)
+                        }
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: "999px",
+                          border: active
+                            ? `1px solid ${theme.border}`
+                            : "1px solid #e2e8f0",
+                          background: active ? theme.chipBg : "#ffffff",
+                          color: active ? theme.color : "#334155",
+                          fontSize: "0.72rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {gName} ({cnt})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  style={{
+                    position: "relative",
+                    width: "260px",
+                    maxWidth: "100%",
+                  }}
+                >
+                  <Search
+                    size={14}
+                    color="#94a3b8"
+                    style={{
+                      position: "absolute",
+                      left: "10px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                    }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Cari uraian, komponen, keterangan..."
+                    value={komponenSearch}
+                    onChange={(e) => setKomponenSearch(e.target.value)}
+                    style={{
+                      width: "100%",
+                      height: "30px",
+                      padding: "0 26px 0 30px",
+                      borderRadius: "999px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "0.74rem",
+                      background: "#ffffff",
+                      boxSizing: "border-box",
+                    }}
+                  />
+                  {komponenSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setKomponenSearch("")}
+                      style={{
+                        position: "absolute",
+                        right: "8px",
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        background: "none",
+                        border: "none",
+                        color: "#94a3b8",
+                        cursor: "pointer",
+                        padding: 0,
+                        display: "flex",
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 5. Full-Width Dense Grouped Table */}
+              <div
+                style={{
+                  padding: "10px 18px 14px",
+                  flex: 1,
+                  overflowY: "auto",
+                }}
+              >
+                <div
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    overflow: "hidden",
+                    boxShadow: "0 1px 4px rgba(15, 23, 42, 0.05)",
+                  }}
+                >
+                  <table
+                    style={{
+                      width: "100%",
+                      borderCollapse: "collapse",
+                      fontSize: "0.77rem",
+                    }}
+                  >
+                    <thead>
+                      <tr
+                        style={{
+                          background: "#1e293b",
+                          color: "#f8fafc",
+                          textAlign: "left",
+                        }}
+                      >
+                        <th
+                          style={{
+                            padding: "8px 10px",
+                            borderRight: "1px solid rgba(255,255,255,0.1)",
+                            width: "185px",
+                            fontSize: "0.7rem",
+                            letterSpacing: "0.03em",
+                          }}
+                        >
+                          KOMPONEN
+                        </th>
+                        <th
+                          style={{
+                            padding: "8px 10px",
+                            borderRight: "1px solid rgba(255,255,255,0.1)",
+                            fontSize: "0.7rem",
+                            letterSpacing: "0.03em",
+                          }}
+                        >
+                          URAIAN BIAYA
+                        </th>
+                        <th
+                          style={{
+                            padding: "8px 10px",
+                            textAlign: "right",
+                            borderRight: "1px solid rgba(255,255,255,0.1)",
+                            width: "130px",
+                            fontSize: "0.7rem",
+                            letterSpacing: "0.03em",
+                          }}
+                        >
+                          JUMLAH BIAYA
+                        </th>
+                        <th
+                          style={{
+                            padding: "8px 10px",
+                            textAlign: "right",
+                            borderRight: "1px solid rgba(255,255,255,0.1)",
+                            width: "140px",
+                            fontSize: "0.7rem",
+                            letterSpacing: "0.03em",
+                          }}
+                        >
+                          SUBTOTAL
+                        </th>
+                        <th
+                          style={{
+                            padding: "8px 10px",
+                            borderRight: "1px solid rgba(255,255,255,0.1)",
+                            width: "32%",
+                            fontSize: "0.7rem",
+                            letterSpacing: "0.03em",
+                          }}
+                        >
+                          KETERANGAN
+                        </th>
+                        <th
+                          style={{
+                            padding: "8px 8px",
+                            textAlign: "center",
+                            width: "74px",
+                            fontSize: "0.7rem",
+                            letterSpacing: "0.03em",
+                          }}
+                        >
+                          AKSI
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groupedKomponen.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            style={{
+                              padding: "24px",
+                              textAlign: "center",
+                              color: "#94a3b8",
+                            }}
+                          >
+                            {komponenSearch || komponenGroupFilter !== "Semua"
+                              ? "Tidak ada pos biaya yang cocok dengan filter."
+                              : "Belum ada data komponen biaya di database. Tambahkan lewat form di atas."}
+                          </td>
+                        </tr>
+                      ) : (
+                        groupedKomponen.map((grp) => {
+                          const theme =
+                            groupColorMap.get(grp.name) || groupThemes[0];
+                          return grp.items.map((k, iIdx) => {
+                            const isFirst = iIdx === 0;
+                            const isLast = iIdx === grp.items.length - 1;
+                            const isEditingRow = editingKompId === k.id;
+                            const itemJenjang = resolveJenjangKomponen(k);
+                            return (
+                              <tr
+                                key={k.id}
+                                style={{
+                                  background: isEditingRow
+                                    ? "#fef3c7"
+                                    : iIdx % 2 === 1
+                                      ? "#f8fafc"
+                                      : "#ffffff",
+                                  borderBottom: isLast
+                                    ? "1.5px solid #cbd5e1"
+                                    : "1px solid #e2e8f0",
+                                }}
+                              >
+                                {isFirst && (
+                                  <td
+                                    rowSpan={grp.items.length}
                                     style={{
-                                      fontSize: '0.63rem',
-                                      fontWeight: 700,
-                                      padding: '1px 6px',
-                                      borderRadius: '4px',
-                                      background: k.kategori === 'Bulanan' ? '#e0f2fe' : '#fef3c7',
-                                      color: k.kategori === 'Bulanan' ? '#0369a1' : '#b45309',
-                                      whiteSpace: 'nowrap'
+                                      verticalAlign: "top",
+                                      padding: "8px 10px",
+                                      fontWeight: 800,
+                                      color: theme.color,
+                                      background: theme.bg,
+                                      borderLeft: `4px solid ${theme.border}`,
+                                      borderRight: "1px solid #cbd5e1",
+                                      borderBottom: "1.5px solid #cbd5e1",
                                     }}
                                   >
-                                    {k.kategori === 'Bulanan' ? 'Bulanan' : 'Sekali Bayar'}
-                                  </span>
-                                  {itemJenjang !== 'Semua' && (
-                                    <span
+                                    <div style={{ lineHeight: 1.25 }}>
+                                      {grp.name}
+                                    </div>
+                                    <div
                                       style={{
-                                        fontSize: '0.62rem',
-                                        fontWeight: 700,
-                                        padding: '1px 6px',
-                                        borderRadius: '4px',
-                                        background: '#ecfdf5',
-                                        color: '#047857',
-                                        border: '1px solid #a7f3d0',
-                                        whiteSpace: 'nowrap'
+                                        fontSize: "0.66rem",
+                                        fontWeight: 600,
+                                        color: "#64748b",
+                                        marginTop: "2px",
                                       }}
                                     >
-                                      {itemJenjang}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
+                                      {grp.items.length} item
+                                    </div>
+                                  </td>
+                                )}
 
-                              <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: 700, color: '#0f172a', borderRight: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>
-                                {formatRupiah(k.nominal_default)}
-                              </td>
-
-                              {isFirst && (
                                 <td
-                                  rowSpan={grp.items.length}
                                   style={{
-                                    verticalAlign: 'middle',
-                                    textAlign: 'right',
-                                    padding: '8px 10px',
-                                    fontWeight: 800,
-                                    fontSize: '0.84rem',
-                                    color: theme.color,
-                                    background: theme.bg,
-                                    borderRight: '1px solid #cbd5e1',
-                                    borderBottom: '1.5px solid #cbd5e1',
-                                    whiteSpace: 'nowrap'
+                                    padding: "6px 10px",
+                                    borderRight: "1px solid #e2e8f0",
                                   }}
                                 >
-                                  {formatRupiah(grp.subtotal)}
-                                </td>
-                              )}
-
-                              <td style={{ padding: '6px 10px', borderRight: '1px solid #e2e8f0', color: k.deskripsi ? '#334155' : '#94a3b8', fontSize: '0.73rem', lineHeight: 1.3 }}>
-                                {k.deskripsi || '-'}
-                              </td>
-
-                              <td style={{ padding: '5px 8px', textAlign: 'center' }}>
-                                <div style={{ display: 'inline-flex', gap: '4px' }}>
-                                  <button
-                                    type="button"
-                                    className="btn-action btn-action-edit"
-                                    title="Edit Komponen Biaya"
-                                    style={{ width: '26px', height: '26px', padding: 0 }}
-                                    onClick={() => {
-                                      setEditingKompId(k.id);
-                                      setFormKomponen({
-                                        kelompok_komponen: resolveKelompokKomponen(k),
-                                        jenjang: resolveJenjangKomponen(k),
-                                        nama_komponen: k.nama_komponen,
-                                        kategori: k.kategori || 'Bulanan',
-                                        nominal_default: String(Math.round(parseFloat(k.nominal_default || 0))),
-                                        deskripsi: k.deskripsi || ''
-                                      });
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: "6px",
+                                      flexWrap: "wrap",
                                     }}
                                   >
-                                    <Edit3 size={12} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn-action btn-action-delete"
-                                    title="Hapus Komponen Biaya"
-                                    style={{ width: '26px', height: '26px', padding: 0 }}
-                                    onClick={() => handleDeleteKomponen(k)}
+                                    <span
+                                      style={{
+                                        fontWeight: 700,
+                                        color: "#0f172a",
+                                      }}
+                                    >
+                                      {k.nama_komponen}
+                                    </span>
+                                    <span
+                                      style={{
+                                        fontSize: "0.63rem",
+                                        fontWeight: 700,
+                                        padding: "1px 6px",
+                                        borderRadius: "4px",
+                                        background:
+                                          k.kategori === "Bulanan"
+                                            ? "#e0f2fe"
+                                            : "#fef3c7",
+                                        color:
+                                          k.kategori === "Bulanan"
+                                            ? "#0369a1"
+                                            : "#b45309",
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {k.kategori === "Bulanan"
+                                        ? "Bulanan"
+                                        : "Sekali Bayar"}
+                                    </span>
+                                    {itemJenjang !== "Semua" && (
+                                      <span
+                                        style={{
+                                          fontSize: "0.62rem",
+                                          fontWeight: 700,
+                                          padding: "1px 6px",
+                                          borderRadius: "4px",
+                                          background: "#ecfdf5",
+                                          color: "#047857",
+                                          border: "1px solid #a7f3d0",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        {itemJenjang}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+
+                                <td
+                                  style={{
+                                    padding: "6px 10px",
+                                    textAlign: "right",
+                                    fontWeight: 700,
+                                    color: "#0f172a",
+                                    borderRight: "1px solid #e2e8f0",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {formatRupiah(k.nominal_default)}
+                                </td>
+
+                                {isFirst && (
+                                  <td
+                                    rowSpan={grp.items.length}
+                                    style={{
+                                      verticalAlign: "middle",
+                                      textAlign: "right",
+                                      padding: "8px 10px",
+                                      fontWeight: 800,
+                                      fontSize: "0.84rem",
+                                      color: theme.color,
+                                      background: theme.bg,
+                                      borderRight: "1px solid #cbd5e1",
+                                      borderBottom: "1.5px solid #cbd5e1",
+                                      whiteSpace: "nowrap",
+                                    }}
                                   >
-                                    <Trash2 size={12} />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        });
-                      })
+                                    {formatRupiah(grp.subtotal)}
+                                  </td>
+                                )}
+
+                                <td
+                                  style={{
+                                    padding: "6px 10px",
+                                    borderRight: "1px solid #e2e8f0",
+                                    color: k.deskripsi ? "#334155" : "#94a3b8",
+                                    fontSize: "0.73rem",
+                                    lineHeight: 1.3,
+                                  }}
+                                >
+                                  {k.deskripsi || "-"}
+                                </td>
+
+                                <td
+                                  style={{
+                                    padding: "5px 8px",
+                                    textAlign: "center",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      display: "inline-flex",
+                                      gap: "4px",
+                                    }}
+                                  >
+                                    <button
+                                      type="button"
+                                      className="btn-action btn-action-edit"
+                                      title="Edit Komponen Biaya"
+                                      style={{
+                                        width: "26px",
+                                        height: "26px",
+                                        padding: 0,
+                                      }}
+                                      onClick={() => {
+                                        setEditingKompId(k.id);
+                                        setFormKomponen({
+                                          kelompok_komponen:
+                                            resolveKelompokKomponen(k),
+                                          jenjang: resolveJenjangKomponen(k),
+                                          nama_komponen: k.nama_komponen,
+                                          kategori: k.kategori || "Bulanan",
+                                          nominal_default: String(
+                                            Math.round(
+                                              parseFloat(
+                                                k.nominal_default || 0,
+                                              ),
+                                            ),
+                                          ),
+                                          deskripsi: k.deskripsi || "",
+                                        });
+                                      }}
+                                    >
+                                      <Edit3 size={12} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn-action btn-action-delete"
+                                      title="Hapus Komponen Biaya"
+                                      style={{
+                                        width: "26px",
+                                        height: "26px",
+                                        padding: 0,
+                                      }}
+                                      onClick={() => handleDeleteKomponen(k)}
+                                    >
+                                      <Trash2 size={12} />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          });
+                        })
+                      )}
+                    </tbody>
+                    {filteredKomp.length > 0 && (
+                      <tfoot>
+                        <tr
+                          style={{
+                            background: "#0f766e",
+                            color: "#ffffff",
+                            fontWeight: 800,
+                            fontSize: "0.82rem",
+                          }}
+                        >
+                          <td
+                            colSpan={3}
+                            style={{ padding: "8px 10px", textAlign: "right" }}
+                          >
+                            TOTAL RINCIAN AWAL MASUK (
+                            {activeTabLabel.toUpperCase()}) (
+                            {filteredKomp.length} POS BIAYA):
+                          </td>
+                          <td
+                            style={{
+                              padding: "8px 10px",
+                              textAlign: "right",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {formatRupiah(grandTotalKomponen)}
+                          </td>
+                          <td colSpan={2} />
+                        </tr>
+                      </tfoot>
                     )}
-                  </tbody>
-                  {filteredKomp.length > 0 && (
-                    <tfoot>
-                      <tr style={{ background: '#0f766e', color: '#ffffff', fontWeight: 800, fontSize: '0.82rem' }}>
-                        <td colSpan={3} style={{ padding: '8px 10px', textAlign: 'right' }}>
-                          TOTAL RINCIAN AWAL MASUK ({activeTabLabel.toUpperCase()}) ({filteredKomp.length} POS BIAYA):
-                        </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          {formatRupiah(grandTotalKomponen)}
-                        </td>
-                        <td colSpan={2} />
-                      </tr>
-                    </tfoot>
-                  )}
-                </table>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* MODAL PENGATURAN SIKLUS & JATUH TEMPO SPP */}
-      {isSiklusModalOpen && (
-        <div className="modal-overlay" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-          <div className="modal-card" style={{ maxWidth: '480px', width: '92%', borderRadius: '14px', overflow: 'hidden', background: '#ffffff', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #f1f5f9', background: '#0284c7', color: '#ffffff' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800, fontSize: '0.95rem' }}>
-                <Calendar size={18} /> Pengaturan Siklus & Jatuh Tempo SPP
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSiklusModalOpen(false)}
-                style={{ background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSimpanSiklus} style={{ padding: '20px' }}>
-              <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', padding: '12px', marginBottom: '16px', fontSize: '0.78rem', color: '#0369a1', lineHeight: 1.5 }}>
-                💡 <b>Aturan Otomatis:</b> Tagihan SPP terbit setiap <b>Tanggal Terbit</b>. Bila santri belum membayar melewati <b>Tanggal Jatuh Tempo</b>, tagihan otomatis berubah status menjadi <b>Tunggakan SPP</b>.
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                    📅 Tanggal Terbit Tagihan
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Tgl</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="28"
-                      required
-                      value={siklusData.tgl_terbit_spp}
-                      onChange={(e) => setSiklusData({ ...siklusData, tgl_terbit_spp: parseInt(e.target.value) || 1 })}
-                      style={{ width: '100%', padding: '8px 12px', border: '1.5px solid #cbd5e1', borderRadius: '8px', fontWeight: 800, fontSize: '0.9rem', textAlign: 'center' }}
-                    />
-                  </div>
-                  <span style={{ fontSize: '0.68rem', color: '#64748b', marginTop: '4px', display: 'block' }}>Default: Tanggal 5</span>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                    ⏰ Batas Jatuh Tempo (Maks)
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Tgl</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="31"
-                      required
-                      value={siklusData.tgl_jatuh_tempo_spp}
-                      onChange={(e) => setSiklusData({ ...siklusData, tgl_jatuh_tempo_spp: parseInt(e.target.value) || 1 })}
-                      style={{ width: '100%', padding: '8px 12px', border: '1.5px solid #f87171', borderRadius: '8px', fontWeight: 800, fontSize: '0.9rem', textAlign: 'center', color: '#b91c1c', background: '#fef2f2' }}
-                    />
-                  </div>
-                  <span style={{ fontSize: '0.68rem', color: '#ef4444', marginTop: '4px', display: 'block' }}>Lewat tgl ini = Tunggakan</span>
+                  </table>
                 </div>
               </div>
-
-              <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.76rem', fontWeight: 600, color: '#334155' }}>
-                  <input
-                    type="checkbox"
-                    checked={siklusData.apply_to_existing}
-                    onChange={(e) => setSiklusData({ ...siklusData, apply_to_existing: e.target.checked })}
-                    style={{ accentColor: '#0284c7', width: '15px', height: '15px' }}
-                  />
-                  Terapkan perubahan tanggal jatuh tempo ini ke semua tagihan SPP yang belum lunas
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsSiklusModalOpen(false)}
-                  className="btn btn-outline"
-                  style={{ fontSize: '0.8rem' }}
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingSiklus}
-                  className="btn btn-primary"
-                  style={{ background: '#0284c7', borderColor: '#0284c7', fontSize: '0.8rem', fontWeight: 700 }}
-                >
-                  <Save size={14} /> {savingSiklus ? 'Menyimpan...' : 'Simpan Pengaturan'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+          );
+        })()}
 
       {/* Modal Detail Rincian Pos Pembayaran */}
 
       {/* =========================================================================
           MODAL DETAIL RINCIAN POS PEMBAYARAN (RIWAYAT SANTRI & LOG TRANSAKSI)
       ========================================================================= */}
-      {detailTrxModal.isOpen && detailTrxModal.trx && (() => {
-        const trx = detailTrxModal.trx;
-        const statusBadgeClass =
-          trx.status_pembayaran === 'Berhasil'
-            ? 'badge-success'
-            : trx.status_pembayaran === 'Pending'
-            ? 'badge-warning'
-            : 'badge-danger';
-        return (
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 99999,
-              background: 'rgba(15, 23, 42, 0.72)',
-              backdropFilter: 'blur(4px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '16px'
-            }}
-            onClick={() => setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] })}
-          >
+      {detailTrxModal.isOpen &&
+        detailTrxModal.trx &&
+        (() => {
+          const trx = detailTrxModal.trx;
+          const statusBadgeClass =
+            trx.status_pembayaran === "Berhasil"
+              ? "badge-success"
+              : trx.status_pembayaran === "Pending"
+                ? "badge-warning"
+                : "badge-danger";
+          return (
             <div
               style={{
-                background: '#ffffff',
-                borderRadius: '16px',
-                maxWidth: '720px',
-                width: '100%',
-                maxHeight: '90vh',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-                boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)'
+                position: "fixed",
+                inset: 0,
+                zIndex: 99999,
+                background: "rgba(15, 23, 42, 0.72)",
+                backdropFilter: "blur(4px)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "16px",
               }}
-              onClick={(e) => e.stopPropagation()}
+              onClick={() =>
+                setDetailTrxModal({
+                  isOpen: false,
+                  loading: false,
+                  trx: null,
+                  items: [],
+                })
+              }
             >
               <div
                 style={{
-                  padding: '16px 22px',
-                  background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-                  color: '#ffffff',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
+                  background: "#ffffff",
+                  borderRadius: "16px",
+                  maxWidth: "720px",
+                  width: "100%",
+                  maxHeight: "90vh",
+                  display: "flex",
+                  flexDirection: "column",
+                  overflow: "hidden",
+                  boxShadow: "0 25px 50px -12px rgba(15, 23, 42, 0.45)",
                 }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#ffffff' }}>
-                    Detail Rincian Pembayaran
-                  </h3>
-                  <div style={{ fontSize: '0.74rem', color: '#94a3b8', fontFamily: 'monospace', marginTop: '2px' }}>
-                    {trx.nomor_transaksi}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] })}
-                  style={{
-                    background: 'rgba(255,255,255,0.15)',
-                    border: 'none',
-                    color: '#ffffff',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div style={{ padding: '18px 22px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div
                   style={{
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '12px',
-                    padding: '12px 14px',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                    gap: '10px',
-                    fontSize: '0.78rem'
+                    padding: "16px 22px",
+                    background:
+                      "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)",
+                    color: "#ffffff",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
                   }}
                 >
                   <div>
-                    <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700 }}>SANTRI</div>
-                    <div style={{ fontWeight: 800, color: '#0f172a' }}>
-                      {trx.nama_santri || activeSantriObj?.nama_santri || '-'}
-                    </div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                      NIS: {trx.nis || activeSantriObj?.nis || '-'}
-                    </div>
-                  </div>
-                  <div>
-                    <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700 }}>NO. KUITANSI &amp; METODE</div>
-                    <div style={{ fontWeight: 700, color: '#0284c7' }}>{trx.kuitansi_nomor || '-'}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#334155', fontWeight: 600 }}>
-                      {trx.channel_pembayaran || trx.metode_pembayaran || '-'}
-                    </div>
-                  </div>
-                  <div>
-                    <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700 }}>TANGGAL BAYAR</div>
-                    <div style={{ fontWeight: 700, color: '#0f172a' }}>
-                      {trx.tanggal_bayar ? new Date(trx.tanggal_bayar).toLocaleString('id-ID') : '-'}
-                    </div>
-                  </div>
-                  <div>
-                    <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700, marginBottom: '3px' }}>STATUS</div>
-                    <span className={`badge ${statusBadgeClass}`}>{trx.status_pembayaran}</span>
-                  </div>
-                  {trx.rekening_tujuan_label && (
-                    <div style={{ gridColumn: '1 / -1', borderTop: '1px solid #e2e8f0', paddingTop: '8px' }}>
-                      <div style={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700 }}>BANK &amp; REKENING TUJUAN</div>
-                      <div style={{ fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
-                        {trx.rekening_tujuan_label}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {detailTrxModal.loading ? (
-                  <div style={{ padding: '28px', textAlign: 'center', color: '#64748b', fontSize: '0.82rem' }}>
-                    <RotateCw size={20} className="animate-spin" style={{ margin: '0 auto 8px' }} />
-                    <div>Memuat rincian pos pembayaran...</div>
-                  </div>
-                ) : detailTrxModal.items.length === 0 ? (
-                  <div
-                    style={{
-                      padding: '16px',
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '10px',
-                      fontSize: '0.8rem',
-                      color: '#475569'
-                    }}
-                  >
-                    {trx.keterangan || 'Tidak ada rincian pos tercatat.'}
-                  </div>
-                ) : (
-                  <div className="table-container-card" style={{ border: '1px solid #e2e8f0' }}>
-                    <table className="data-table" style={{ fontSize: '0.76rem' }}>
-                      <thead>
-                        <tr>
-                          <th className="td-center" style={{ width: '40px' }}>NO</th>
-                          <th>POS PEMBAYARAN</th>
-                          <th className="td-center">KATEGORI</th>
-                          <th className="td-center">STATUS</th>
-                          <th style={{ textAlign: 'right', width: '130px' }}>NOMINAL</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {detailTrxModal.items.map((item, i) => (
-                          <tr key={i}>
-                            <td className="td-center" style={{ color: '#64748b', fontWeight: 600 }}>{i + 1}</td>
-                            <td>
-                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.judul_tagihan || '-'}</div>
-                              {item.periode_bulan && (
-                                <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Periode: {item.periode_bulan}</div>
-                              )}
-                            </td>
-                            <td className="td-center">
-                              {item.kategori ? (
-                                <span className="badge badge-info">{item.kategori}</span>
-                              ) : (
-                                <span style={{ color: '#94a3b8' }}>-</span>
-                              )}
-                            </td>
-                            <td className="td-center">
-                              {item.status_tagihan_sekarang ? (
-                                <span
-                                  className={`badge ${
-                                    item.status_tagihan_sekarang === 'Lunas' ? 'badge-success' : 'badge-warning'
-                                  }`}
-                                >
-                                  {item.status_tagihan_sekarang}
-                                </span>
-                              ) : (
-                                <span style={{ color: '#94a3b8' }}>-</span>
-                              )}
-                            </td>
-                            <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>
-                              {item.nominal_alokasi !== undefined ? formatRupiah(item.nominal_alokasi) : item.nominal_text || '-'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              <div
-                style={{
-                  padding: '14px 22px',
-                  background: '#f8fafc',
-                  borderTop: '1px solid #e2e8f0',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '12px'
-                }}
-              >
-                <div style={{ fontSize: '0.8rem', color: '#334155', fontWeight: 700 }}>
-                  {detailTrxModal.items.length} Pos Dibayar •{' '}
-                  <span style={{ color: '#059669', fontWeight: 800, fontSize: '0.92rem' }}>
-                    Total: {formatRupiah(trx.total_bayar)}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  {trx.status_pembayaran !== 'Batal' && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenCancelTransaksiModal(trx)}
+                    <h3
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        padding: '8px 14px',
-                        borderRadius: '8px',
-                        border: '1px solid #fecaca',
-                        background: '#fef2f2',
-                        color: '#dc2626',
-                        fontSize: '0.78rem',
+                        margin: 0,
+                        fontSize: "1rem",
                         fontWeight: 800,
-                        cursor: 'pointer'
+                        color: "#ffffff",
                       }}
                     >
-                      <Trash2 size={14} /> Batalkan Transaksi
-                    </button>
-                  )}
+                      Detail Rincian Pembayaran
+                    </h3>
+                    <div
+                      style={{
+                        fontSize: "0.74rem",
+                        color: "#94a3b8",
+                        fontFamily: "monospace",
+                        marginTop: "2px",
+                      }}
+                    >
+                      {trx.nomor_transaksi}
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    className="btn btn-outline"
-                    onClick={() => setDetailTrxModal({ isOpen: false, loading: false, trx: null, items: [] })}
+                    onClick={() =>
+                      setDetailTrxModal({
+                        isOpen: false,
+                        loading: false,
+                        trx: null,
+                        items: [],
+                      })
+                    }
+                    style={{
+                      background: "rgba(255,255,255,0.15)",
+                      border: "none",
+                      color: "#ffffff",
+                      width: "32px",
+                      height: "32px",
+                      borderRadius: "50%",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
                   >
-                    Tutup
+                    <X size={16} />
                   </button>
+                </div>
+
+                <div
+                  style={{
+                    padding: "18px 22px",
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "14px",
+                  }}
+                >
+                  <div
+                    style={{
+                      background: "#f8fafc",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: "12px",
+                      padding: "12px 14px",
+                      display: "grid",
+                      gridTemplateColumns:
+                        "repeat(auto-fit, minmax(220px, 1fr))",
+                      gap: "10px",
+                      fontSize: "0.78rem",
+                    }}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          color: "#64748b",
+                          fontSize: "0.68rem",
+                          fontWeight: 700,
+                        }}
+                      >
+                        SANTRI
+                      </div>
+                      <div style={{ fontWeight: 800, color: "#0f172a" }}>
+                        {trx.nama_santri || activeSantriObj?.nama_santri || "-"}
+                      </div>
+                      <div style={{ fontSize: "0.7rem", color: "#64748b" }}>
+                        NIS: {trx.nis || activeSantriObj?.nis || "-"}
+                      </div>
+                    </div>
+                    <div>
+                      <div
+                        style={{
+                          color: "#64748b",
+                          fontSize: "0.68rem",
+                          fontWeight: 700,
+                        }}
+                      >
+                        NO. KUITANSI &amp; METODE
+                      </div>
+                      <div style={{ fontWeight: 700, color: "#0284c7" }}>
+                        {trx.kuitansi_nomor || "-"}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "0.7rem",
+                          color: "#334155",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {trx.channel_pembayaran || trx.metode_pembayaran || "-"}
+                      </div>
+                    </div>
+                    <div>
+                      <div
+                        style={{
+                          color: "#64748b",
+                          fontSize: "0.68rem",
+                          fontWeight: 700,
+                        }}
+                      >
+                        TANGGAL BAYAR
+                      </div>
+                      <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                        {trx.tanggal_bayar
+                          ? new Date(trx.tanggal_bayar).toLocaleString("id-ID")
+                          : "-"}
+                      </div>
+                    </div>
+                    <div>
+                      <div
+                        style={{
+                          color: "#64748b",
+                          fontSize: "0.68rem",
+                          fontWeight: 700,
+                          marginBottom: "3px",
+                        }}
+                      >
+                        STATUS
+                      </div>
+                      <span className={`badge ${statusBadgeClass}`}>
+                        {trx.status_pembayaran}
+                      </span>
+                    </div>
+                    {trx.rekening_tujuan_label && (
+                      <div
+                        style={{
+                          gridColumn: "1 / -1",
+                          borderTop: "1px solid #e2e8f0",
+                          paddingTop: "8px",
+                        }}
+                      >
+                        <div
+                          style={{
+                            color: "#64748b",
+                            fontSize: "0.68rem",
+                            fontWeight: 700,
+                          }}
+                        >
+                          BANK &amp; REKENING TUJUAN
+                        </div>
+                        <div
+                          style={{
+                            fontWeight: 800,
+                            color: "#0f172a",
+                            marginTop: "2px",
+                          }}
+                        >
+                          {trx.rekening_tujuan_label}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {detailTrxModal.loading ? (
+                    <div
+                      style={{
+                        padding: "28px",
+                        textAlign: "center",
+                        color: "#64748b",
+                        fontSize: "0.82rem",
+                      }}
+                    >
+                      <RotateCw
+                        size={20}
+                        className="animate-spin"
+                        style={{ margin: "0 auto 8px" }}
+                      />
+                      <div>Memuat rincian pos pembayaran...</div>
+                    </div>
+                  ) : detailTrxModal.items.length === 0 ? (
+                    <div
+                      style={{
+                        padding: "16px",
+                        background: "#f8fafc",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "10px",
+                        fontSize: "0.8rem",
+                        color: "#475569",
+                      }}
+                    >
+                      {trx.keterangan || "Tidak ada rincian pos tercatat."}
+                    </div>
+                  ) : (
+                    <div
+                      className="table-container-card"
+                      style={{ border: "1px solid #e2e8f0" }}
+                    >
+                      <table
+                        className="data-table"
+                        style={{ fontSize: "0.76rem" }}
+                      >
+                        <thead>
+                          <tr>
+                            <th className="td-center" style={{ width: "40px" }}>
+                              NO
+                            </th>
+                            <th>POS PEMBAYARAN</th>
+                            <th className="td-center">KATEGORI</th>
+                            <th className="td-center">STATUS</th>
+                            <th style={{ textAlign: "right", width: "130px" }}>
+                              NOMINAL
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {detailTrxModal.items.map((item, i) => (
+                            <tr key={i}>
+                              <td
+                                className="td-center"
+                                style={{ color: "#64748b", fontWeight: 600 }}
+                              >
+                                {i + 1}
+                              </td>
+                              <td>
+                                <div
+                                  style={{ fontWeight: 700, color: "#0f172a" }}
+                                >
+                                  {item.judul_tagihan || "-"}
+                                </div>
+                                {item.periode_bulan && (
+                                  <div
+                                    style={{
+                                      fontSize: "0.68rem",
+                                      color: "#64748b",
+                                    }}
+                                  >
+                                    Periode: {item.periode_bulan}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="td-center">
+                                {item.kategori ? (
+                                  <span className="badge badge-info">
+                                    {item.kategori}
+                                  </span>
+                                ) : (
+                                  <span style={{ color: "#94a3b8" }}>-</span>
+                                )}
+                              </td>
+                              <td className="td-center">
+                                {item.status_tagihan_sekarang ? (
+                                  <span
+                                    className={`badge ${
+                                      item.status_tagihan_sekarang === "Lunas"
+                                        ? "badge-success"
+                                        : "badge-warning"
+                                    }`}
+                                  >
+                                    {item.status_tagihan_sekarang}
+                                  </span>
+                                ) : (
+                                  <span style={{ color: "#94a3b8" }}>-</span>
+                                )}
+                              </td>
+                              <td
+                                style={{
+                                  textAlign: "right",
+                                  fontWeight: 800,
+                                  color: "#059669",
+                                }}
+                              >
+                                {item.nominal_alokasi !== undefined
+                                  ? formatRupiah(item.nominal_alokasi)
+                                  : item.nominal_text || "-"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    padding: "14px 22px",
+                    background: "#f8fafc",
+                    borderTop: "1px solid #e2e8f0",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "12px",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: "0.8rem",
+                      color: "#334155",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {detailTrxModal.items.length} Pos Dibayar •{" "}
+                    <span
+                      style={{
+                        color: "#059669",
+                        fontWeight: 800,
+                        fontSize: "0.92rem",
+                      }}
+                    >
+                      Total: {formatRupiah(trx.total_bayar)}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "8px",
+                      alignItems: "center",
+                    }}
+                  >
+                    {trx.status_pembayaran !== "Batal" && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCancelTransaksiModal(trx)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          padding: "8px 14px",
+                          borderRadius: "8px",
+                          border: "1px solid #fecaca",
+                          background: "#fef2f2",
+                          color: "#dc2626",
+                          fontSize: "0.78rem",
+                          fontWeight: 800,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Trash2 size={14} /> Batalkan Transaksi
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() =>
+                        setDetailTrxModal({
+                          isOpen: false,
+                          loading: false,
+                          trx: null,
+                          items: [],
+                        })
+                      }
+                    >
+                      Tutup
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
 
       {/* =========================================================================
           MODAL VERIFIKASI PIN HAPUS TAGIHAN (SATUAN / HAPUS SEMUA)
@@ -4298,71 +6420,90 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       {deletePinModal.isOpen && (
         <div
           style={{
-            position: 'fixed',
+            position: "fixed",
             inset: 0,
             zIndex: 99999,
-            background: 'rgba(15, 23, 42, 0.78)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px'
+            background: "rgba(15, 23, 42, 0.78)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
           }}
-          onClick={() => !deletePinModal.submitting && setDeletePinModal((prev) => ({ ...prev, isOpen: false }))}
+          onClick={() =>
+            !deletePinModal.submitting &&
+            setDeletePinModal((prev) => ({ ...prev, isOpen: false }))
+          }
         >
           <div
             style={{
-              background: '#ffffff',
-              borderRadius: '16px',
-              maxWidth: '480px',
-              width: '100%',
-              overflow: 'hidden',
-              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)'
+              background: "#ffffff",
+              borderRadius: "16px",
+              maxWidth: "480px",
+              width: "100%",
+              overflow: "hidden",
+              boxShadow: "0 25px 50px -12px rgba(15, 23, 42, 0.45)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
-                padding: '16px 20px',
-                background: 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)',
-                color: '#ffffff',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
+                padding: "16px 20px",
+                background: "linear-gradient(135deg, #991b1b 0%, #dc2626 100%)",
+                color: "#ffffff",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div
+                style={{ display: "flex", alignItems: "center", gap: "10px" }}
+              >
                 <ShieldAlert size={18} />
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#ffffff' }}>
-                    {deletePinModal.mode === 'transaksi'
-                      ? 'Batalkan Transaksi Pembayaran'
-                      : deletePinModal.mode === 'all'
-                      ? 'Hapus Massal Tagihan Santri'
-                      : 'Konfirmasi Hapus Tagihan'}
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: "0.98rem",
+                      fontWeight: 800,
+                      color: "#ffffff",
+                    }}
+                  >
+                    {deletePinModal.mode === "transaksi"
+                      ? "Batalkan Transaksi Pembayaran"
+                      : deletePinModal.mode === "all"
+                        ? "Hapus Massal Tagihan Santri"
+                        : "Konfirmasi Hapus Tagihan"}
                   </h3>
-                  <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.85)' }}>
-                    {deletePinModal.mode === 'transaksi'
-                      ? 'Verifikasi PIN keamanan wajib sebelum membatalkan transaksi'
-                      : 'Verifikasi PIN keamanan wajib sebelum menghapus data'}
+                  <div
+                    style={{
+                      fontSize: "0.7rem",
+                      color: "rgba(255,255,255,0.85)",
+                    }}
+                  >
+                    {deletePinModal.mode === "transaksi"
+                      ? "Verifikasi PIN keamanan wajib sebelum membatalkan transaksi"
+                      : "Verifikasi PIN keamanan wajib sebelum menghapus data"}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={deletePinModal.submitting}
-                onClick={() => setDeletePinModal((prev) => ({ ...prev, isOpen: false }))}
+                onClick={() =>
+                  setDeletePinModal((prev) => ({ ...prev, isOpen: false }))
+                }
                 style={{
-                  background: 'rgba(255,255,255,0.2)',
-                  border: 'none',
-                  color: '#ffffff',
-                  width: '30px',
-                  height: '30px',
-                  borderRadius: '50%',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
+                  background: "rgba(255,255,255,0.2)",
+                  border: "none",
+                  color: "#ffffff",
+                  width: "30px",
+                  height: "30px",
+                  borderRadius: "50%",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
                 <X size={15} />
@@ -4370,120 +6511,199 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
             </div>
 
             <form onSubmit={handleConfirmDeleteWithPin}>
-              <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px', background: '#ffffff' }}>
-                {deletePinModal.mode === 'transaksi' && deletePinModal.targetItem ? (
+              <div
+                style={{
+                  padding: "18px 20px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px",
+                  background: "#ffffff",
+                }}
+              >
+                {deletePinModal.mode === "transaksi" &&
+                deletePinModal.targetItem ? (
                   <div
                     style={{
-                      background: '#fef2f2',
-                      border: '1px solid #fecaca',
-                      borderRadius: '10px',
-                      padding: '11px 13px',
-                      fontSize: '0.78rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '4px'
+                      background: "#fef2f2",
+                      border: "1px solid #fecaca",
+                      borderRadius: "10px",
+                      padding: "11px 13px",
+                      fontSize: "0.78rem",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "4px",
                     }}
                   >
-                    <div style={{ fontWeight: 800, color: '#991b1b' }}>
-                      {deletePinModal.targetItem.nomor_transaksi}{' '}
-                      {deletePinModal.targetItem.kuitansi_nomor ? `• ${deletePinModal.targetItem.kuitansi_nomor}` : ''}
+                    <div style={{ fontWeight: 800, color: "#991b1b" }}>
+                      {deletePinModal.targetItem.nomor_transaksi}{" "}
+                      {deletePinModal.targetItem.kuitansi_nomor
+                        ? `• ${deletePinModal.targetItem.kuitansi_nomor}`
+                        : ""}
                     </div>
-                    <div style={{ fontWeight: 700, color: '#0f172a' }}>
-                      {deletePinModal.targetItem.nama_santri || activeSantriObj?.nama_santri || '-'}
-                      {(deletePinModal.targetItem.nis || activeSantriObj?.nis) ? ` (${deletePinModal.targetItem.nis || activeSantriObj?.nis})` : ''}
+                    <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                      {deletePinModal.targetItem.nama_santri ||
+                        activeSantriObj?.nama_santri ||
+                        "-"}
+                      {deletePinModal.targetItem.nis || activeSantriObj?.nis
+                        ? ` (${deletePinModal.targetItem.nis || activeSantriObj?.nis})`
+                        : ""}
                     </div>
-                    <div style={{ color: '#475569', fontSize: '0.72rem' }}>
-                      Metode: <strong>{deletePinModal.targetItem.channel_pembayaran || deletePinModal.targetItem.metode_pembayaran || '-'}</strong> • Nominal:{' '}
-                      <strong style={{ color: '#dc2626' }}>{formatRupiah(deletePinModal.targetItem.total_bayar)}</strong>
+                    <div style={{ color: "#475569", fontSize: "0.72rem" }}>
+                      Metode:{" "}
+                      <strong>
+                        {deletePinModal.targetItem.channel_pembayaran ||
+                          deletePinModal.targetItem.metode_pembayaran ||
+                          "-"}
+                      </strong>{" "}
+                      • Nominal:{" "}
+                      <strong style={{ color: "#dc2626" }}>
+                        {formatRupiah(deletePinModal.targetItem.total_bayar)}
+                      </strong>
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: '#b91c1c', marginTop: '3px' }}>
-                      ⚠️ Saldo kas &amp; kuitansi akan dihapus, serta tagihan santri otomatis dikembalikan menjadi Belum Dibayar / Cicilan.
+                    <div
+                      style={{
+                        fontSize: "0.7rem",
+                        color: "#b91c1c",
+                        marginTop: "3px",
+                      }}
+                    >
+                      ⚠️ Saldo kas &amp; kuitansi akan dihapus, serta tagihan
+                      santri otomatis dikembalikan menjadi Belum Dibayar /
+                      Cicilan.
                     </div>
                   </div>
-                ) : deletePinModal.mode === 'single' && deletePinModal.targetItem ? (
+                ) : deletePinModal.mode === "single" &&
+                  deletePinModal.targetItem ? (
                   <div
                     style={{
-                      background: '#fef2f2',
-                      border: '1px solid #fecaca',
-                      borderRadius: '10px',
-                      padding: '11px 13px',
-                      fontSize: '0.78rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '4px'
+                      background: "#fef2f2",
+                      border: "1px solid #fecaca",
+                      borderRadius: "10px",
+                      padding: "11px 13px",
+                      fontSize: "0.78rem",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "4px",
                     }}
                   >
-                    <div style={{ fontWeight: 800, color: '#991b1b' }}>
-                      {deletePinModal.targetItem.nama_santri || '-'} ({deletePinModal.targetItem.nis || '-'})
+                    <div style={{ fontWeight: 800, color: "#991b1b" }}>
+                      {deletePinModal.targetItem.nama_santri || "-"} (
+                      {deletePinModal.targetItem.nis || "-"})
                     </div>
-                    <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                    <div style={{ fontWeight: 700, color: "#0f172a" }}>
                       {deletePinModal.targetItem.judul_tagihan}
                     </div>
-                    <div style={{ color: '#475569', fontSize: '0.72rem' }}>
-                      Periode: {deletePinModal.targetItem.periode_bulan || '-'} • Nominal:{' '}
-                      <strong>{formatRupiah(deletePinModal.targetItem.total_tagihan)}</strong> • Status:{' '}
+                    <div style={{ color: "#475569", fontSize: "0.72rem" }}>
+                      Periode: {deletePinModal.targetItem.periode_bulan || "-"}{" "}
+                      • Nominal:{" "}
+                      <strong>
+                        {formatRupiah(deletePinModal.targetItem.total_tagihan)}
+                      </strong>{" "}
+                      • Status:{" "}
                       <strong>{deletePinModal.targetItem.status}</strong>
                     </div>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#1e293b' }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "8px",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: "0.76rem",
+                        fontWeight: 800,
+                        color: "#1e293b",
+                      }}
+                    >
                       Pilih Cakupan Penghapusan:
                     </div>
                     <label
                       style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '8px',
-                        padding: '10px 12px',
-                        borderRadius: '10px',
-                        border: `1.5px solid ${deletePinModal.scope === 'belum_dibayar' ? '#dc2626' : '#e2e8f0'}`,
-                        background: deletePinModal.scope === 'belum_dibayar' ? '#fef2f2' : '#f8fafc',
-                        cursor: 'pointer'
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: "8px",
+                        padding: "10px 12px",
+                        borderRadius: "10px",
+                        border: `1.5px solid ${deletePinModal.scope === "belum_dibayar" ? "#dc2626" : "#e2e8f0"}`,
+                        background:
+                          deletePinModal.scope === "belum_dibayar"
+                            ? "#fef2f2"
+                            : "#f8fafc",
+                        cursor: "pointer",
                       }}
                     >
                       <input
                         type="radio"
                         name="deleteAllScope"
-                        checked={deletePinModal.scope === 'belum_dibayar'}
-                        onChange={() => setDeletePinModal((prev) => ({ ...prev, scope: 'belum_dibayar' }))}
-                        style={{ marginTop: '2px', accentColor: '#dc2626' }}
+                        checked={deletePinModal.scope === "belum_dibayar"}
+                        onChange={() =>
+                          setDeletePinModal((prev) => ({
+                            ...prev,
+                            scope: "belum_dibayar",
+                          }))
+                        }
+                        style={{ marginTop: "2px", accentColor: "#dc2626" }}
                       />
                       <div>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
+                        <div
+                          style={{
+                            fontSize: "0.78rem",
+                            fontWeight: 800,
+                            color: "#0f172a",
+                          }}
+                        >
                           Hanya Tagihan Belum Dibayar
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                          Aman — tagihan Lunas/Cicilan tetap tersimpan di database.
+                        <div style={{ fontSize: "0.7rem", color: "#64748b" }}>
+                          Aman — tagihan Lunas/Cicilan tetap tersimpan di
+                          database.
                         </div>
                       </div>
                     </label>
 
                     <label
                       style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '8px',
-                        padding: '10px 12px',
-                        borderRadius: '10px',
-                        border: `1.5px solid ${deletePinModal.scope === 'semua' ? '#dc2626' : '#e2e8f0'}`,
-                        background: deletePinModal.scope === 'semua' ? '#fef2f2' : '#f8fafc',
-                        cursor: 'pointer'
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: "8px",
+                        padding: "10px 12px",
+                        borderRadius: "10px",
+                        border: `1.5px solid ${deletePinModal.scope === "semua" ? "#dc2626" : "#e2e8f0"}`,
+                        background:
+                          deletePinModal.scope === "semua"
+                            ? "#fef2f2"
+                            : "#f8fafc",
+                        cursor: "pointer",
                       }}
                     >
                       <input
                         type="radio"
                         name="deleteAllScope"
-                        checked={deletePinModal.scope === 'semua'}
-                        onChange={() => setDeletePinModal((prev) => ({ ...prev, scope: 'semua' }))}
-                        style={{ marginTop: '2px', accentColor: '#dc2626' }}
+                        checked={deletePinModal.scope === "semua"}
+                        onChange={() =>
+                          setDeletePinModal((prev) => ({
+                            ...prev,
+                            scope: "semua",
+                          }))
+                        }
+                        style={{ marginTop: "2px", accentColor: "#dc2626" }}
                       />
                       <div>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#991b1b' }}>
+                        <div
+                          style={{
+                            fontSize: "0.78rem",
+                            fontWeight: 800,
+                            color: "#991b1b",
+                          }}
+                        >
                           Hapus SEMUA Tagihan di Database
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                          Menghapus seluruh data tagihan termasuk yang sudah dibayar.
+                        <div style={{ fontSize: "0.7rem", color: "#64748b" }}>
+                          Menghapus seluruh data tagihan termasuk yang sudah
+                          dibayar.
                         </div>
                       </div>
                     </label>
@@ -4491,29 +6711,45 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     {rekapSearch.trim() && filteredSemuaTagihan.length > 0 && (
                       <label
                         style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: '8px',
-                          padding: '10px 12px',
-                          borderRadius: '10px',
-                          border: `1.5px solid ${deletePinModal.scope === 'filter' ? '#dc2626' : '#e2e8f0'}`,
-                          background: deletePinModal.scope === 'filter' ? '#fef2f2' : '#f8fafc',
-                          cursor: 'pointer'
+                          display: "flex",
+                          alignItems: "flex-start",
+                          gap: "8px",
+                          padding: "10px 12px",
+                          borderRadius: "10px",
+                          border: `1.5px solid ${deletePinModal.scope === "filter" ? "#dc2626" : "#e2e8f0"}`,
+                          background:
+                            deletePinModal.scope === "filter"
+                              ? "#fef2f2"
+                              : "#f8fafc",
+                          cursor: "pointer",
                         }}
                       >
                         <input
                           type="radio"
                           name="deleteAllScope"
-                          checked={deletePinModal.scope === 'filter'}
-                          onChange={() => setDeletePinModal((prev) => ({ ...prev, scope: 'filter' }))}
-                          style={{ marginTop: '2px', accentColor: '#dc2626' }}
+                          checked={deletePinModal.scope === "filter"}
+                          onChange={() =>
+                            setDeletePinModal((prev) => ({
+                              ...prev,
+                              scope: "filter",
+                            }))
+                          }
+                          style={{ marginTop: "2px", accentColor: "#dc2626" }}
                         />
                         <div>
-                          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
-                            Hanya Hasil Pencarian "{rekapSearch}" ({filteredSemuaTagihan.length} Tagihan)
+                          <div
+                            style={{
+                              fontSize: "0.78rem",
+                              fontWeight: 800,
+                              color: "#0f172a",
+                            }}
+                          >
+                            Hanya Hasil Pencarian "{rekapSearch}" (
+                            {filteredSemuaTagihan.length} Tagihan)
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                            Menghapus tagihan yang sedang tampil di tabel hasil filter.
+                          <div style={{ fontSize: "0.7rem", color: "#64748b" }}>
+                            Menghapus tagihan yang sedang tampil di tabel hasil
+                            filter.
                           </div>
                         </div>
                       </label>
@@ -4522,12 +6758,27 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 )}
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 800, color: '#1e293b', marginBottom: '6px' }}>
-                    Masukkan PIN Keamanan <span style={{ color: '#dc2626' }}>*</span>
+                  <label
+                    style={{
+                      display: "block",
+                      fontSize: "0.76rem",
+                      fontWeight: 800,
+                      color: "#1e293b",
+                      marginBottom: "6px",
+                    }}
+                  >
+                    Masukkan PIN Keamanan{" "}
+                    <span style={{ color: "#dc2626" }}>*</span>
                   </label>
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <div
+                    style={{
+                      position: "relative",
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
                     <input
-                      type={deletePinModal.showPin ? 'text' : 'password'}
+                      type={deletePinModal.showPin ? "text" : "password"}
                       inputMode="numeric"
                       maxLength={8}
                       autoFocus
@@ -4535,37 +6786,46 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                       onChange={(e) =>
                         setDeletePinModal((prev) => ({
                           ...prev,
-                          pin: e.target.value.replace(/\D/g, ''),
-                          error: ''
+                          pin: e.target.value.replace(/\D/g, ""),
+                          error: "",
                         }))
                       }
                       placeholder="Masukkan 4-8 digit PIN..."
                       style={{
-                        width: '100%',
-                        padding: '10px 40px 10px 12px',
-                        borderRadius: '10px',
-                        border: '1.5px solid #cbd5e1',
-                        fontSize: '0.92rem',
+                        width: "100%",
+                        padding: "10px 40px 10px 12px",
+                        borderRadius: "10px",
+                        border: "1.5px solid #cbd5e1",
+                        fontSize: "0.92rem",
                         fontWeight: 800,
-                        letterSpacing: '0.18em',
-                        boxSizing: 'border-box'
+                        letterSpacing: "0.18em",
+                        boxSizing: "border-box",
                       }}
                     />
                     <button
                       type="button"
-                      onClick={() => setDeletePinModal((prev) => ({ ...prev, showPin: !prev.showPin }))}
+                      onClick={() =>
+                        setDeletePinModal((prev) => ({
+                          ...prev,
+                          showPin: !prev.showPin,
+                        }))
+                      }
                       style={{
-                        position: 'absolute',
-                        right: '10px',
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#64748b',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center'
+                        position: "absolute",
+                        right: "10px",
+                        background: "transparent",
+                        border: "none",
+                        color: "#64748b",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
                       }}
                     >
-                      {deletePinModal.showPin ? <EyeOff size={16} /> : <Eye size={16} />}
+                      {deletePinModal.showPin ? (
+                        <EyeOff size={16} />
+                      ) : (
+                        <Eye size={16} />
+                      )}
                     </button>
                   </div>
                 </div>
@@ -4573,29 +6833,30 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 {!pinStatus.has_custom_pin && (
                   <div
                     style={{
-                      background: '#fffbeb',
-                      border: '1px solid #fde68a',
-                      borderRadius: '8px',
-                      padding: '8px 10px',
-                      fontSize: '0.72rem',
-                      color: '#92400e',
-                      fontWeight: 600
+                      background: "#fffbeb",
+                      border: "1px solid #fde68a",
+                      borderRadius: "8px",
+                      padding: "8px 10px",
+                      fontSize: "0.72rem",
+                      color: "#92400e",
+                      fontWeight: 600,
                     }}
                   >
-                    PIN default awal: <strong>123456</strong>. Klik "Ubah PIN" untuk mengganti PIN keamanan.
+                    PIN default awal: <strong>123456</strong>. Klik "Ubah PIN"
+                    untuk mengganti PIN keamanan.
                   </div>
                 )}
 
                 {deletePinModal.error && (
                   <div
                     style={{
-                      background: '#fef2f2',
-                      border: '1px solid #fecaca',
-                      borderRadius: '8px',
-                      padding: '8px 10px',
-                      fontSize: '0.74rem',
-                      color: '#dc2626',
-                      fontWeight: 700
+                      background: "#fef2f2",
+                      border: "1px solid #fecaca",
+                      borderRadius: "8px",
+                      padding: "8px 10px",
+                      fontSize: "0.74rem",
+                      color: "#dc2626",
+                      fontWeight: 700,
                     }}
                   >
                     {deletePinModal.error}
@@ -4605,13 +6866,13 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
               <div
                 style={{
-                  padding: '12px 20px',
-                  background: '#f8fafc',
-                  borderTop: '1px solid #e2e8f0',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '8px'
+                  padding: "12px 20px",
+                  background: "#f8fafc",
+                  borderTop: "1px solid #e2e8f0",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "8px",
                 }}
               >
                 <button
@@ -4620,35 +6881,37 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     setDeletePinModal((prev) => ({ ...prev, isOpen: false }));
                     setPinSettingsModal({
                       isOpen: true,
-                      pin_lama: '',
-                      pin_baru: '',
-                      konfirmasi_pin: '',
+                      pin_lama: "",
+                      pin_baru: "",
+                      konfirmasi_pin: "",
                       showPin: false,
-                      error: '',
-                      saving: false
+                      error: "",
+                      saving: false,
                     });
                   }}
                   style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: '#0284c7',
-                    fontSize: '0.74rem',
+                    background: "transparent",
+                    border: "none",
+                    color: "#0284c7",
+                    fontSize: "0.74rem",
                     fontWeight: 700,
-                    cursor: 'pointer',
-                    padding: '4px 2px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px'
+                    cursor: "pointer",
+                    padding: "4px 2px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
                   }}
                 >
                   <KeyRound size={13} /> Ubah PIN
                 </button>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: "flex", gap: "8px" }}>
                   <button
                     type="button"
                     className="btn btn-outline"
                     disabled={deletePinModal.submitting}
-                    onClick={() => setDeletePinModal((prev) => ({ ...prev, isOpen: false }))}
+                    onClick={() =>
+                      setDeletePinModal((prev) => ({ ...prev, isOpen: false }))
+                    }
                   >
                     Batal
                   </button>
@@ -4656,23 +6919,29 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                     type="submit"
                     disabled={deletePinModal.submitting}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: '#dc2626',
-                      color: '#ffffff',
-                      fontSize: '0.78rem',
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "8px 14px",
+                      borderRadius: "8px",
+                      border: "none",
+                      background: "#dc2626",
+                      color: "#ffffff",
+                      fontSize: "0.78rem",
                       fontWeight: 800,
-                      cursor: deletePinModal.submitting ? 'not-allowed' : 'pointer'
+                      cursor: deletePinModal.submitting
+                        ? "not-allowed"
+                        : "pointer",
                     }}
                   >
                     <Trash2 size={13} />
-                    {deletePinModal.mode === 'transaksi'
-                      ? (deletePinModal.submitting ? 'Membatalkan...' : 'Verifikasi PIN & Batalkan')
-                      : (deletePinModal.submitting ? 'Menghapus...' : 'Verifikasi PIN & Hapus')}
+                    {deletePinModal.mode === "transaksi"
+                      ? deletePinModal.submitting
+                        ? "Membatalkan..."
+                        : "Verifikasi PIN & Batalkan"
+                      : deletePinModal.submitting
+                        ? "Menghapus..."
+                        : "Verifikasi PIN & Hapus"}
                   </button>
                 </div>
               </div>
@@ -4687,65 +6956,81 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
       {pinSettingsModal.isOpen && (
         <div
           style={{
-            position: 'fixed',
+            position: "fixed",
             inset: 0,
             zIndex: 99999,
-            background: 'rgba(15, 23, 42, 0.78)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px'
+            background: "rgba(15, 23, 42, 0.78)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
           }}
-          onClick={() => !pinSettingsModal.saving && setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))}
+          onClick={() =>
+            !pinSettingsModal.saving &&
+            setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))
+          }
         >
           <div
             style={{
-              background: '#ffffff',
-              borderRadius: '16px',
-              maxWidth: '440px',
-              width: '100%',
-              overflow: 'hidden',
-              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)'
+              background: "#ffffff",
+              borderRadius: "16px",
+              maxWidth: "440px",
+              width: "100%",
+              overflow: "hidden",
+              boxShadow: "0 25px 50px -12px rgba(15, 23, 42, 0.45)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
-                padding: '16px 20px',
-                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-                color: '#ffffff',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
+                padding: "16px 20px",
+                background: "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)",
+                color: "#ffffff",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div
+                style={{ display: "flex", alignItems: "center", gap: "10px" }}
+              >
                 <Lock size={17} />
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#ffffff' }}>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: "0.96rem",
+                      fontWeight: 800,
+                      color: "#ffffff",
+                    }}
+                  >
                     Atur PIN Keamanan Hapus Tagihan
                   </h3>
-                  <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
-                    {pinStatus.has_custom_pin ? 'Gunakan PIN saat ini untuk mengubah PIN baru' : 'PIN awal default adalah 123456'}
+                  <div style={{ fontSize: "0.7rem", color: "#94a3b8" }}>
+                    {pinStatus.has_custom_pin
+                      ? "Gunakan PIN saat ini untuk mengubah PIN baru"
+                      : "PIN awal default adalah 123456"}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={pinSettingsModal.saving}
-                onClick={() => setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))}
+                onClick={() =>
+                  setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))
+                }
                 style={{
-                  background: 'rgba(255,255,255,0.15)',
-                  border: 'none',
-                  color: '#ffffff',
-                  width: '30px',
-                  height: '30px',
-                  borderRadius: '50%',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
+                  background: "rgba(255,255,255,0.15)",
+                  border: "none",
+                  color: "#ffffff",
+                  width: "30px",
+                  height: "30px",
+                  borderRadius: "50%",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
                 <X size={15} />
@@ -4753,64 +7038,153 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
             </div>
 
             <form onSubmit={handleSavePinSettings}>
-              <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px', background: '#ffffff' }}>
+              <div
+                style={{
+                  padding: "18px 20px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px",
+                  background: "#ffffff",
+                }}
+              >
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#1e293b', marginBottom: '5px' }}>
-                    PIN Saat Ini <span style={{ color: '#dc2626' }}>*</span>
+                  <label
+                    style={{
+                      display: "block",
+                      fontSize: "0.74rem",
+                      fontWeight: 800,
+                      color: "#1e293b",
+                      marginBottom: "5px",
+                    }}
+                  >
+                    PIN Saat Ini <span style={{ color: "#dc2626" }}>*</span>
                   </label>
                   <input
-                    type={pinSettingsModal.showPin ? 'text' : 'password'}
+                    type={pinSettingsModal.showPin ? "text" : "password"}
                     inputMode="numeric"
                     maxLength={8}
                     autoFocus
                     value={pinSettingsModal.pin_lama}
                     onChange={(e) =>
-                      setPinSettingsModal((prev) => ({ ...prev, pin_lama: e.target.value.replace(/\D/g, ''), error: '' }))
+                      setPinSettingsModal((prev) => ({
+                        ...prev,
+                        pin_lama: e.target.value.replace(/\D/g, ""),
+                        error: "",
+                      }))
                     }
-                    placeholder={pinStatus.has_custom_pin ? 'Masukkan PIN saat ini' : 'Default: 123456'}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', fontWeight: 700, boxSizing: 'border-box' }}
+                    placeholder={
+                      pinStatus.has_custom_pin
+                        ? "Masukkan PIN saat ini"
+                        : "Default: 123456"
+                    }
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "0.86rem",
+                      fontWeight: 700,
+                      boxSizing: "border-box",
+                    }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#1e293b', marginBottom: '5px' }}>
-                    PIN Baru (4–8 digit angka) <span style={{ color: '#dc2626' }}>*</span>
+                  <label
+                    style={{
+                      display: "block",
+                      fontSize: "0.74rem",
+                      fontWeight: 800,
+                      color: "#1e293b",
+                      marginBottom: "5px",
+                    }}
+                  >
+                    PIN Baru (4–8 digit angka){" "}
+                    <span style={{ color: "#dc2626" }}>*</span>
                   </label>
                   <input
-                    type={pinSettingsModal.showPin ? 'text' : 'password'}
+                    type={pinSettingsModal.showPin ? "text" : "password"}
                     inputMode="numeric"
                     maxLength={8}
                     value={pinSettingsModal.pin_baru}
                     onChange={(e) =>
-                      setPinSettingsModal((prev) => ({ ...prev, pin_baru: e.target.value.replace(/\D/g, ''), error: '' }))
+                      setPinSettingsModal((prev) => ({
+                        ...prev,
+                        pin_baru: e.target.value.replace(/\D/g, ""),
+                        error: "",
+                      }))
                     }
                     placeholder="Contoh: 258014"
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', fontWeight: 700, boxSizing: 'border-box' }}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "0.86rem",
+                      fontWeight: 700,
+                      boxSizing: "border-box",
+                    }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#1e293b', marginBottom: '5px' }}>
-                    Konfirmasi PIN Baru <span style={{ color: '#dc2626' }}>*</span>
+                  <label
+                    style={{
+                      display: "block",
+                      fontSize: "0.74rem",
+                      fontWeight: 800,
+                      color: "#1e293b",
+                      marginBottom: "5px",
+                    }}
+                  >
+                    Konfirmasi PIN Baru{" "}
+                    <span style={{ color: "#dc2626" }}>*</span>
                   </label>
                   <input
-                    type={pinSettingsModal.showPin ? 'text' : 'password'}
+                    type={pinSettingsModal.showPin ? "text" : "password"}
                     inputMode="numeric"
                     maxLength={8}
                     value={pinSettingsModal.konfirmasi_pin}
                     onChange={(e) =>
-                      setPinSettingsModal((prev) => ({ ...prev, konfirmasi_pin: e.target.value.replace(/\D/g, ''), error: '' }))
+                      setPinSettingsModal((prev) => ({
+                        ...prev,
+                        konfirmasi_pin: e.target.value.replace(/\D/g, ""),
+                        error: "",
+                      }))
                     }
                     placeholder="Ulangi PIN baru"
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', fontWeight: 700, boxSizing: 'border-box' }}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "0.86rem",
+                      fontWeight: 700,
+                      boxSizing: "border-box",
+                    }}
                   />
                 </div>
 
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', color: '#475569', cursor: 'pointer', userSelect: 'none' }}>
+                <label
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontSize: "0.72rem",
+                    color: "#475569",
+                    cursor: "pointer",
+                    userSelect: "none",
+                  }}
+                >
                   <input
                     type="checkbox"
                     checked={pinSettingsModal.showPin}
-                    onChange={(e) => setPinSettingsModal((prev) => ({ ...prev, showPin: e.target.checked }))}
+                    onChange={(e) =>
+                      setPinSettingsModal((prev) => ({
+                        ...prev,
+                        showPin: e.target.checked,
+                      }))
+                    }
                   />
                   Tampilkan angka PIN
                 </label>
@@ -4818,13 +7192,13 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
                 {pinSettingsModal.error && (
                   <div
                     style={{
-                      background: '#fef2f2',
-                      border: '1px solid #fecaca',
-                      borderRadius: '8px',
-                      padding: '8px 10px',
-                      fontSize: '0.74rem',
-                      color: '#dc2626',
-                      fontWeight: 700
+                      background: "#fef2f2",
+                      border: "1px solid #fecaca",
+                      borderRadius: "8px",
+                      padding: "8px 10px",
+                      fontSize: "0.74rem",
+                      color: "#dc2626",
+                      fontWeight: 700,
                     }}
                   >
                     {pinSettingsModal.error}
@@ -4834,24 +7208,31 @@ export default function KeuanganAdminView({ initialMode = 'kasir', initialRekapT
 
               <div
                 style={{
-                  padding: '12px 20px',
-                  background: '#f8fafc',
-                  borderTop: '1px solid #e2e8f0',
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  gap: '8px'
+                  padding: "12px 20px",
+                  background: "#f8fafc",
+                  borderTop: "1px solid #e2e8f0",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: "8px",
                 }}
               >
                 <button
                   type="button"
                   className="btn btn-outline"
                   disabled={pinSettingsModal.saving}
-                  onClick={() => setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))}
+                  onClick={() =>
+                    setPinSettingsModal((prev) => ({ ...prev, isOpen: false }))
+                  }
                 >
                   Batal
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={pinSettingsModal.saving}>
-                  <Save size={14} /> {pinSettingsModal.saving ? 'Menyimpan...' : 'Simpan PIN'}
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={pinSettingsModal.saving}
+                >
+                  <Save size={14} />{" "}
+                  {pinSettingsModal.saving ? "Menyimpan..." : "Simpan PIN"}
                 </button>
               </div>
             </form>
