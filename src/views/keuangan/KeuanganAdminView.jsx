@@ -140,8 +140,8 @@ export default function KeuanganAdminView({
   const [komponenSearch, setKomponenSearch] = useState("");
   const [komponenGroupFilter, setKomponenGroupFilter] = useState("Semua");
   const [formKomponen, setFormKomponen] = useState({
-    kelompok_komponen: "Adm Sekolah",
-    jenjang: "Semua",
+    kelompok_komponen: "SMP Nurul Wafa",
+    jenjang: "SMP",
     nama_komponen: "",
     kategori: "Biaya Masuk",
     nominal_default: "",
@@ -1123,11 +1123,11 @@ export default function KeuanganAdminView({
     return "Semua";
   };
 
-  const resetFormKomponen = (defaultJenjang = "Semua") => {
+  const resetFormKomponen = (defaultJenjang = "SMP") => {
     setEditingKompId(null);
     setFormKomponen({
-      kelompok_komponen: "Adm Sekolah",
-      jenjang: defaultJenjang || "Semua",
+      kelompok_komponen: "SMP Nurul Wafa",
+      jenjang: defaultJenjang || "SMP",
       nama_komponen: "",
       kategori: "Biaya Masuk",
       nominal_default: "",
@@ -1144,14 +1144,30 @@ export default function KeuanganAdminView({
       return;
     try {
       setSavingKomp(true);
+      const sekolahVal =
+        (formKomponen.kelompok_komponen || "").trim() || "Semua Sekolah";
+      const lowSek = sekolahVal.toLowerCase();
+      const lowNama = formKomponen.nama_komponen.trim().toLowerCase();
+      const inferredJenjang = lowSek.includes("smp")
+        ? "SMP"
+        : lowSek.includes("sma")
+          ? "SMA"
+          : lowSek.includes("smk")
+            ? "SMK"
+            : lowSek.includes("kuliah") || lowSek.includes("mahasiswa")
+              ? "Kuliah"
+              : "Semua";
+      const inferredKategori =
+        lowNama.includes("spp") ||
+        lowNama.includes("bulanan") ||
+        lowSek.includes("bulanan")
+          ? "Bulanan"
+          : "Biaya Masuk";
       const payload = {
         ...formKomponen,
-        kelompok_komponen:
-          (formKomponen.kelompok_komponen || "").trim() ||
-          (formKomponen.kategori === "Bulanan"
-            ? "SPP Rutin (Bulanan)"
-            : "Biaya Masuk"),
-        jenjang: formKomponen.jenjang || "Semua",
+        kelompok_komponen: sekolahVal,
+        jenjang: inferredJenjang,
+        kategori: inferredKategori,
         nama_komponen: formKomponen.nama_komponen.trim(),
         nominal_default: parseFloat(formKomponen.nominal_default) || 0,
         deskripsi: (formKomponen.deskripsi || "").trim(),
@@ -1166,7 +1182,7 @@ export default function KeuanganAdminView({
         await axios.post("/api/keuangan/admin/komponen", payload);
         toastSuccess("Berhasil!", "Komponen biaya ditambahkan ke database");
       }
-      resetFormKomponen("Semua");
+      resetFormKomponen("SMP");
       await fetchRekap();
     } catch (err) {
       showError("Gagal", err.response?.data?.message || err.message);
@@ -1184,7 +1200,7 @@ export default function KeuanganAdminView({
     if (!ok) return;
     try {
       await axios.delete(`/api/keuangan/admin/komponen/${k.id}`);
-      if (editingKompId === k.id) resetFormKomponen("Semua");
+      if (editingKompId === k.id) resetFormKomponen("SMP");
       toastSuccess("Dihapus", "Pos biaya dihapus");
       await fetchRekap();
     } catch (err) {
@@ -1656,7 +1672,7 @@ export default function KeuanganAdminView({
                                   textTransform: "uppercase",
                                 }}
                               >
-                                Komponen
+                                Sekolah
                               </div>
                               <div
                                 style={{
@@ -5398,15 +5414,12 @@ export default function KeuanganAdminView({
 
           const komponenSuggestions = Array.from(
             new Set([
-              "Adm Sekolah",
-              "Adm Pesantren",
-              "SPP Rutin (Bulanan)",
-              "Biaya Ulangan Semester",
-              "Biaya Masuk",
-              "Daftar Ulang",
-              "Biaya Kuliah",
-              "Kegiatan & Ujian",
-              "Lainnya",
+              "SMP Nurul Wafa",
+              "SMA Nurul Wafa",
+              "SMK Nurul Wafa",
+              "Kuliah",
+              "Semua Sekolah",
+              "Pesantren",
               ...allGroupNames,
             ]),
           );
@@ -5510,8 +5523,8 @@ export default function KeuanganAdminView({
                         color: "rgba(255,255,255,0.82)",
                       }}
                     >
-                      Kelola komponen biaya database (Adm Sekolah, Adm
-                      Pesantren, SPP, Biaya Ulangan Semester, dll)
+                      Kelola rincian biaya per sekolah (SMP, SMA, SMK, Kuliah,
+                      Pesantren, dll)
                     </div>
                   </div>
                 </div>
@@ -5534,7 +5547,7 @@ export default function KeuanganAdminView({
                       fontWeight: 700,
                     }}
                   >
-                    {tabGroupNames.length} Komponen
+                    {tabGroupNames.length} Sekolah
                   </span>
                   <span
                     style={{
@@ -5564,7 +5577,7 @@ export default function KeuanganAdminView({
                   <button
                     type="button"
                     onClick={() => {
-                      resetFormKomponen("Semua");
+                      resetFormKomponen("SMP");
                       setKomponenSearch("");
                       setKomponenGroupFilter("Semua");
                       setIsRincianBiayaModalOpen(false);
@@ -5619,7 +5632,7 @@ export default function KeuanganAdminView({
                         marginBottom: "3px",
                       }}
                     >
-                      Komponen *
+                      Sekolah *
                     </label>
                     <SearchableSelect
                       options={komponenSuggestions.map((opt) => ({
@@ -5630,28 +5643,28 @@ export default function KeuanganAdminView({
                       onChange={(val) => {
                         const cleanVal = String(val || "");
                         const low = cleanVal.trim().toLowerCase();
-                        const autoKat =
-                          low.includes("bulanan") || low.includes("spp")
-                            ? "Bulanan"
-                            : low.includes("adm") ||
-                                low.includes("masuk") ||
-                                low.includes("ulangan") ||
-                                low.includes("kuliah") ||
-                                low.includes("daftar")
-                              ? "Biaya Masuk"
-                              : formKomponen.kategori;
+                        const syncedJenjang = low.includes("smp")
+                          ? "SMP"
+                          : low.includes("sma")
+                            ? "SMA"
+                            : low.includes("smk")
+                              ? "SMK"
+                              : low.includes("kuliah") ||
+                                  low.includes("mahasiswa")
+                                ? "Kuliah"
+                                : "Semua";
                         setFormKomponen({
                           ...formKomponen,
                           kelompok_komponen: cleanVal,
-                          kategori: autoKat,
+                          jenjang: syncedJenjang,
                         });
                       }}
                       allowClear={false}
                       allowCreate={true}
                       usePortal={true}
                       required={true}
-                      placeholder="Pilih / ketik komponen..."
-                      searchPlaceholder="Cari atau ketik komponen baru..."
+                      placeholder="Pilih / ketik sekolah..."
+                      searchPlaceholder="Cari atau ketik sekolah..."
                       triggerStyle={{
                         height: "34px",
                         padding: "0 10px",
@@ -5807,7 +5820,7 @@ export default function KeuanganAdminView({
                       <button
                         type="button"
                         className="btn btn-outline"
-                        onClick={() => resetFormKomponen("Semua")}
+                        onClick={() => resetFormKomponen("SMP")}
                         style={{
                           height: "34px",
                           padding: "0 10px",
@@ -5939,7 +5952,7 @@ export default function KeuanganAdminView({
                   />
                   <input
                     type="text"
-                    placeholder="Cari uraian, komponen, keterangan..."
+                    placeholder="Cari uraian, sekolah, keterangan..."
                     value={komponenSearch}
                     onChange={(e) => setKomponenSearch(e.target.value)}
                     style={{
@@ -6017,7 +6030,7 @@ export default function KeuanganAdminView({
                             letterSpacing: "0.03em",
                           }}
                         >
-                          KOMPONEN
+                          SEKOLAH
                         </th>
                         <th
                           style={{
@@ -6101,7 +6114,6 @@ export default function KeuanganAdminView({
                             const isFirst = iIdx === 0;
                             const isLast = iIdx === grp.items.length - 1;
                             const isEditingRow = editingKompId === k.id;
-                            const itemJenjang = resolveJenjangKomponen(k);
                             return (
                               <tr
                                 key={k.id}
@@ -6168,43 +6180,6 @@ export default function KeuanganAdminView({
                                     >
                                       {k.nama_komponen}
                                     </span>
-                                    <span
-                                      style={{
-                                        fontSize: "0.63rem",
-                                        fontWeight: 700,
-                                        padding: "1px 6px",
-                                        borderRadius: "4px",
-                                        background:
-                                          k.kategori === "Bulanan"
-                                            ? "#e0f2fe"
-                                            : "#fef3c7",
-                                        color:
-                                          k.kategori === "Bulanan"
-                                            ? "#0369a1"
-                                            : "#b45309",
-                                        whiteSpace: "nowrap",
-                                      }}
-                                    >
-                                      {k.kategori === "Bulanan"
-                                        ? "Bulanan"
-                                        : "Sekali Bayar"}
-                                    </span>
-                                    {itemJenjang !== "Semua" && (
-                                      <span
-                                        style={{
-                                          fontSize: "0.62rem",
-                                          fontWeight: 700,
-                                          padding: "1px 6px",
-                                          borderRadius: "4px",
-                                          background: "#ecfdf5",
-                                          color: "#047857",
-                                          border: "1px solid #a7f3d0",
-                                          whiteSpace: "nowrap",
-                                        }}
-                                      >
-                                        {itemJenjang}
-                                      </span>
-                                    )}
                                   </div>
                                 </td>
 
