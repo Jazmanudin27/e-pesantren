@@ -329,6 +329,7 @@ export default function KeuanganAdminView({
           transaksiTerakhir: resRekap.data.data.transaksiTerakhir || [],
           tunggakanSantri: resRekap.data.data.tunggakanSantri || [],
           komponenBiaya: resRekap.data.data.komponenBiaya || [],
+          masterKomponenList: resRekap.data.data.masterKomponenList || [],
           semuaTagihan: resRekap.data.data.semuaTagihan || [],
         });
       }
@@ -378,6 +379,25 @@ export default function KeuanganAdminView({
       setLoadingRekap(false);
     }
   };
+
+  useEffect(() => {
+    if (!isMasterKompModalOpen && !isRincianBiayaModalOpen) return;
+    let cancelled = false;
+    axios
+      .get("/api/keuangan/admin/master-komponen")
+      .then((res) => {
+        if (!cancelled && res.data?.success && Array.isArray(res.data?.data)) {
+          setDataRekap((prev) => ({
+            ...prev,
+            masterKomponenList: res.data.data,
+          }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isMasterKompModalOpen, isRincianBiayaModalOpen]);
 
   // Fetch Tagihan & Riwayat untuk Santri Terpilih (Otomatis Generate Auto Tagihan bila santri belum punya tagihan)
   const fetchSantriTagihan = async (santriId) => {
