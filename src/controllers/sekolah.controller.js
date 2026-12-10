@@ -336,32 +336,7 @@ export const ensureSekolahTablesAndMapping = async () => {
         console.warn('[KOMP BIAYA DEDUP NOTICE]', eDedup.message);
       }
 
-      // 3) Seed komponen standar jika belum ada (menggunakan nama kanonik 'Biaya Makan Bulanan')
-      const [existingKomp] = await pool.query('SELECT nama_komponen FROM keuangan_komponen_biaya');
-      const kompNames = new Set((existingKomp || []).map(k => (k.nama_komponen || '').trim().toLowerCase()));
-
-      const standardComponents = [
-        { nama: 'Biaya Makan Bulanan SMP', kat: 'Bulanan', nom: 505000, desc: 'Biaya Makan & SPP Santri Jenjang SMP (Rp 505.000 / bln)' },
-        { nama: 'Biaya Makan Bulanan SMA', kat: 'Bulanan', nom: 565000, desc: 'Biaya Makan & SPP Santri Jenjang SMA (Rp 565.000 / bln)' },
-        { nama: 'Biaya Makan Bulanan SMK', kat: 'Bulanan', nom: 565000, desc: 'Biaya Makan & SPP Santri Jenjang SMK (Rp 565.000 / bln)' },
-        { nama: 'Biaya Awal Masuk SMP', kat: 'Biaya Masuk', nom: 1890000, desc: 'Adm Sekolah (890rb) + Adm Pesantren (1jt) Jenjang SMP' },
-        { nama: 'Biaya Awal Masuk SMA', kat: 'Biaya Masuk', nom: 2040000, desc: 'Adm Sekolah (1.04jt) + Adm Pesantren (1jt) Jenjang SMA' },
-        { nama: 'Biaya Awal Masuk SMK', kat: 'Biaya Masuk', nom: 2400000, desc: 'Adm Sekolah (1.4jt) + Adm Pesantren (1jt) Jenjang SMK' },
-        { nama: 'Adm Pesantren', kat: 'Biaya Masuk', nom: 1000000, desc: 'Adm Pesantren Nurul Wafa (Rp 1.000.000)' },
-        { nama: 'Adm Sekolah SMP', kat: 'Biaya Masuk', nom: 890000, desc: 'Adm Sekolah SMP Nurul Wafa (Rp 890.000)' },
-        { nama: 'Adm Sekolah SMA', kat: 'Biaya Masuk', nom: 1040000, desc: 'Adm Sekolah SMA Nurul Wafa (Rp 1.040.000)' },
-        { nama: 'Adm Sekolah SMK', kat: 'Biaya Masuk', nom: 1400000, desc: 'Adm Sekolah SMK Nurul Wafa (Rp 1.400.000)' }
-      ];
-
-      for (const c of standardComponents) {
-        if (!kompNames.has(c.nama.toLowerCase())) {
-          await pool.query(`
-            INSERT INTO keuangan_komponen_biaya (nama_komponen, kategori, nominal_default, deskripsi, is_active)
-            VALUES (?, ?, ?, ?, 1)
-          `, [c.nama, c.kat, c.nom, c.desc]);
-          kompNames.add(c.nama.toLowerCase());
-        }
-      }
+      // 3) Auto-seed komponen standar dinonaktifkan agar master pos komponen biaya 100% mengikuti data real di database
     } catch (e) {
       console.warn('[KOMP BIAYA SEED NOTICE]', e.message);
     }
