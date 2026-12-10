@@ -1324,723 +1324,1309 @@ export default function KeuanganAdminView({
       </div>
 
       {/* =========================================================================
-          MODAL: GENERATE TAGIHAN SPP BULANAN (MODAL POPUP)
+          MODAL: GENERATE TAGIHAN SPP BULANAN (FULL SCREEN WORKBENCH)
       ========================================================================= */}
-      {isGenerateModalOpen && (
-        <div className="modal-overlay" style={{ zIndex: 1100 }}>
-          <div
-            className="modal-card"
-            style={{
-              maxWidth: "660px",
-              width: "100%",
-              maxHeight: "92vh",
-              overflowY: "auto",
-              padding: 0,
-              border: "1px solid #cbd5e1",
-            }}
-          >
-            {/* Header Modal Gradient */}
+      {isGenerateModalOpen &&
+        (() => {
+          const selectedKomp =
+            (dataRekap.komponenBiaya || []).find(
+              (k) => String(k.id) === String(autoGenForm.komponen_id),
+            ) || null;
+          const targetCount = countSantriByJenjang(autoGenForm.filter_sekolah);
+          const targetLabel =
+            autoGenForm.filter_sekolah === "Kuliah"
+              ? "Kuliah"
+              : autoGenForm.filter_sekolah
+                ? `${autoGenForm.filter_sekolah} Nurul Wafa`
+                : "Semua Sekolah";
+          const rawLoopMonths =
+            (Number(autoGenForm.tahun_selesai) -
+              Number(autoGenForm.tahun_mulai)) *
+              12 +
+            (Number(autoGenForm.bulan_selesai) -
+              Number(autoGenForm.bulan_mulai)) +
+            1;
+          const jumlahPeriode =
+            autoGenForm.mode_generasi === "looping"
+              ? Math.max(1, Number.isFinite(rawLoopMonths) ? rawLoopMonths : 1)
+              : 1;
+          const periodeSummary =
+            autoGenForm.mode_generasi === "sekali_bayar"
+              ? autoGenForm.periode_label || "Sekali Bayar"
+              : autoGenForm.mode_generasi === "single"
+                ? `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai] || autoGenForm.bulan_mulai} ${autoGenForm.tahun_mulai}`
+                : `${NAMA_BULAN_MAP[autoGenForm.bulan_mulai] || autoGenForm.bulan_mulai} ${autoGenForm.tahun_mulai} – ${NAMA_BULAN_MAP[autoGenForm.bulan_selesai] || autoGenForm.bulan_selesai} ${autoGenForm.tahun_selesai}`;
+          const nominalSatuan = Number(selectedKomp?.nominal_default || 0);
+          const estimasiJumlahTagihan = targetCount * jumlahPeriode;
+          const estimasiTotalNominal = estimasiJumlahTagihan * nominalSatuan;
+
+          const jenjangOptions = [
+            {
+              value: "",
+              label: "Semua Sekolah (SMP, SMA, SMK, Kuliah)",
+              shortLabel: "Semua",
+              count: santriList.length,
+              sublabel: `${santriList.length} Santri`,
+            },
+            {
+              value: "SMP",
+              label: "SMP Nurul Wafa",
+              shortLabel: "SMP",
+              count: countSantriByJenjang("SMP"),
+              sublabel: `${countSantriByJenjang("SMP")} Santri`,
+            },
+            {
+              value: "SMA",
+              label: "SMA Nurul Wafa",
+              shortLabel: "SMA",
+              count: countSantriByJenjang("SMA"),
+              sublabel: `${countSantriByJenjang("SMA")} Santri`,
+            },
+            {
+              value: "SMK",
+              label: "SMK Nurul Wafa",
+              shortLabel: "SMK",
+              count: countSantriByJenjang("SMK"),
+              sublabel: `${countSantriByJenjang("SMK")} Santri`,
+            },
+            {
+              value: "Kuliah",
+              label: "Kuliah",
+              shortLabel: "Kuliah",
+              count: countSantriByJenjang("Kuliah"),
+              sublabel: `${countSantriByJenjang("Kuliah")} Santri`,
+            },
+          ];
+
+          return (
             <div
               style={{
-                padding: "20px 24px",
-                background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
-                color: "#ffffff",
-                borderTopLeftRadius: "12px",
-                borderTopRightRadius: "12px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <div
-                style={{ display: "flex", alignItems: "center", gap: "12px" }}
-              >
-                <div
-                  style={{
-                    background: "rgba(255, 255, 255, 0.2)",
-                    borderRadius: "10px",
-                    padding: "8px",
-                    display: "flex",
-                  }}
-                >
-                  <RotateCw size={22} color="#ffffff" />
-                </div>
-                <div>
-                  <h3
-                    style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800 }}
-                  >
-                    Generate Tagihan
-                  </h3>
-                  <p
-                    style={{
-                      margin: "2px 0 0",
-                      fontSize: "0.8rem",
-                      color: "#e0f2fe",
-                    }}
-                  >
-                    Terbitkan tagihan SPP serentak tanpa perlu input satu per
-                    satu
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsGenerateModalOpen(false)}
-                style={{
-                  background: "rgba(255, 255, 255, 0.2)",
-                  border: "none",
-                  color: "#ffffff",
-                  borderRadius: "8px",
-                  width: "32px",
-                  height: "32px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-                title="Tutup Modal"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSubmitAutoGenerate}
-              style={{
-                padding: "24px 28px",
+                position: "fixed",
+                inset: 0,
+                width: "100vw",
+                height: "100vh",
+                zIndex: 2000,
+                background: "#f1f5f9",
                 display: "flex",
                 flexDirection: "column",
-                gap: "20px",
+                overflow: "hidden",
               }}
             >
-              {/* 1. Pilih Pos Biaya */}
-              <div>
-                <label
+              <form
+                onSubmit={handleSubmitAutoGenerate}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  width: "100%",
+                  height: "100%",
+                  overflow: "hidden",
+                }}
+              >
+                {/* Header Gradient Full-Screen */}
+                <div
                   style={{
+                    flexShrink: 0,
+                    padding: "11px 22px",
+                    background:
+                      "linear-gradient(135deg, #0f172a 0%, #0369a1 55%, #0284c7 100%)",
+                    color: "#ffffff",
                     display: "flex",
+                    alignItems: "center",
                     justifyContent: "space-between",
-                    fontSize: "0.82rem",
-                    fontWeight: 800,
-                    color: "#1e293b",
-                    marginBottom: "8px",
+                    gap: "12px",
+                    flexWrap: "wrap",
+                    boxShadow: "0 2px 10px rgba(15, 23, 42, 0.14)",
                   }}
                 >
-                  <span>
-                    1. Pos & Tarif Pembayaran{" "}
-                    <span style={{ color: "#ef4444" }}>*</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsRincianBiayaModalOpen(true)}
+                  <div
                     style={{
-                      background: "none",
-                      border: "none",
-                      color: "#0284c7",
-                      fontSize: "0.74rem",
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      padding: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
                     }}
                   >
-                    + Kelola Tarif
-                  </button>
-                </label>
-                <SearchableSelect
-                  options={(dataRekap.komponenBiaya || []).map((k) => {
-                    const jenj = resolveJenjangKomponen(k);
-                    return {
-                      value: String(k.id),
-                      label: k.nama_komponen,
-                      sublabel: `${resolveKelompokKomponen(k)}${jenj !== "Semua" ? ` (${jenj})` : ""} • ${formatRupiah(k.nominal_default)} • ${k.kategori === "Bulanan" ? "Rutin Bulanan" : "Satu Kali Bayar"}`,
-                    };
-                  })}
-                  value={autoGenForm.komponen_id}
-                  onChange={(val) => {
-                    const chosen = (dataRekap.komponenBiaya || []).find(
-                      (k) => String(k.id) === String(val),
-                    );
-                    const nextMode =
-                      chosen && chosen.kategori !== "Bulanan"
-                        ? "sekali_bayar"
-                        : autoGenForm.mode_generasi === "sekali_bayar"
-                          ? "looping"
-                          : autoGenForm.mode_generasi;
-                    setAutoGenForm({
-                      ...autoGenForm,
-                      komponen_id: val,
-                      mode_generasi: nextMode,
-                    });
-                  }}
-                  placeholder="-- Pilih Pos Biaya (misal: SPP Bulanan) --"
-                />
-              </div>
-
-              {/* 2. Pilihan Cepat / Preset Periode Ajaran */}
-              <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: "0.82rem",
-                    fontWeight: 800,
-                    color: "#1e293b",
-                    marginBottom: "8px",
-                  }}
-                >
-                  2. Periode Tagihan
-                </label>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(4, 1fr)",
-                    gap: "8px",
-                    marginBottom: "14px",
-                  }}
-                >
-                  {[
-                    {
-                      id: "preset_tahun",
-                      label: "1 Tahun Penuh",
-                      sub: "Juli 2026 - Juni 2027",
-                      fn: () =>
-                        setAutoGenForm({
-                          ...autoGenForm,
-                          mode_generasi: "looping",
-                          bulan_mulai: "7",
-                          tahun_mulai: "2026",
-                          bulan_selesai: "6",
-                          tahun_selesai: "2027",
-                        }),
-                    },
-                    {
-                      id: "preset_smt1",
-                      label: "Semester Ganjil",
-                      sub: "Juli - Des 2026",
-                      fn: () =>
-                        setAutoGenForm({
-                          ...autoGenForm,
-                          mode_generasi: "looping",
-                          bulan_mulai: "7",
-                          tahun_mulai: "2026",
-                          bulan_selesai: "12",
-                          tahun_selesai: "2026",
-                        }),
-                    },
-                    {
-                      id: "preset_bln_ini",
-                      label: "Bulan Ini Saja",
-                      sub: "1 Bulan Spesifik",
-                      fn: () =>
-                        setAutoGenForm({
-                          ...autoGenForm,
-                          mode_generasi: "single",
-                          bulan_mulai: "11",
-                          tahun_mulai: "2026",
-                        }),
-                    },
-                    {
-                      id: "preset_sekali",
-                      label: "Sekali Bayar",
-                      sub: "1× Tagihan (Bebas)",
-                      fn: () =>
-                        setAutoGenForm({
-                          ...autoGenForm,
-                          mode_generasi: "sekali_bayar",
-                        }),
-                    },
-                  ].map((p) => {
-                    const isPresetActive =
-                      p.id === "preset_sekali"
-                        ? autoGenForm.mode_generasi === "sekali_bayar"
-                        : p.id === "preset_bln_ini"
-                          ? autoGenForm.mode_generasi === "single"
-                          : autoGenForm.mode_generasi === "looping" &&
-                            (p.id === "preset_tahun"
-                              ? autoGenForm.bulan_selesai === "6" &&
-                                autoGenForm.tahun_selesai === "2027"
-                              : autoGenForm.bulan_selesai === "12");
-
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={p.fn}
-                        style={{
-                          padding: "10px 8px",
-                          borderRadius: "10px",
-                          border: isPresetActive
-                            ? "2px solid #0284c7"
-                            : "1px solid #cbd5e1",
-                          background: isPresetActive ? "#f0f9ff" : "#ffffff",
-                          cursor: "pointer",
-                          textAlign: "center",
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontWeight: 800,
-                            fontSize: "0.8rem",
-                            color: isPresetActive ? "#0369a1" : "#1e293b",
-                          }}
-                        >
-                          {p.label}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "0.7rem",
-                            color: "#64748b",
-                            marginTop: "2px",
-                          }}
-                        >
-                          {p.sub}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Input Rentang Sederhana & Kompak */}
-                <div
-                  style={{
-                    background: "#f8fafc",
-                    border: "1px solid #e2e8f0",
-                    borderRadius: "12px",
-                    padding: "14px 16px",
-                  }}
-                >
-                  {autoGenForm.mode_generasi === "sekali_bayar" ? (
                     <div
                       style={{
-                        display: "grid",
-                        gridTemplateColumns: "1.3fr 1fr",
-                        gap: "10px",
-                        alignItems: "end",
-                      }}
-                    >
-                      <div>
-                        <label
-                          style={{
-                            fontSize: "0.72rem",
-                            fontWeight: 700,
-                            color: "#64748b",
-                            display: "block",
-                            marginBottom: "4px",
-                          }}
-                        >
-                          Label Periode / Tahun Ajaran
-                        </label>
-                        <input
-                          type="text"
-                          value={autoGenForm.periode_label}
-                          onChange={(e) =>
-                            setAutoGenForm({
-                              ...autoGenForm,
-                              periode_label: e.target.value,
-                            })
-                          }
-                          placeholder="Contoh: TA 2026/2027"
-                          style={{
-                            width: "100%",
-                            padding: "8px 10px",
-                            borderRadius: "6px",
-                            border: "1px solid #cbd5e1",
-                            fontSize: "0.8rem",
-                            fontWeight: 700,
-                            background: "#fff",
-                            boxSizing: "border-box",
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label
-                          style={{
-                            fontSize: "0.72rem",
-                            fontWeight: 700,
-                            color: "#64748b",
-                            display: "block",
-                            marginBottom: "4px",
-                          }}
-                        >
-                          Jatuh Tempo (Opsional)
-                        </label>
-                        <input
-                          type="date"
-                          value={autoGenForm.jatuh_tempo_sekali}
-                          onChange={(e) =>
-                            setAutoGenForm({
-                              ...autoGenForm,
-                              jatuh_tempo_sekali: e.target.value,
-                            })
-                          }
-                          style={{
-                            width: "100%",
-                            padding: "8px 10px",
-                            borderRadius: "6px",
-                            border: "1px solid #cbd5e1",
-                            fontSize: "0.8rem",
-                            fontWeight: 600,
-                            background: "#fff",
-                            boxSizing: "border-box",
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ) : autoGenForm.mode_generasi === "looping" ? (
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr auto 1fr",
-                        gap: "8px",
+                        background: "rgba(255, 255, 255, 0.16)",
+                        borderRadius: "9px",
+                        padding: "7px",
+                        display: "flex",
                         alignItems: "center",
+                        justifyContent: "center",
                       }}
                     >
-                      <div>
-                        <label
-                          style={{
-                            fontSize: "0.72rem",
-                            fontWeight: 700,
-                            color: "#64748b",
-                            display: "block",
-                            marginBottom: "4px",
-                          }}
-                        >
-                          Mulai Dari
-                        </label>
-                        <div style={{ display: "flex", gap: "6px" }}>
-                          <select
-                            value={autoGenForm.bulan_mulai}
-                            onChange={(e) =>
-                              setAutoGenForm({
-                                ...autoGenForm,
-                                bulan_mulai: e.target.value,
-                              })
-                            }
-                            style={{
-                              flex: 1,
-                              padding: "8px 10px",
-                              borderRadius: "6px",
-                              border: "1px solid #cbd5e1",
-                              fontSize: "0.8rem",
-                              fontWeight: 600,
-                              background: "#fff",
-                            }}
-                          >
-                            {Object.entries(NAMA_BULAN_MAP).map(
-                              ([num, nama]) => (
-                                <option key={num} value={num}>
-                                  {nama}
-                                </option>
-                              ),
-                            )}
-                          </select>
-                          <input
-                            type="number"
-                            value={autoGenForm.tahun_mulai}
-                            onChange={(e) =>
-                              setAutoGenForm({
-                                ...autoGenForm,
-                                tahun_mulai: e.target.value,
-                              })
-                            }
-                            style={{
-                              width: "68px",
-                              padding: "8px",
-                              borderRadius: "6px",
-                              border: "1px solid #cbd5e1",
-                              fontSize: "0.8rem",
-                              fontWeight: 600,
-                              background: "#fff",
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      <span
-                        style={{
-                          fontSize: "1rem",
-                          color: "#94a3b8",
-                          fontWeight: 800,
-                          paddingTop: "16px",
-                        }}
-                      >
-                        ➔
-                      </span>
-
-                      <div>
-                        <label
-                          style={{
-                            fontSize: "0.72rem",
-                            fontWeight: 700,
-                            color: "#64748b",
-                            display: "block",
-                            marginBottom: "4px",
-                          }}
-                        >
-                          Sampai Dengan
-                        </label>
-                        <div style={{ display: "flex", gap: "6px" }}>
-                          <select
-                            value={autoGenForm.bulan_selesai}
-                            onChange={(e) =>
-                              setAutoGenForm({
-                                ...autoGenForm,
-                                bulan_selesai: e.target.value,
-                              })
-                            }
-                            style={{
-                              flex: 1,
-                              padding: "8px 10px",
-                              borderRadius: "6px",
-                              border: "1px solid #cbd5e1",
-                              fontSize: "0.8rem",
-                              fontWeight: 600,
-                              background: "#fff",
-                            }}
-                          >
-                            {Object.entries(NAMA_BULAN_MAP).map(
-                              ([num, nama]) => (
-                                <option key={num} value={num}>
-                                  {nama}
-                                </option>
-                              ),
-                            )}
-                          </select>
-                          <input
-                            type="number"
-                            value={autoGenForm.tahun_selesai}
-                            onChange={(e) =>
-                              setAutoGenForm({
-                                ...autoGenForm,
-                                tahun_selesai: e.target.value,
-                              })
-                            }
-                            style={{
-                              width: "68px",
-                              padding: "8px",
-                              borderRadius: "6px",
-                              border: "1px solid #cbd5e1",
-                              fontSize: "0.8rem",
-                              fontWeight: 600,
-                              background: "#fff",
-                            }}
-                          />
-                        </div>
-                      </div>
+                      <RotateCw size={18} color="#ffffff" />
                     </div>
-                  ) : (
                     <div>
-                      <label
+                      <h3
                         style={{
-                          fontSize: "0.72rem",
-                          fontWeight: 700,
-                          color: "#64748b",
-                          display: "block",
-                          marginBottom: "4px",
+                          margin: 0,
+                          fontSize: "1.05rem",
+                          fontWeight: 800,
+                          letterSpacing: "-0.01em",
                         }}
                       >
-                        Bulan & Tahun Tagihan
-                      </label>
-                      <div
+                        Generate Tagihan
+                      </h3>
+                      <p
                         style={{
-                          display: "flex",
-                          gap: "8px",
-                          maxWidth: "320px",
+                          margin: "1px 0 0",
+                          fontSize: "0.75rem",
+                          color: "#bae6fd",
                         }}
                       >
-                        <select
-                          value={autoGenForm.bulan_mulai}
-                          onChange={(e) =>
-                            setAutoGenForm({
-                              ...autoGenForm,
-                              bulan_mulai: e.target.value,
-                            })
-                          }
-                          style={{
-                            flex: 1,
-                            padding: "8px 10px",
-                            borderRadius: "6px",
-                            border: "1px solid #cbd5e1",
-                            fontSize: "0.8rem",
-                            fontWeight: 600,
-                            background: "#fff",
-                          }}
-                        >
-                          {Object.entries(NAMA_BULAN_MAP).map(([num, nama]) => (
-                            <option key={num} value={num}>
-                              {nama}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="number"
-                          value={autoGenForm.tahun_mulai}
-                          onChange={(e) =>
-                            setAutoGenForm({
-                              ...autoGenForm,
-                              tahun_mulai: e.target.value,
-                            })
-                          }
-                          style={{
-                            width: "80px",
-                            padding: "8px",
-                            borderRadius: "6px",
-                            border: "1px solid #cbd5e1",
-                            fontSize: "0.8rem",
-                            fontWeight: 600,
-                            background: "#fff",
-                          }}
-                        />
-                      </div>
+                        Terbitkan tagihan SPP & biaya pesantren serentak tanpa
+                        perlu input satu per satu
+                      </p>
                     </div>
-                  )}
+                  </div>
 
                   <div
                     style={{
-                      fontSize: "0.72rem",
-                      color: "#0369a1",
-                      marginTop: "10px",
                       display: "flex",
                       alignItems: "center",
-                      gap: "5px",
+                      gap: "8px",
                     }}
                   >
-                    <span>🛡️</span>
-                    <span>
-                      <strong>Aman anti-duplikat:</strong> Tagihan yang sudah
-                      ada pada santri tidak akan dibuat ganda.
+                    <span
+                      style={{
+                        background: "rgba(255, 255, 255, 0.14)",
+                        border: "1px solid rgba(255, 255, 255, 0.24)",
+                        color: "#ffffff",
+                        borderRadius: "999px",
+                        padding: "5px 11px",
+                        fontSize: "0.74rem",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {targetCount} Santri Target
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsRincianBiayaModalOpen(true)}
+                      style={{
+                        background: "rgba(255, 255, 255, 0.14)",
+                        border: "1px solid rgba(255, 255, 255, 0.28)",
+                        color: "#ffffff",
+                        borderRadius: "8px",
+                        padding: "6px 11px",
+                        fontSize: "0.75rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "5px",
+                      }}
+                    >
+                      <Plus size={14} /> Kelola Tarif
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsGenerateModalOpen(false)}
+                      style={{
+                        background: "rgba(255, 255, 255, 0.18)",
+                        border: "1px solid rgba(255, 255, 255, 0.28)",
+                        color: "#ffffff",
+                        borderRadius: "8px",
+                        padding: "6px 12px",
+                        fontSize: "0.76rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "5px",
+                      }}
+                      title="Tutup Modal"
+                    >
+                      <X size={15} /> Tutup
+                    </button>
                   </div>
                 </div>
-              </div>
 
-              {/* 3. Filter Berdasarkan Jenjang Sekolah */}
-              <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: "0.82rem",
-                    fontWeight: 800,
-                    color: "#1e293b",
-                    marginBottom: "8px",
-                  }}
-                >
-                  3. Filter Jenjang Sekolah
-                </label>
-                <SearchableSelect
-                  options={[
-                    {
-                      value: "",
-                      label: "Semua Sekolah (SMP, SMA, SMK, Kuliah)",
-                      sublabel: `${santriList.length} Santri`,
-                    },
-                    {
-                      value: "SMP",
-                      label: "SMP Nurul Wafa",
-                      sublabel: `${countSantriByJenjang("SMP")} Santri`,
-                    },
-                    {
-                      value: "SMA",
-                      label: "SMA Nurul Wafa",
-                      sublabel: `${countSantriByJenjang("SMA")} Santri`,
-                    },
-                    {
-                      value: "SMK",
-                      label: "SMK Nurul Wafa",
-                      sublabel: `${countSantriByJenjang("SMK")} Santri`,
-                    },
-                    {
-                      value: "Kuliah",
-                      label: "Kuliah",
-                      sublabel: `${countSantriByJenjang("Kuliah")} Santri`,
-                    },
-                  ]}
-                  value={autoGenForm.filter_sekolah}
-                  onChange={(val) =>
-                    setAutoGenForm({ ...autoGenForm, filter_sekolah: val })
-                  }
-                  allowClear={false}
-                  usePortal={true}
-                  searchPlaceholder="Cari jenjang sekolah..."
-                  placeholder="Pilih jenjang sekolah..."
-                  triggerStyle={{
-                    padding: "8px 10px",
-                    borderRadius: "8px",
-                    fontSize: "0.8rem",
-                    fontWeight: 700,
-                  }}
-                />
+                {/* Body 2-Kolom Scrollable */}
                 <div
                   style={{
-                    fontSize: "0.72rem",
-                    color: "#475569",
-                    marginTop: "6px",
+                    flex: 1,
+                    overflowY: "auto",
+                    padding: "16px 22px",
                   }}
                 >
-                  Target:{" "}
-                  <strong>
-                    {countSantriByJenjang(autoGenForm.filter_sekolah)} santri
-                  </strong>{" "}
-                  (
-                  {autoGenForm.filter_sekolah === "Kuliah"
-                    ? "Kuliah"
-                    : autoGenForm.filter_sekolah
-                      ? `${autoGenForm.filter_sekolah} Nurul Wafa`
-                      : "Semua Sekolah"}
-                  )
-                </div>
-              </div>
+                  <div
+                    style={{
+                      width: "100%",
+                      maxWidth: "1360px",
+                      margin: "0 auto",
+                      display: "grid",
+                      gridTemplateColumns:
+                        "minmax(0, 1.45fr) minmax(320px, 1fr)",
+                      gap: "16px",
+                      alignItems: "start",
+                    }}
+                  >
+                    {/* Kolom Kiri: Pos Biaya + Periode Tagihan */}
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "14px",
+                        minWidth: 0,
+                      }}
+                    >
+                      {/* Card 1: Pos & Tarif Pembayaran */}
+                      <div
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid #e2e8f0",
+                          borderRadius: "12px",
+                          padding: "14px 16px",
+                          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            marginBottom: "8px",
+                          }}
+                        >
+                          <label
+                            style={{
+                              fontSize: "0.82rem",
+                              fontWeight: 800,
+                              color: "#1e293b",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "6px",
+                            }}
+                          >
+                            <Layers size={15} color="#0284c7" />
+                            <span>
+                              1. Pos & Tarif Pembayaran{" "}
+                              <span style={{ color: "#ef4444" }}>*</span>
+                            </span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setIsRincianBiayaModalOpen(true)}
+                            style={{
+                              background: "#f0f9ff",
+                              border: "1px solid #bae6fd",
+                              color: "#0284c7",
+                              fontSize: "0.72rem",
+                              fontWeight: 700,
+                              cursor: "pointer",
+                              padding: "4px 9px",
+                              borderRadius: "6px",
+                            }}
+                          >
+                            + Kelola Tarif
+                          </button>
+                        </div>
 
-              {/* 5. Tombol Aksi */}
-              <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
-                <button
-                  type="submit"
-                  disabled={generatingAuto}
+                        <SearchableSelect
+                          usePortal={true}
+                          options={(dataRekap.komponenBiaya || []).map((k) => {
+                            const jenj = resolveJenjangKomponen(k);
+                            return {
+                              value: String(k.id),
+                              label: k.nama_komponen,
+                              sublabel: `${resolveKelompokKomponen(k)}${jenj !== "Semua" ? ` (${jenj})` : ""} • ${formatRupiah(k.nominal_default)} • ${k.kategori === "Bulanan" ? "Rutin Bulanan" : "Satu Kali Bayar"}`,
+                            };
+                          })}
+                          value={autoGenForm.komponen_id}
+                          onChange={(val) => {
+                            const chosen = (
+                              dataRekap.komponenBiaya || []
+                            ).find((k) => String(k.id) === String(val));
+                            const nextMode =
+                              chosen && chosen.kategori !== "Bulanan"
+                                ? "sekali_bayar"
+                                : autoGenForm.mode_generasi === "sekali_bayar"
+                                  ? "looping"
+                                  : autoGenForm.mode_generasi;
+                            setAutoGenForm({
+                              ...autoGenForm,
+                              komponen_id: val,
+                              mode_generasi: nextMode,
+                            });
+                          }}
+                          placeholder="-- Pilih Pos Biaya (misal: SPP Bulanan) --"
+                        />
+
+                        {selectedKomp && (
+                          <div
+                            style={{
+                              marginTop: "10px",
+                              background: "#f8fafc",
+                              border: "1px solid #e2e8f0",
+                              borderRadius: "9px",
+                              padding: "9px 12px",
+                              display: "grid",
+                              gridTemplateColumns:
+                                "repeat(auto-fit, minmax(120px, 1fr))",
+                              gap: "8px",
+                            }}
+                          >
+                            <div>
+                              <div
+                                style={{
+                                  fontSize: "0.66rem",
+                                  fontWeight: 700,
+                                  color: "#64748b",
+                                  textTransform: "uppercase",
+                                }}
+                              >
+                                Komponen
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: "0.78rem",
+                                  fontWeight: 700,
+                                  color: "#0f172a",
+                                }}
+                              >
+                                {resolveKelompokKomponen(selectedKomp)}
+                              </div>
+                            </div>
+                            <div>
+                              <div
+                                style={{
+                                  fontSize: "0.66rem",
+                                  fontWeight: 700,
+                                  color: "#64748b",
+                                  textTransform: "uppercase",
+                                }}
+                              >
+                                Jenjang
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: "0.78rem",
+                                  fontWeight: 700,
+                                  color: "#0f172a",
+                                }}
+                              >
+                                {resolveJenjangKomponen(selectedKomp)}
+                              </div>
+                            </div>
+                            <div>
+                              <div
+                                style={{
+                                  fontSize: "0.66rem",
+                                  fontWeight: 700,
+                                  color: "#64748b",
+                                  textTransform: "uppercase",
+                                }}
+                              >
+                                Kategori
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: "0.78rem",
+                                  fontWeight: 700,
+                                  color:
+                                    selectedKomp.kategori === "Bulanan"
+                                      ? "#0369a1"
+                                      : "#b45309",
+                                }}
+                              >
+                                {selectedKomp.kategori === "Bulanan"
+                                  ? "Rutin Bulanan"
+                                  : "Sekali Bayar"}
+                              </div>
+                            </div>
+                            <div>
+                              <div
+                                style={{
+                                  fontSize: "0.66rem",
+                                  fontWeight: 700,
+                                  color: "#64748b",
+                                  textTransform: "uppercase",
+                                }}
+                              >
+                                Nominal Satuan
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: "0.82rem",
+                                  fontWeight: 800,
+                                  color: "#059669",
+                                }}
+                              >
+                                {formatRupiah(nominalSatuan)}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card 2: Periode Tagihan */}
+                      <div
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid #e2e8f0",
+                          borderRadius: "12px",
+                          padding: "14px 16px",
+                          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+                        }}
+                      >
+                        <label
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            fontSize: "0.82rem",
+                            fontWeight: 800,
+                            color: "#1e293b",
+                            marginBottom: "10px",
+                          }}
+                        >
+                          <Calendar size={15} color="#0284c7" />
+                          <span>2. Periode Tagihan</span>
+                        </label>
+
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(4, 1fr)",
+                            gap: "8px",
+                            marginBottom: "12px",
+                          }}
+                        >
+                          {[
+                            {
+                              id: "preset_tahun",
+                              label: "1 Tahun Penuh",
+                              sub: "Juli 2026 - Juni 2027",
+                              fn: () =>
+                                setAutoGenForm({
+                                  ...autoGenForm,
+                                  mode_generasi: "looping",
+                                  bulan_mulai: "7",
+                                  tahun_mulai: "2026",
+                                  bulan_selesai: "6",
+                                  tahun_selesai: "2027",
+                                }),
+                            },
+                            {
+                              id: "preset_smt1",
+                              label: "Semester Ganjil",
+                              sub: "Juli - Des 2026",
+                              fn: () =>
+                                setAutoGenForm({
+                                  ...autoGenForm,
+                                  mode_generasi: "looping",
+                                  bulan_mulai: "7",
+                                  tahun_mulai: "2026",
+                                  bulan_selesai: "12",
+                                  tahun_selesai: "2026",
+                                }),
+                            },
+                            {
+                              id: "preset_bln_ini",
+                              label: "Bulan Ini Saja",
+                              sub: "1 Bulan Spesifik",
+                              fn: () =>
+                                setAutoGenForm({
+                                  ...autoGenForm,
+                                  mode_generasi: "single",
+                                  bulan_mulai: "11",
+                                  tahun_mulai: "2026",
+                                }),
+                            },
+                            {
+                              id: "preset_sekali",
+                              label: "Sekali Bayar",
+                              sub: "1× Tagihan (Bebas)",
+                              fn: () =>
+                                setAutoGenForm({
+                                  ...autoGenForm,
+                                  mode_generasi: "sekali_bayar",
+                                }),
+                            },
+                          ].map((p) => {
+                            const isPresetActive =
+                              p.id === "preset_sekali"
+                                ? autoGenForm.mode_generasi === "sekali_bayar"
+                                : p.id === "preset_bln_ini"
+                                  ? autoGenForm.mode_generasi === "single"
+                                  : autoGenForm.mode_generasi === "looping" &&
+                                    (p.id === "preset_tahun"
+                                      ? autoGenForm.bulan_selesai === "6" &&
+                                        autoGenForm.tahun_selesai === "2027"
+                                      : autoGenForm.bulan_selesai === "12");
+
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={p.fn}
+                                style={{
+                                  padding: "9px 8px",
+                                  borderRadius: "10px",
+                                  border: isPresetActive
+                                    ? "2px solid #0284c7"
+                                    : "1px solid #cbd5e1",
+                                  background: isPresetActive
+                                    ? "#f0f9ff"
+                                    : "#ffffff",
+                                  cursor: "pointer",
+                                  textAlign: "center",
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    fontWeight: 800,
+                                    fontSize: "0.78rem",
+                                    color: isPresetActive
+                                      ? "#0369a1"
+                                      : "#1e293b",
+                                  }}
+                                >
+                                  {p.label}
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: "0.68rem",
+                                    color: "#64748b",
+                                    marginTop: "2px",
+                                  }}
+                                >
+                                  {p.sub}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div
+                          style={{
+                            background: "#f8fafc",
+                            border: "1px solid #e2e8f0",
+                            borderRadius: "10px",
+                            padding: "12px 14px",
+                          }}
+                        >
+                          {autoGenForm.mode_generasi === "sekali_bayar" ? (
+                            <div
+                              style={{
+                                display: "grid",
+                                gridTemplateColumns: "1.3fr 1fr",
+                                gap: "10px",
+                                alignItems: "end",
+                              }}
+                            >
+                              <div>
+                                <label
+                                  style={{
+                                    fontSize: "0.72rem",
+                                    fontWeight: 700,
+                                    color: "#64748b",
+                                    display: "block",
+                                    marginBottom: "4px",
+                                  }}
+                                >
+                                  Label Periode / Tahun Ajaran
+                                </label>
+                                <input
+                                  type="text"
+                                  value={autoGenForm.periode_label}
+                                  onChange={(e) =>
+                                    setAutoGenForm({
+                                      ...autoGenForm,
+                                      periode_label: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Contoh: TA 2026/2027"
+                                  style={{
+                                    width: "100%",
+                                    padding: "8px 10px",
+                                    borderRadius: "6px",
+                                    border: "1px solid #cbd5e1",
+                                    fontSize: "0.8rem",
+                                    fontWeight: 700,
+                                    background: "#fff",
+                                    boxSizing: "border-box",
+                                  }}
+                                />
+                              </div>
+                              <div>
+                                <label
+                                  style={{
+                                    fontSize: "0.72rem",
+                                    fontWeight: 700,
+                                    color: "#64748b",
+                                    display: "block",
+                                    marginBottom: "4px",
+                                  }}
+                                >
+                                  Jatuh Tempo (Opsional)
+                                </label>
+                                <input
+                                  type="date"
+                                  value={autoGenForm.jatuh_tempo_sekali}
+                                  onChange={(e) =>
+                                    setAutoGenForm({
+                                      ...autoGenForm,
+                                      jatuh_tempo_sekali: e.target.value,
+                                    })
+                                  }
+                                  style={{
+                                    width: "100%",
+                                    padding: "8px 10px",
+                                    borderRadius: "6px",
+                                    border: "1px solid #cbd5e1",
+                                    fontSize: "0.8rem",
+                                    fontWeight: 600,
+                                    background: "#fff",
+                                    boxSizing: "border-box",
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ) : autoGenForm.mode_generasi === "looping" ? (
+                            <div
+                              style={{
+                                display: "grid",
+                                gridTemplateColumns: "1fr auto 1fr",
+                                gap: "8px",
+                                alignItems: "center",
+                              }}
+                            >
+                              <div>
+                                <label
+                                  style={{
+                                    fontSize: "0.72rem",
+                                    fontWeight: 700,
+                                    color: "#64748b",
+                                    display: "block",
+                                    marginBottom: "4px",
+                                  }}
+                                >
+                                  Mulai Dari
+                                </label>
+                                <div style={{ display: "flex", gap: "6px" }}>
+                                  <select
+                                    value={autoGenForm.bulan_mulai}
+                                    onChange={(e) =>
+                                      setAutoGenForm({
+                                        ...autoGenForm,
+                                        bulan_mulai: e.target.value,
+                                      })
+                                    }
+                                    style={{
+                                      flex: 1,
+                                      padding: "8px 10px",
+                                      borderRadius: "6px",
+                                      border: "1px solid #cbd5e1",
+                                      fontSize: "0.8rem",
+                                      fontWeight: 600,
+                                      background: "#fff",
+                                    }}
+                                  >
+                                    {Object.entries(NAMA_BULAN_MAP).map(
+                                      ([num, nama]) => (
+                                        <option key={num} value={num}>
+                                          {nama}
+                                        </option>
+                                      ),
+                                    )}
+                                  </select>
+                                  <input
+                                    type="number"
+                                    value={autoGenForm.tahun_mulai}
+                                    onChange={(e) =>
+                                      setAutoGenForm({
+                                        ...autoGenForm,
+                                        tahun_mulai: e.target.value,
+                                      })
+                                    }
+                                    style={{
+                                      width: "70px",
+                                      padding: "8px",
+                                      borderRadius: "6px",
+                                      border: "1px solid #cbd5e1",
+                                      fontSize: "0.8rem",
+                                      fontWeight: 600,
+                                      background: "#fff",
+                                    }}
+                                  />
+                                </div>
+                              </div>
+
+                              <span
+                                style={{
+                                  fontSize: "1rem",
+                                  color: "#94a3b8",
+                                  fontWeight: 800,
+                                  paddingTop: "16px",
+                                }}
+                              >
+                                ➔
+                              </span>
+
+                              <div>
+                                <label
+                                  style={{
+                                    fontSize: "0.72rem",
+                                    fontWeight: 700,
+                                    color: "#64748b",
+                                    display: "block",
+                                    marginBottom: "4px",
+                                  }}
+                                >
+                                  Sampai Dengan
+                                </label>
+                                <div style={{ display: "flex", gap: "6px" }}>
+                                  <select
+                                    value={autoGenForm.bulan_selesai}
+                                    onChange={(e) =>
+                                      setAutoGenForm({
+                                        ...autoGenForm,
+                                        bulan_selesai: e.target.value,
+                                      })
+                                    }
+                                    style={{
+                                      flex: 1,
+                                      padding: "8px 10px",
+                                      borderRadius: "6px",
+                                      border: "1px solid #cbd5e1",
+                                      fontSize: "0.8rem",
+                                      fontWeight: 600,
+                                      background: "#fff",
+                                    }}
+                                  >
+                                    {Object.entries(NAMA_BULAN_MAP).map(
+                                      ([num, nama]) => (
+                                        <option key={num} value={num}>
+                                          {nama}
+                                        </option>
+                                      ),
+                                    )}
+                                  </select>
+                                  <input
+                                    type="number"
+                                    value={autoGenForm.tahun_selesai}
+                                    onChange={(e) =>
+                                      setAutoGenForm({
+                                        ...autoGenForm,
+                                        tahun_selesai: e.target.value,
+                                      })
+                                    }
+                                    style={{
+                                      width: "70px",
+                                      padding: "8px",
+                                      borderRadius: "6px",
+                                      border: "1px solid #cbd5e1",
+                                      fontSize: "0.8rem",
+                                      fontWeight: 600,
+                                      background: "#fff",
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div>
+                              <label
+                                style={{
+                                  fontSize: "0.72rem",
+                                  fontWeight: 700,
+                                  color: "#64748b",
+                                  display: "block",
+                                  marginBottom: "4px",
+                                }}
+                              >
+                                Bulan & Tahun Tagihan
+                              </label>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  gap: "8px",
+                                  maxWidth: "340px",
+                                }}
+                              >
+                                <select
+                                  value={autoGenForm.bulan_mulai}
+                                  onChange={(e) =>
+                                    setAutoGenForm({
+                                      ...autoGenForm,
+                                      bulan_mulai: e.target.value,
+                                    })
+                                  }
+                                  style={{
+                                    flex: 1,
+                                    padding: "8px 10px",
+                                    borderRadius: "6px",
+                                    border: "1px solid #cbd5e1",
+                                    fontSize: "0.8rem",
+                                    fontWeight: 600,
+                                    background: "#fff",
+                                  }}
+                                >
+                                  {Object.entries(NAMA_BULAN_MAP).map(
+                                    ([num, nama]) => (
+                                      <option key={num} value={num}>
+                                        {nama}
+                                      </option>
+                                    ),
+                                  )}
+                                </select>
+                                <input
+                                  type="number"
+                                  value={autoGenForm.tahun_mulai}
+                                  onChange={(e) =>
+                                    setAutoGenForm({
+                                      ...autoGenForm,
+                                      tahun_mulai: e.target.value,
+                                    })
+                                  }
+                                  style={{
+                                    width: "80px",
+                                    padding: "8px",
+                                    borderRadius: "6px",
+                                    border: "1px solid #cbd5e1",
+                                    fontSize: "0.8rem",
+                                    fontWeight: 600,
+                                    background: "#fff",
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div
+                            style={{
+                              fontSize: "0.72rem",
+                              color: "#0369a1",
+                              marginTop: "10px",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "6px",
+                            }}
+                          >
+                            <ShieldAlert size={14} color="#0284c7" />
+                            <span>
+                              <strong>Aman anti-duplikat:</strong> Tagihan yang
+                              sudah ada pada santri tidak akan dibuat ganda.
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Kolom Kanan: Filter Jenjang & Ringkasan Generate */}
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "14px",
+                        minWidth: 0,
+                      }}
+                    >
+                      {/* Card 3: Filter Jenjang Sekolah */}
+                      <div
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid #e2e8f0",
+                          borderRadius: "12px",
+                          padding: "14px 16px",
+                          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+                        }}
+                      >
+                        <label
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            fontSize: "0.82rem",
+                            fontWeight: 800,
+                            color: "#1e293b",
+                            marginBottom: "8px",
+                          }}
+                        >
+                          <Building size={15} color="#0284c7" />
+                          <span>3. Filter Jenjang Sekolah</span>
+                        </label>
+
+                        <SearchableSelect
+                          usePortal={true}
+                          options={jenjangOptions.map((opt) => ({
+                            value: opt.value,
+                            label: opt.label,
+                            sublabel: opt.sublabel,
+                          }))}
+                          value={autoGenForm.filter_sekolah}
+                          onChange={(val) =>
+                            setAutoGenForm({
+                              ...autoGenForm,
+                              filter_sekolah: val,
+                            })
+                          }
+                          allowClear={false}
+                          searchPlaceholder="Cari jenjang sekolah..."
+                          placeholder="Pilih jenjang sekolah..."
+                          triggerStyle={{
+                            padding: "8px 10px",
+                            borderRadius: "8px",
+                            fontSize: "0.8rem",
+                            fontWeight: 700,
+                          }}
+                        />
+
+                        {/* Quick Filter Pills Jenjang */}
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: "6px",
+                            marginTop: "10px",
+                          }}
+                        >
+                          {jenjangOptions.map((opt) => {
+                            const isActive =
+                              autoGenForm.filter_sekolah === opt.value;
+                            return (
+                              <button
+                                key={opt.shortLabel}
+                                type="button"
+                                onClick={() =>
+                                  setAutoGenForm({
+                                    ...autoGenForm,
+                                    filter_sekolah: opt.value,
+                                  })
+                                }
+                                style={{
+                                  padding: "5px 10px",
+                                  borderRadius: "999px",
+                                  border: isActive
+                                    ? "1px solid #0284c7"
+                                    : "1px solid #cbd5e1",
+                                  background: isActive ? "#0284c7" : "#f8fafc",
+                                  color: isActive ? "#ffffff" : "#334155",
+                                  fontSize: "0.72rem",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "5px",
+                                }}
+                              >
+                                <span>{opt.shortLabel}</span>
+                                <span
+                                  style={{
+                                    background: isActive
+                                      ? "rgba(255,255,255,0.22)"
+                                      : "#e2e8f0",
+                                    color: isActive ? "#ffffff" : "#475569",
+                                    borderRadius: "999px",
+                                    padding: "1px 6px",
+                                    fontSize: "0.66rem",
+                                    fontWeight: 800,
+                                  }}
+                                >
+                                  {opt.count}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Card 4: Ringkasan Generate Live */}
+                      <div
+                        style={{
+                          background:
+                            "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)",
+                          color: "#ffffff",
+                          borderRadius: "12px",
+                          padding: "16px 18px",
+                          border: "1px solid #334155",
+                          boxShadow: "0 4px 14px rgba(15, 23, 42, 0.14)",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            marginBottom: "12px",
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "7px",
+                              fontSize: "0.82rem",
+                              fontWeight: 800,
+                              color: "#f8fafc",
+                            }}
+                          >
+                            <Zap size={15} color="#38bdf8" />
+                            <span>Ringkasan Generate</span>
+                          </div>
+                          <span
+                            style={{
+                              background: "rgba(56, 189, 248, 0.16)",
+                              border: "1px solid rgba(56, 189, 248, 0.35)",
+                              color: "#7dd3fc",
+                              borderRadius: "999px",
+                              padding: "2px 9px",
+                              fontSize: "0.68rem",
+                              fontWeight: 700,
+                            }}
+                          >
+                            Preview Live
+                          </span>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "8px",
+                            fontSize: "0.76rem",
+                            borderBottom: "1px solid rgba(255,255,255,0.1)",
+                            paddingBottom: "12px",
+                            marginBottom: "12px",
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              gap: "10px",
+                            }}
+                          >
+                            <span style={{ color: "#94a3b8" }}>Pos Biaya</span>
+                            <span
+                              style={{
+                                fontWeight: 700,
+                                color: "#f8fafc",
+                                textAlign: "right",
+                              }}
+                            >
+                              {selectedKomp
+                                ? selectedKomp.nama_komponen
+                                : "Belum dipilih"}
+                            </span>
+                          </div>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              gap: "10px",
+                            }}
+                          >
+                            <span style={{ color: "#94a3b8" }}>
+                              Tarif per Tagihan
+                            </span>
+                            <span
+                              style={{
+                                fontWeight: 800,
+                                color: "#34d399",
+                              }}
+                            >
+                              {formatRupiah(nominalSatuan)}
+                            </span>
+                          </div>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              gap: "10px",
+                            }}
+                          >
+                            <span style={{ color: "#94a3b8" }}>Periode</span>
+                            <span
+                              style={{
+                                fontWeight: 700,
+                                color: "#f8fafc",
+                                textAlign: "right",
+                              }}
+                            >
+                              {periodeSummary} ({jumlahPeriode}× / santri)
+                            </span>
+                          </div>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              gap: "10px",
+                            }}
+                          >
+                            <span style={{ color: "#94a3b8" }}>
+                              Target Jenjang
+                            </span>
+                            <span style={{ fontWeight: 700, color: "#7dd3fc" }}>
+                              {targetLabel} ({targetCount} santri)
+                            </span>
+                          </div>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "1fr 1fr",
+                            gap: "10px",
+                          }}
+                        >
+                          <div
+                            style={{
+                              background: "rgba(255, 255, 255, 0.06)",
+                              border: "1px solid rgba(255, 255, 255, 0.1)",
+                              borderRadius: "9px",
+                              padding: "10px 12px",
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: "0.66rem",
+                                color: "#94a3b8",
+                                fontWeight: 700,
+                                textTransform: "uppercase",
+                              }}
+                            >
+                              Estimasi Tagihan
+                            </div>
+                            <div
+                              style={{
+                                fontSize: "1.02rem",
+                                fontWeight: 800,
+                                color: "#38bdf8",
+                                marginTop: "3px",
+                              }}
+                            >
+                              {estimasiJumlahTagihan.toLocaleString("id-ID")}{" "}
+                              tagihan
+                            </div>
+                          </div>
+                          <div
+                            style={{
+                              background: "rgba(16, 185, 129, 0.12)",
+                              border: "1px solid rgba(16, 185, 129, 0.28)",
+                              borderRadius: "9px",
+                              padding: "10px 12px",
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: "0.66rem",
+                                color: "#a7f3d0",
+                                fontWeight: 700,
+                                textTransform: "uppercase",
+                              }}
+                            >
+                              Estimasi Total Nilai
+                            </div>
+                            <div
+                              style={{
+                                fontSize: "1.02rem",
+                                fontWeight: 800,
+                                color: "#34d399",
+                                marginTop: "3px",
+                              }}
+                            >
+                              {formatRupiah(estimasiTotalNominal)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sticky Bottom Action Bar */}
+                <div
                   style={{
-                    flex: 1,
-                    padding: "12px 20px",
-                    borderRadius: "10px",
-                    border: "none",
-                    background:
-                      "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
-                    color: "#ffffff",
-                    fontWeight: 800,
-                    fontSize: "0.88rem",
-                    cursor: "pointer",
+                    flexShrink: 0,
+                    background: "#ffffff",
+                    borderTop: "1px solid #e2e8f0",
+                    padding: "12px 22px",
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "center",
-                    gap: "8px",
-                    boxShadow: "0 4px 12px rgba(2, 132, 199, 0.25)",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    flexWrap: "wrap",
                   }}
                 >
-                  <RotateCw
-                    size={16}
-                    className={generatingAuto ? "animate-spin" : ""}
-                  />
-                  {generatingAuto
-                    ? "Memproses Tagihan..."
-                    : "Terbitkan Tagihan Sekarang"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsGenerateModalOpen(false)}
-                  style={{
-                    padding: "12px 18px",
-                    borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
-                    background: "#f8fafc",
-                    color: "#475569",
-                    fontWeight: 700,
-                    fontSize: "0.82rem",
-                    cursor: "pointer",
-                  }}
-                >
-                  Batal
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                  <div
+                    style={{
+                      fontSize: "0.76rem",
+                      color: "#475569",
+                      fontWeight: 600,
+                    }}
+                  >
+                    Target: <strong>{targetCount} santri</strong> ({targetLabel}
+                    ) •{" "}
+                    <strong>
+                      {estimasiJumlahTagihan.toLocaleString("id-ID")} tagihan
+                    </strong>{" "}
+                    • Estimasi{" "}
+                    <strong style={{ color: "#059669" }}>
+                      {formatRupiah(estimasiTotalNominal)}
+                    </strong>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setIsGenerateModalOpen(false)}
+                      style={{
+                        padding: "10px 18px",
+                        borderRadius: "9px",
+                        border: "1px solid #cbd5e1",
+                        background: "#f8fafc",
+                        color: "#475569",
+                        fontWeight: 700,
+                        fontSize: "0.82rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={generatingAuto}
+                      style={{
+                        padding: "10px 22px",
+                        borderRadius: "9px",
+                        border: "none",
+                        background:
+                          "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                        color: "#ffffff",
+                        fontWeight: 800,
+                        fontSize: "0.85rem",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px",
+                        boxShadow: "0 4px 12px rgba(2, 132, 199, 0.25)",
+                      }}
+                    >
+                      <RotateCw
+                        size={16}
+                        className={generatingAuto ? "animate-spin" : ""}
+                      />
+                      {generatingAuto
+                        ? "Memproses Tagihan..."
+                        : "Terbitkan Tagihan Sekarang"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          );
+        })()}
 
       {/* =========================================================================
           VIEW 1: KASIR & INPUT PEMBAYARAN SANTRI (DATA TABLE CARD STANDAR MASTER SANTRI)
