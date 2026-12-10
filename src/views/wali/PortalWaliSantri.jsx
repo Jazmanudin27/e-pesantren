@@ -466,54 +466,32 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
         setPengumumanAktifList(validPengumuman);
 
         if (validPengumuman.length > 0) {
-          // Cek apakah halaman dibuka karena reload (refresh) atau awal buka aplikasi
-          let isPageReload = false;
-          try {
-            const navEntries =
-              window.performance?.getEntriesByType?.("navigation");
-            if (
-              navEntries &&
-              navEntries.length > 0 &&
-              navEntries[0].type === "reload"
-            ) {
-              isPageReload = true;
-            } else if (window.performance?.navigation?.type === 1) {
-              isPageReload = true;
-            }
-          } catch (e) {}
-
-          const alreadyShownInSession =
-            sessionStorage.getItem("nwf_wali_pengumuman_shown_session") ===
-            "true";
           const maxId = Math.max(
             ...validPengumuman.map((p) => Number(p.id) || 0),
           );
-          const lastSeenMaxId = Number(
-            sessionStorage.getItem("nwf_wali_last_pengumuman_id") || 0,
-          );
+          let lastSeenMaxId = 0;
+          try {
+            lastSeenMaxId =
+              Number(localStorage.getItem("nwf_wali_last_pengumuman_id") || 0) ||
+              0;
+          } catch (e) {}
 
-          // Munculkan modal hanya saat awal buka aplikasi (bukan saat reload), atau jika ada pengumuman baru dari Admin
-          if (
-            (!isPageReload && !alreadyShownInSession) ||
-            maxId > lastSeenMaxId
-          ) {
-            sessionStorage.setItem("nwf_wali_pengumuman_shown_session", "true");
-            if (maxId > 0) {
-              sessionStorage.setItem(
-                "nwf_wali_last_pengumuman_id",
-                String(maxId),
-              );
-            }
+          // Munculkan modal hanya jika ada pengumuman baru yang belum pernah dilihat di perangkat ini
+          if (maxId > lastSeenMaxId) {
+            try {
+              localStorage.setItem("nwf_wali_last_pengumuman_id", String(maxId));
+            } catch (e) {}
             setIsPengumumanModalOpen(true);
           } else {
-            sessionStorage.setItem("nwf_wali_pengumuman_shown_session", "true");
-            // Jika tidak ada pengumuman yang harus muncul dan ada antrean tagihan jatuh tempo
+            // Jika tidak ada pengumuman baru dan ada antrean tagihan jatuh tempo
             if (shouldShowJatuhTempoAfterPengumuman) {
               const today = new Date();
               const todayKey = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
               const storageKey = `jatuh_tempo_notif_${selectedSantriId || "default"}`;
               setIsJatuhTempoModalOpen(true);
-              sessionStorage.setItem(storageKey, todayKey);
+              try {
+                localStorage.setItem(storageKey, todayKey);
+              } catch (e) {}
               setShouldShowJatuhTempoAfterPengumuman(false);
             }
           }
@@ -524,7 +502,9 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
             const todayKey = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
             const storageKey = `jatuh_tempo_notif_${selectedSantriId || "default"}`;
             setIsJatuhTempoModalOpen(true);
-            sessionStorage.setItem(storageKey, todayKey);
+            try {
+              localStorage.setItem(storageKey, todayKey);
+            } catch (e) {}
             setShouldShowJatuhTempoAfterPengumuman(false);
           }
         }
@@ -671,8 +651,18 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
     if (!targetId) return;
     try {
       const storageKey = `nwf_last_notif_id_${targetId}`;
-      const lastSeenId =
-        parseInt(sessionStorage.getItem(storageKey) || "0") || 0;
+      let lastSeenId = 0;
+      try {
+        lastSeenId = parseInt(localStorage.getItem(storageKey) || "0", 10) || 0;
+      } catch (e) {}
+
+      const isRecentNotif = (n, maxAgeHours = 24) => {
+        if (!n || !n.created_at) return false;
+        const normalized = String(n.created_at).trim().replace(" ", "T");
+        const ts = new Date(normalized).getTime();
+        if (!Number.isFinite(ts)) return false;
+        return Date.now() - ts <= maxAgeHours * 3600 * 1000;
+      };
 
       const res = await axios.get(
         `/api/wali/notifikasi?santri_id=${targetId}&since_id=${lastSeenId}&limit=40`,
@@ -688,24 +678,29 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
         setNotifikasiList(notifications);
         setUnreadNotifCount(unread_count);
 
-        // Jika ada notifikasi baru yang belum pernah muncul di layar atas HP
+        // Jika ada notifikasi baru (< 24 jam) yang belum pernah muncul di perangkat ini
         if (new_notifications.length > 0) {
-          const newest = new_notifications[0];
-          showShopeeHeadsUpNotification(newest);
-          // Segarkan otomatis data presensi & perizinan saat notifikasi baru masuk
-          fetchWaliData(targetId, true);
-        } else if (lastSeenId === 0 && notifications.length > 0) {
-          // Pertama kali buka & ada notifikasi yang belum dibaca -> munculkan 1x di atas layar
-          const firstUnread = notifications.find(
-            (n) => Number(n.is_read) === 0,
+          const newestRecent = new_notifications.find(
+            (n) => Number(n.is_read) === 0 && isRecentNotif(n, 24),
           );
-          if (firstUnread) {
-            showShopeeHeadsUpNotification(firstUnread);
+          if (newestRecent) {
+            showShopeeHeadsUpNotification(newestRecent);
+            fetchWaliData(targetId, true);
+          }
+        } else if (lastSeenId === 0 && notifications.length > 0) {
+          // Pertama kali buka di perangkat -> hanya popup jika notifikasi masih baru (<= 24 jam) & belum dibaca
+          const firstUnreadRecent = notifications.find(
+            (n) => Number(n.is_read) === 0 && isRecentNotif(n, 24),
+          );
+          if (firstUnreadRecent) {
+            showShopeeHeadsUpNotification(firstUnreadRecent);
           }
         }
 
         if (latest_id > lastSeenId) {
-          sessionStorage.setItem(storageKey, String(latest_id));
+          try {
+            localStorage.setItem(storageKey, String(latest_id));
+          } catch (e) {}
         }
       }
     } catch (e) {

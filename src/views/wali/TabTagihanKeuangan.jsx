@@ -1507,8 +1507,7 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
                   <Landmark size={20} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.86rem', color: '#065f46' }}>Transfer Bank Manual</div>
-                  <div style={{ fontSize: '0.72rem', color: '#047857', marginTop: '2px' }}>Gratis biaya admin • Upload bukti transfer untuk dicek bendahara</div>
+                  <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#065f46' }}>Transfer</div>
                 </div>
                 <ChevronRight size={18} color="#059669" />
               </button>
@@ -1536,8 +1535,7 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
                   <QrCode size={20} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.86rem', color: '#1e3a8a' }}>Pembayaran Otomatis (QRIS / VA)</div>
-                  <div style={{ fontSize: '0.72rem', color: '#1d4ed8', marginTop: '2px' }}>Terverifikasi instan otomatis (+ biaya layanan gateway)</div>
+                  <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#1e3a8a' }}>Virtual Account/QRIS</div>
                 </div>
                 <ChevronRight size={18} color="#2563eb" />
               </button>
