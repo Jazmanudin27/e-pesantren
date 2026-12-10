@@ -1280,27 +1280,6 @@ export default function KeuanganAdminView({
           >
             <RotateCw size={14} /> Generate Tagihan
           </button>
-          <button
-            type="button"
-            className="btn"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              background: "#ecfdf5",
-              color: "#065f46",
-              border: "1px solid #6ee7b7",
-              padding: "6px 14px",
-              borderRadius: "6px",
-              fontSize: "0.8rem",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-            onClick={() => setIsRincianBiayaModalOpen(true)}
-            title="Kelola Rincian Awal Masuk 2026/2027 & Komponen Biaya"
-          >
-            <FileText size={14} /> Rincian Awal Masuk 2026/2027
-          </button>
         </div>
       </div>
 
