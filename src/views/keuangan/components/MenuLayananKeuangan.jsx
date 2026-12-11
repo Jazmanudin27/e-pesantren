@@ -8,8 +8,7 @@ import {
   RotateCw,
   Sparkles,
   Landmark,
-  PieChart,
-  CheckCircle2
+  PieChart
 } from 'lucide-react';
 
 const squircleIconStyle = {
@@ -101,13 +100,6 @@ export default function MenuLayananKeuangan({
       gradient: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
       shadow: '0 6px 16px -2px rgba(5, 150, 105, 0.38)',
       icon: <PieChart size={22} strokeWidth={2.3} color="#ffffff" />
-    },
-    {
-      id: 'status-pembayaran',
-      name: 'Status Bayar',
-      gradient: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-      shadow: '0 6px 16px -2px rgba(2, 132, 199, 0.38)',
-      icon: <CheckCircle2 size={22} strokeWidth={2.3} color="#ffffff" />
     },
     {
       id: 'transfer-manual',

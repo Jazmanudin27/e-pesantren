@@ -67,9 +67,6 @@ const KeuanganAdminView = lazySafe(
 const RekapKategoriKeuanganView = lazySafe(
   () => import("../views/keuangan/RekapKategoriKeuanganView"),
 );
-const StatusPembayaranSantriView = lazySafe(
-  () => import("../views/keuangan/StatusPembayaranSantriView"),
-);
 const TransferManualAdminView = lazySafe(
   () => import("../views/keuangan/TransferManualAdminView"),
 );
@@ -497,8 +494,6 @@ export default function MobileLayout() {
         return "Daftar Tunggakan SPP";
       case "rekap-kategori":
         return "Rekap Pemasukan Kategori";
-      case "status-pembayaran":
-        return "Status Pembayaran Santri";
       case "transfer-manual":
       case "approval-transfer":
         return "Approval Transfer Manual";
@@ -772,13 +767,6 @@ export default function MobileLayout() {
         return (
           <div style={{ padding: "0 12px 24px" }}>
             <RekapKategoriKeuanganView />
-          </div>
-        );
-      case "status-pembayaran":
-        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
-        return (
-          <div style={{ padding: "0 12px 24px" }}>
-            <StatusPembayaranSantriView />
           </div>
         );
       case "transfer-manual":
@@ -1214,30 +1202,6 @@ export default function MobileLayout() {
                         }}
                       >
                         <BarChart3 size={16} color="#059669" /> Rekap Kategori
-                      </button>
-                      <button
-                        onClick={() => handleSelectTab("status-pembayaran")}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          padding: "10px",
-                          background:
-                            mobileTab === "status-pembayaran"
-                              ? "#e0f2fe"
-                              : "#f8fafc",
-                          border:
-                            mobileTab === "status-pembayaran"
-                              ? "1px solid #0284c7"
-                              : "1px solid #e2e8f0",
-                          borderRadius: "10px",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          color: "#1e293b",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <Users size={16} color="#0284c7" /> Status Bayar
                       </button>
                       <button
                         onClick={() => handleSelectTab("transfer-manual")}

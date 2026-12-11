@@ -65,7 +65,6 @@ import BukuKasDesktopView from "../views/keuangan/BukuKasDesktopView";
 import TabunganSantriDesktopView from "../views/keuangan/TabunganSantriDesktopView";
 import LaporanInfakDesktopView from "../views/keuangan/LaporanInfakDesktopView";
 import RekapKategoriKeuanganView from "../views/keuangan/RekapKategoriKeuanganView";
-import StatusPembayaranSantriView from "../views/keuangan/StatusPembayaranSantriView";
 import TransferManualAdminView from "../views/keuangan/TransferManualAdminView";
 import SetoranKasDesktopView from "../views/keuangan/SetoranKasDesktopView";
 import LaporanKeuanganDesktopView from "../views/keuangan/LaporanKeuanganDesktopView";
@@ -153,7 +152,6 @@ export default function AdminLayout() {
       "laporan-infak",
       "infak",
       "rekap-kategori",
-      "status-pembayaran",
       "transfer-manual",
       "approval-transfer",
       "setoran-kas",
@@ -910,11 +908,6 @@ export default function AdminLayout() {
           return null;
         }
         return <RekapKategoriKeuanganView />;
-      case "status-pembayaran":
-        if (!canAccessKeuangan(currentUser)) {
-          return null;
-        }
-        return <StatusPembayaranSantriView />;
       case "transfer-manual":
       case "approval-transfer":
         if (!canAccessKeuangan(currentUser)) {
@@ -1156,12 +1149,6 @@ export default function AdminLayout() {
           label: "Kasir SPP",
           cat: "Keuangan",
           icon: <CreditCard size={14} style={{ color: "#10b981" }} />,
-        },
-        {
-          tab: "status-pembayaran",
-          label: "Status Bayar",
-          cat: "Keuangan",
-          icon: <CheckCircle2 size={14} style={{ color: "#0284c7" }} />,
         },
         {
           tab: "transfer-manual",
@@ -1519,17 +1506,6 @@ export default function AdminLayout() {
                     style={{ marginRight: "6px", color: "#10b981", flexShrink: 0 }}
                   />
                   <span>Kasir SPP</span>
-                </button>
-
-                <button
-                  className={`nav-sublink ${activeTab === "status-pembayaran" ? "active" : ""}`}
-                  onClick={() => handleTabClick("status-pembayaran")}
-                >
-                  <CheckCircle2
-                    size={13}
-                    style={{ marginRight: "6px", color: "#0284c7", flexShrink: 0 }}
-                  />
-                  <span>Status Bayar</span>
                 </button>
 
                 <button
