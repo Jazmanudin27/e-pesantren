@@ -15,7 +15,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { toastSuccess, showError, showSuccess } from '../../utils/alert.util';
-import { useMidtransEnabled } from '../../utils/paymentConfig.util';
+import { useMidtransEnabled, ensureMidtransSnapLoaded } from '../../utils/paymentConfig.util';
 
 const PRESET_NOMINAL = [25000, 50000, 100000, 250000, 500000, 1000000];
 
@@ -137,8 +137,13 @@ export default function TabInfakSedekahWali({
         const payData = res.data.data;
 
         // Jika Midtrans Snap tersedia di browser dan snap_token berhasil dibuat
-        if (payData.snap_token && typeof window !== 'undefined' && window.snap && typeof window.snap.pay === 'function') {
-          window.snap.pay(payData.snap_token, {
+        const snap = payData.snap_token
+          ? await ensureMidtransSnapLoaded({
+              paymentUrl: payData.payment_url || payData.redirect_url
+            })
+          : null;
+        if (payData.snap_token && snap && typeof snap.pay === 'function') {
+          snap.pay(payData.snap_token, {
             onSuccess: () => handleConfirmSuccess(payData),
             onPending: () => setActivePaymentSession(payData),
             onError: () => setActivePaymentSession(payData),

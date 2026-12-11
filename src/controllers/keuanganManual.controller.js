@@ -3,6 +3,7 @@ import path from 'path';
 import pool from '../config/database.js';
 import { sendSuccess, sendError } from '../utils/response.util.js';
 import { createWaliNotification } from './notifikasi.controller.js';
+import { getMidtransConfig } from '../services/midtrans.service.js';
 
 let isManualTransferTablesReady = false;
 
@@ -153,8 +154,13 @@ export const getTransferManualConfigData = async (activeOnly = false) => {
     rekeningList = rekRows || [];
   } catch (_) {}
 
+  const mtCfg = getMidtransConfig();
+
   return {
     midtrans_enabled: midtransEnabled,
+    midtrans_is_production: Boolean(mtCfg.isProd),
+    midtrans_client_key: mtCfg.clientKey || '',
+    midtrans_snap_script_url: mtCfg.snapScriptUrl,
     mode_pembayaran_wali: modePembayaranWali,
     instruksi_transfer_manual: instruksiTransferManual,
     bank_list: bankList,

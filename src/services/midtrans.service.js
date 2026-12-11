@@ -19,6 +19,9 @@ export const getMidtransConfig = () => {
     snapUrl: isProd 
       ? 'https://app.midtrans.com/snap/v1/transactions' 
       : 'https://app.sandbox.midtrans.com/snap/v1/transactions',
+    snapScriptUrl: isProd
+      ? 'https://app.midtrans.com/snap/snap.js'
+      : 'https://app.sandbox.midtrans.com/snap/snap.js',
     coreApiUrl: isProd
       ? 'https://api.midtrans.com/v2'
       : 'https://api.sandbox.midtrans.com/v2'

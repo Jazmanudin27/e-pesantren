@@ -37,6 +37,7 @@ import {
   showError,
   showSuccess,
 } from "../../utils/alert.util";
+import { ensureMidtransSnapLoaded } from "../../utils/paymentConfig.util";
 
 export default function PortalWaliSantri({ onLogout, customSantriId }) {
   const [loading, setLoading] = useState(true);
@@ -372,8 +373,12 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
         }
       }
 
-      if (snapToken && window.snap) {
-        window.snap.pay(snapToken, {
+      const snap = snapToken
+        ? await ensureMidtransSnapLoaded({ paymentUrl })
+        : null;
+
+      if (snapToken && snap) {
+        snap.pay(snapToken, {
           onSuccess: function () {
             toastSuccess(
               "Pembayaran Berhasil!",
@@ -1000,8 +1005,12 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
       if (res.data?.success && res.data?.data?.snap_token) {
         const { snap_token, payment_url } = res.data.data;
 
-        if (window.snap) {
-          window.snap.pay(snap_token, {
+        const snap = await ensureMidtransSnapLoaded({
+          paymentUrl: payment_url,
+        });
+
+        if (snap) {
+          snap.pay(snap_token, {
             onSuccess: async function () {
               toastSuccess(
                 "Pembayaran Berhasil!",

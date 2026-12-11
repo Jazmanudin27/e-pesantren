@@ -28,6 +28,7 @@ import {
   Send
 } from 'lucide-react';
 import { toastSuccess, showError, showSuccess } from '../../utils/alert.util';
+import { ensureMidtransSnapLoaded } from '../../utils/paymentConfig.util';
 
 export default function TabTagihanKeuangan({ santriId, onBack }) {
   const [loading, setLoading] = useState(true);
@@ -227,8 +228,16 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
         setActiveTrx(trx);
 
         // Langsung luncurkan popup resmi Midtrans Snap tanpa modal tambahan
-        if (trx.snap_token && window.snap) {
-          window.snap.pay(trx.snap_token, {
+        const snap = trx.snap_token
+          ? await ensureMidtransSnapLoaded({
+              paymentUrl: trx.payment_url,
+              isProd: transferManualConfig.midtrans_is_production,
+              clientKey: transferManualConfig.midtrans_client_key,
+              snapScriptUrl: transferManualConfig.midtrans_snap_script_url
+            })
+          : null;
+        if (trx.snap_token && snap) {
+          snap.pay(trx.snap_token, {
             onSuccess: function (result) {
               toastSuccess('Pembayaran Berhasil!', 'Pembayaran via Midtrans berhasil.');
               setSelectedItems({});
@@ -355,8 +364,17 @@ export default function TabTagihanKeuangan({ santriId, onBack }) {
         }
       }
 
-      if (snapToken && window.snap) {
-        window.snap.pay(snapToken, {
+      const snap = snapToken
+        ? await ensureMidtransSnapLoaded({
+            paymentUrl,
+            isProd: transferManualConfig.midtrans_is_production,
+            clientKey: transferManualConfig.midtrans_client_key,
+            snapScriptUrl: transferManualConfig.midtrans_snap_script_url
+          })
+        : null;
+
+      if (snapToken && snap) {
+        snap.pay(snapToken, {
           onSuccess: function () {
             toastSuccess('Pembayaran Berhasil!', 'Pembayaran via Midtrans berhasil diverifikasi.');
             setSelectedItems({});
