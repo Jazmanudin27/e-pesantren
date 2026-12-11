@@ -28,9 +28,7 @@ import MobileSantri from '../views/mobile/MobileSantri';
 import MobileLogin from '../views/mobile/MobileLogin';
 import LaporanInfakAdminView from '../views/keuangan/LaporanInfakAdminView';
 import RincianKasMasukView from '../views/keuangan/RincianKasMasukView';
-import BukuKasView from '../views/keuangan/BukuKasView';
 import TunggakanSppView from '../views/keuangan/TunggakanSppView';
-import RekapKategoriKeuanganView from '../views/keuangan/RekapKategoriKeuanganView';
 import TransferManualAdminView from '../views/keuangan/TransferManualAdminView';
 import WhatsAppGatewayView from '../views/admin/WhatsAppGatewayView';
 
@@ -117,10 +115,6 @@ export default function MobileKeuanganLayout() {
       case 'kas-masuk':
       case 'rincian-kas-masuk':
         return <RincianKasMasukView onBackToHome={() => handleSelectTab('home')} onChangeTab={handleSelectTab} />;
-      case 'buku-kas':
-      case 'kantong-kas':
-      case 'kantong-saldo':
-        return <BukuKasView onBackToHome={() => handleSelectTab('home')} />;
       case 'keuangan-spp':
       case 'spp':
       case 'keuangan-kasir':
@@ -138,12 +132,6 @@ export default function MobileKeuanganLayout() {
       case 'keuangan-tunggakan':
       case 'tunggakan':
         return <TunggakanSppView onBackToHome={() => handleSelectTab('home')} onChangeTab={handleSelectTab} />;
-      case 'rekap-kategori':
-        return (
-          <div style={{ padding: '0 12px 24px' }}>
-            <RekapKategoriKeuanganView />
-          </div>
-        );
       case 'transfer-manual':
       case 'approval-transfer':
         return (
@@ -183,10 +171,6 @@ export default function MobileKeuanganLayout() {
       case 'keuangan-generate':
       case 'generate':
         return 'Kasir Pembayaran Santri';
-      case 'buku-kas':
-      case 'kantong-kas':
-      case 'kantong-saldo':
-        return 'Buku Kas & Kantong Saldo';
       case 'keuangan-rekap':
       case 'laporan':
       case 'rekap':
@@ -198,8 +182,6 @@ export default function MobileKeuanganLayout() {
       case 'keuangan-tunggakan':
       case 'tunggakan':
         return 'Daftar Tunggakan SPP';
-      case 'rekap-kategori':
-        return 'Rekap Pemasukan Kategori';
       case 'transfer-manual':
       case 'approval-transfer':
         return 'Approval Transfer Manual';
@@ -333,19 +315,7 @@ export default function MobileKeuanganLayout() {
             <span>Kasir</span>
           </button>
 
-          {/* 3. Buku Kas & 3 Kantong */}
-          <button
-            className={`mobile-nav-item ${(activeTab === 'buku-kas' || activeTab === 'kantong-kas' || activeTab === 'kantong-saldo') ? 'active' : ''}`}
-            onClick={() => handleSelectTab('buku-kas')}
-            style={{ outline: 'none', border: 'none', boxShadow: 'none', WebkitTapHighlightColor: 'transparent' }}
-          >
-            <div className={`nav-icon-wrapper ${(activeTab === 'buku-kas' || activeTab === 'kantong-kas' || activeTab === 'kantong-saldo') ? 'active' : ''}`} style={{ outline: 'none', border: 'none', boxShadow: 'none' }}>
-              <Wallet size={20} />
-            </div>
-            <span>Buku Kas</span>
-          </button>
-
-          {/* 4. Laporan Rekap */}
+          {/* 3. Laporan Rekap */}
           <button
             className={`mobile-nav-item ${(activeTab === 'keuangan-rekap' || activeTab === 'laporan' || activeTab === 'rekap') ? 'active' : ''}`}
             onClick={() => handleSelectTab('keuangan-rekap')}

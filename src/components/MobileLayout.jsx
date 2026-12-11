@@ -64,9 +64,6 @@ const MobileSyahriah = lazySafe(() => import("../views/mobile/MobileSyahriah"));
 const KeuanganAdminView = lazySafe(
   () => import("../views/keuangan/KeuanganAdminView"),
 );
-const RekapKategoriKeuanganView = lazySafe(
-  () => import("../views/keuangan/RekapKategoriKeuanganView"),
-);
 const TransferManualAdminView = lazySafe(
   () => import("../views/keuangan/TransferManualAdminView"),
 );
@@ -126,7 +123,6 @@ const TabInformasiKegiatan = lazySafe(
 );
 const PortalWaliSantri = lazySafe(() => import("../views/wali/PortalWaliSantri"));
 const MobileTabungan = lazySafe(() => import("../views/mobile/MobileTabungan"));
-const BukuKasView = lazySafe(() => import("../views/keuangan/BukuKasView"));
 const LaporanInfakAdminView = lazySafe(
   () => import("../views/keuangan/LaporanInfakAdminView"),
 );
@@ -468,10 +464,6 @@ export default function MobileLayout() {
       case "keuangan-kasir":
       case "kasir":
         return "Kasir Pembayaran Santri";
-      case "buku-kas":
-      case "kantong-kas":
-      case "kantong-saldo":
-        return "Buku Kas & Kantong Saldo";
       case "rincian-kas":
       case "kas-masuk":
       case "rincian-kas-masuk":
@@ -492,8 +484,6 @@ export default function MobileLayout() {
       case "keuangan-tunggakan":
       case "tunggakan":
         return "Daftar Tunggakan SPP";
-      case "rekap-kategori":
-        return "Rekap Pemasukan Kategori";
       case "transfer-manual":
       case "approval-transfer":
         return "Approval Transfer Manual";
@@ -757,18 +747,6 @@ export default function MobileLayout() {
         );
       case "tabungan":
         return <MobileTabungan onBackToHome={() => handleSelectTab("home")} />;
-      case "buku-kas":
-      case "kantong-kas":
-      case "kantong-saldo":
-        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
-        return <BukuKasView onBackToHome={() => handleSelectTab("home")} />;
-      case "rekap-kategori":
-        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
-        return (
-          <div style={{ padding: "0 12px 24px" }}>
-            <RekapKategoriKeuanganView />
-          </div>
-        );
       case "transfer-manual":
       case "approval-transfer":
         if (!canAccessKeuangan(session)) return renderAksesDibatasi();
@@ -1033,30 +1011,6 @@ export default function MobileLayout() {
                         <CreditCard size={16} color="#059669" /> Kasir Santri
                       </button>
                       <button
-                        onClick={() => handleSelectTab("buku-kas")}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          padding: "10px",
-                          background:
-                            mobileTab === "buku-kas"
-                              ? "#fef3c7"
-                              : "#f8fafc",
-                          border:
-                            mobileTab === "buku-kas"
-                              ? "1px solid #d97706"
-                              : "1px solid #e2e8f0",
-                          borderRadius: "10px",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          color: "#1e293b",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <Wallet size={16} color="#d97706" /> Buku Kas &amp; Saldo
-                      </button>
-                      <button
                         onClick={() => handleSelectTab("keuangan-rekap")}
                         style={{
                           display: "flex",
@@ -1178,30 +1132,6 @@ export default function MobileLayout() {
                       >
                         <ShieldAlert size={16} color="#e11d48" /> Rekap
                         Tunggakan
-                      </button>
-                      <button
-                        onClick={() => handleSelectTab("rekap-kategori")}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          padding: "10px",
-                          background:
-                            mobileTab === "rekap-kategori"
-                              ? "#dcfce7"
-                              : "#f8fafc",
-                          border:
-                            mobileTab === "rekap-kategori"
-                              ? "1px solid #059669"
-                              : "1px solid #e2e8f0",
-                          borderRadius: "10px",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          color: "#1e293b",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <BarChart3 size={16} color="#059669" /> Rekap Kategori
                       </button>
                       <button
                         onClick={() => handleSelectTab("transfer-manual")}

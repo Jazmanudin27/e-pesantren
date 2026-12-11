@@ -61,10 +61,8 @@ import PerizinanView from "../views/admin/PerizinanView";
 import TataTertibView from "../views/admin/TataTertibView";
 import AbsensiFingerprintView from "../views/admin/AbsensiFingerprintView";
 import KeuanganAdminView from "../views/keuangan/KeuanganAdminView";
-import BukuKasDesktopView from "../views/keuangan/BukuKasDesktopView";
 import TabunganSantriDesktopView from "../views/keuangan/TabunganSantriDesktopView";
 import LaporanInfakDesktopView from "../views/keuangan/LaporanInfakDesktopView";
-import RekapKategoriKeuanganView from "../views/keuangan/RekapKategoriKeuanganView";
 import TransferManualAdminView from "../views/keuangan/TransferManualAdminView";
 import SetoranKasDesktopView from "../views/keuangan/SetoranKasDesktopView";
 import LaporanKeuanganDesktopView from "../views/keuangan/LaporanKeuanganDesktopView";
@@ -144,14 +142,10 @@ export default function AdminLayout() {
       "keuangan-rekap",
       "keuangan-spp",
       "tagihan",
-      "buku-kas",
-      "kantong-kas",
-      "kantong-saldo",
       "tabungan-santri",
       "tabungan",
       "laporan-infak",
       "infak",
-      "rekap-kategori",
       "transfer-manual",
       "approval-transfer",
       "setoran-kas",
@@ -884,13 +878,6 @@ export default function AdminLayout() {
         return (
           <KeuanganAdminView initialMode="rekap" initialRekapTab="semua" />
         );
-      case "buku-kas":
-      case "kantong-kas":
-      case "kantong-saldo":
-        if (!canAccessKeuangan(currentUser)) {
-          return null;
-        }
-        return <BukuKasDesktopView />;
       case "tabungan-santri":
       case "tabungan":
         if (!canAccessKeuangan(currentUser)) {
@@ -903,11 +890,6 @@ export default function AdminLayout() {
           return null;
         }
         return <LaporanInfakDesktopView />;
-      case "rekap-kategori":
-        if (!canAccessKeuangan(currentUser)) {
-          return null;
-        }
-        return <RekapKategoriKeuanganView />;
       case "transfer-manual":
       case "approval-transfer":
         if (!canAccessKeuangan(currentUser)) {
@@ -1157,12 +1139,6 @@ export default function AdminLayout() {
           icon: <FileCheck2 size={14} style={{ color: "#059669" }} />,
         },
         {
-          tab: "buku-kas",
-          label: "Buku Kas",
-          cat: "Keuangan",
-          icon: <Wallet size={14} style={{ color: "#0284c7" }} />,
-        },
-        {
           tab: "setoran-kas",
           label: "Setoran Kas",
           cat: "Keuangan",
@@ -1179,12 +1155,6 @@ export default function AdminLayout() {
           label: "Infak",
           cat: "Keuangan",
           icon: <FileText size={14} style={{ color: "#f59e0b" }} />,
-        },
-        {
-          tab: "rekap-kategori",
-          label: "Rekap Kategori",
-          cat: "Keuangan",
-          icon: <PieChart size={14} style={{ color: "#059669" }} />,
         },
         {
           tab: "keuangan-rekap",
@@ -1521,17 +1491,6 @@ export default function AdminLayout() {
                 </button>
 
                 <button
-                  className={`nav-sublink ${activeTab === "buku-kas" || activeTab === "kantong-kas" ? "active" : ""}`}
-                  onClick={() => handleTabClick("buku-kas")}
-                >
-                  <Wallet
-                    size={13}
-                    style={{ marginRight: "6px", color: "#0284c7", flexShrink: 0 }}
-                  />
-                  <span>Buku Kas</span>
-                </button>
-
-                <button
                   className={`nav-sublink ${activeTab === "setoran-kas" || activeTab === "setoran" ? "active" : ""}`}
                   onClick={() => handleTabClick("setoran-kas")}
                 >
@@ -1563,17 +1522,6 @@ export default function AdminLayout() {
                     style={{ marginRight: "6px", color: "#f59e0b", flexShrink: 0 }}
                   />
                   <span>Infak</span>
-                </button>
-
-                <button
-                  className={`nav-sublink ${activeTab === "rekap-kategori" ? "active" : ""}`}
-                  onClick={() => handleTabClick("rekap-kategori")}
-                >
-                  <PieChart
-                    size={13}
-                    style={{ marginRight: "6px", color: "#059669", flexShrink: 0 }}
-                  />
-                  <span>Rekap Kategori</span>
                 </button>
               </div>
             )}
