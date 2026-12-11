@@ -1153,57 +1153,57 @@ export default function AdminLayout() {
         },
         {
           tab: "keuangan-admin",
-          label: "Keuangan & Kasir SPP",
+          label: "Kasir SPP",
           cat: "Keuangan",
           icon: <CreditCard size={14} style={{ color: "#10b981" }} />,
         },
         {
-          tab: "rekap-kategori",
-          label: "Rekap Pemasukan Kategori",
-          cat: "Keuangan",
-          icon: <PieChart size={14} style={{ color: "#059669" }} />,
-        },
-        {
           tab: "status-pembayaran",
-          label: "Status Pembayaran Santri",
+          label: "Status Bayar",
           cat: "Keuangan",
           icon: <CheckCircle2 size={14} style={{ color: "#0284c7" }} />,
         },
         {
           tab: "transfer-manual",
-          label: "Transfer Manual & Rekening",
+          label: "Transfer Manual",
           cat: "Keuangan",
           icon: <FileCheck2 size={14} style={{ color: "#059669" }} />,
         },
         {
-          tab: "setoran-kas",
-          label: "Setoran Kas & Rekonsiliasi",
-          cat: "Keuangan",
-          icon: <Scale size={14} style={{ color: "#0d9488" }} />,
-        },
-        {
-          tab: "keuangan-rekap",
-          label: "Rekap & Laporan Keuangan",
-          cat: "Keuangan",
-          icon: <BarChart3 size={14} style={{ color: "#059669" }} />,
-        },
-        {
           tab: "buku-kas",
-          label: "Buku Kas & Kantong Saldo",
+          label: "Buku Kas",
           cat: "Keuangan",
           icon: <Wallet size={14} style={{ color: "#0284c7" }} />,
         },
         {
+          tab: "setoran-kas",
+          label: "Setoran Kas",
+          cat: "Keuangan",
+          icon: <Scale size={14} style={{ color: "#0d9488" }} />,
+        },
+        {
           tab: "tabungan-santri",
-          label: "Tabungan Santri",
+          label: "Tabungan",
           cat: "Keuangan",
           icon: <HeartHandshake size={14} style={{ color: "#065f46" }} />,
         },
         {
           tab: "laporan-infak",
-          label: "Laporan Infak",
+          label: "Infak",
           cat: "Keuangan",
           icon: <FileText size={14} style={{ color: "#f59e0b" }} />,
+        },
+        {
+          tab: "rekap-kategori",
+          label: "Rekap Kategori",
+          cat: "Keuangan",
+          icon: <PieChart size={14} style={{ color: "#059669" }} />,
+        },
+        {
+          tab: "keuangan-rekap",
+          label: "Rekap Keuangan",
+          cat: "Keuangan",
+          icon: <BarChart3 size={14} style={{ color: "#059669" }} />,
         },
       ].filter(
         (item) =>
@@ -1482,7 +1482,7 @@ export default function AdminLayout() {
           </div>
         )}
 
-        {/* 7. KEUANGAN & SPP */}
+        {/* 7. KEUANGAN */}
         {canAccessKeuangan(currentUser) && (
           <>
             <button
@@ -1491,7 +1491,7 @@ export default function AdminLayout() {
             >
               <div className="nav-link-left">
                 <CreditCard size={15} style={{ color: "#10b981" }} />
-                <span>Keuangan &amp; SPP</span>
+                <span>Keuangan</span>
               </div>
               <div
                 style={{
@@ -1516,20 +1516,9 @@ export default function AdminLayout() {
                 >
                   <CreditCard
                     size={13}
-                    style={{ marginRight: "6px", color: "#10b981" }}
+                    style={{ marginRight: "6px", color: "#10b981", flexShrink: 0 }}
                   />
-                  <span>Kasir &amp; SPP Santri</span>
-                </button>
-
-                <button
-                  className={`nav-sublink ${activeTab === "rekap-kategori" ? "active" : ""}`}
-                  onClick={() => handleTabClick("rekap-kategori")}
-                >
-                  <PieChart
-                    size={13}
-                    style={{ marginRight: "6px", color: "#059669" }}
-                  />
-                  <span>Rekap Pemasukan Kategori</span>
+                  <span>Kasir SPP</span>
                 </button>
 
                 <button
@@ -1538,9 +1527,9 @@ export default function AdminLayout() {
                 >
                   <CheckCircle2
                     size={13}
-                    style={{ marginRight: "6px", color: "#0284c7" }}
+                    style={{ marginRight: "6px", color: "#0284c7", flexShrink: 0 }}
                   />
-                  <span>Status Pembayaran Santri</span>
+                  <span>Status Bayar</span>
                 </button>
 
                 <button
@@ -1549,9 +1538,9 @@ export default function AdminLayout() {
                 >
                   <FileCheck2
                     size={13}
-                    style={{ marginRight: "6px", color: "#34d399" }}
+                    style={{ marginRight: "6px", color: "#34d399", flexShrink: 0 }}
                   />
-                  <span>Transfer Manual &amp; Rekening</span>
+                  <span>Transfer Manual</span>
                   {renderNavBadge(notifCounts.transfer_pending, "#ef4444")}
                 </button>
 
@@ -1561,9 +1550,9 @@ export default function AdminLayout() {
                 >
                   <Wallet
                     size={13}
-                    style={{ marginRight: "6px", color: "#0284c7" }}
+                    style={{ marginRight: "6px", color: "#0284c7", flexShrink: 0 }}
                   />
-                  <span>Buku Kas &amp; Saldo</span>
+                  <span>Buku Kas</span>
                 </button>
 
                 <button
@@ -1572,9 +1561,9 @@ export default function AdminLayout() {
                 >
                   <Scale
                     size={13}
-                    style={{ marginRight: "6px", color: "#0d9488" }}
+                    style={{ marginRight: "6px", color: "#0d9488", flexShrink: 0 }}
                   />
-                  <span>Setoran Kas &amp; Rekonsiliasi</span>
+                  <span>Setoran Kas</span>
                   {renderNavBadge(notifCounts.setoran_pending, "#f59e0b")}
                 </button>
 
@@ -1584,9 +1573,9 @@ export default function AdminLayout() {
                 >
                   <HeartHandshake
                     size={13}
-                    style={{ marginRight: "6px", color: "#065f46" }}
+                    style={{ marginRight: "6px", color: "#065f46", flexShrink: 0 }}
                   />
-                  <span>Tabungan Santri</span>
+                  <span>Tabungan</span>
                 </button>
 
                 <button
@@ -1595,9 +1584,20 @@ export default function AdminLayout() {
                 >
                   <FileText
                     size={13}
-                    style={{ marginRight: "6px", color: "#f59e0b" }}
+                    style={{ marginRight: "6px", color: "#f59e0b", flexShrink: 0 }}
                   />
-                  <span>Laporan Infak</span>
+                  <span>Infak</span>
+                </button>
+
+                <button
+                  className={`nav-sublink ${activeTab === "rekap-kategori" ? "active" : ""}`}
+                  onClick={() => handleTabClick("rekap-kategori")}
+                >
+                  <PieChart
+                    size={13}
+                    style={{ marginRight: "6px", color: "#059669", flexShrink: 0 }}
+                  />
+                  <span>Rekap Kategori</span>
                 </button>
               </div>
             )}

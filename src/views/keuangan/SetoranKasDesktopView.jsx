@@ -699,7 +699,7 @@ export default function SetoranKasDesktopView() {
                       const rawDigits = e.target.value.replace(/\D/g, '');
                       setForm((p) => ({ ...p, nominal_fisik: rawDigits }));
                     }}
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '2px solid #0d9488', fontSize: '1rem', fontWeight: 800, color: '#0f172a', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '2px solid #0d9488', fontSize: '1rem', fontWeight: 800, color: '#0f172a', textAlign: 'right', boxSizing: 'border-box' }}
                     required
                   />
 
