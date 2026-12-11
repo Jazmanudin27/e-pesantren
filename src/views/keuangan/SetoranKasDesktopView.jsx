@@ -38,6 +38,12 @@ const formatRp = (n) => {
   return num < 0 ? `-Rp ${abs}` : `Rp ${abs}`;
 };
 
+const formatRibuan = (val) => {
+  const digits = String(val ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  return Number(digits).toLocaleString('id-ID');
+};
+
 const formatDateId = (val) => {
   if (!val) return '-';
   const d = new Date(val);
@@ -685,12 +691,14 @@ export default function SetoranKasDesktopView() {
                   </div>
 
                   <input
-                    type="number"
-                    min="0"
-                    step="1"
+                    type="text"
+                    inputMode="numeric"
                     placeholder="Masukkan total uang fisik yang dihitung..."
-                    value={form.nominal_fisik}
-                    onChange={(e) => setForm((p) => ({ ...p, nominal_fisik: e.target.value }))}
+                    value={formatRibuan(form.nominal_fisik)}
+                    onChange={(e) => {
+                      const rawDigits = e.target.value.replace(/\D/g, '');
+                      setForm((p) => ({ ...p, nominal_fisik: rawDigits }));
+                    }}
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '2px solid #0d9488', fontSize: '1rem', fontWeight: 800, color: '#0f172a', boxSizing: 'border-box' }}
                     required
                   />
