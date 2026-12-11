@@ -1,5 +1,5 @@
 // NWF Mobile Service Worker for Fast PWA Standalone Installation & Push Notifications
-const CACHE_NAME = 'nwf-mobile-v7';
+const CACHE_NAME = 'nwf-mobile-v8';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -124,7 +124,7 @@ self.addEventListener('message', (event) => {
       icon: '/nwf.png',
       badge: '/nwf.png',
       tag: tag || `nwf-notif-${notifId || Date.now()}`,
-      renotify: true,
+      renotify: false,
       vibrate: [200, 100, 200],
       data: {
         targetTab: targetTab || 'notifikasi',

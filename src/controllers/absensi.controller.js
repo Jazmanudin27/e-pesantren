@@ -1090,6 +1090,11 @@ export const syncMobileAbsensi = async (req, res) => {
     }
 
     let syncedCount = 0;
+    const nowSync = new Date();
+    const wibSync = new Date(
+      nowSync.getTime() + nowSync.getTimezoneOffset() * 60000 + 7 * 3600000,
+    );
+    const todayWibStr = `${wibSync.getFullYear()}-${String(wibSync.getMonth() + 1).padStart(2, "0")}-${String(wibSync.getDate()).padStart(2, "0")}`;
     for (const item of items) {
       if (!item.santri_id) continue;
       const tgl = item.tanggal || new Date().toISOString().split("T")[0];
@@ -1228,27 +1233,29 @@ export const syncMobileAbsensi = async (req, res) => {
           )
           .catch(() => {});
 
-        const notifCopy = buildAbsensiNotifText({
-          namaSantri: item.nama_santri || "Ananda",
-          kegiatan: kegiatanName,
-          status: st,
-          waktu: scanTime,
-        });
-        createWaliNotification({
-          santri_id: item.santri_id,
-          kategori: "absensi",
-          judul: notifCopy.judul,
-          pesan: notifCopy.pesan,
-          target_tab: "absensi",
-        });
+        if (tgl === todayWibStr) {
+          const notifCopy = buildAbsensiNotifText({
+            namaSantri: item.nama_santri || "Ananda",
+            kegiatan: kegiatanName,
+            status: st,
+            waktu: scanTime,
+          });
+          createWaliNotification({
+            santri_id: item.santri_id,
+            kategori: "absensi",
+            judul: notifCopy.judul,
+            pesan: notifCopy.pesan,
+            target_tab: "absensi",
+          });
 
-        triggerAutoPresensiWA({
-          santri_id: item.santri_id,
-          nama_santri: item.nama_santri,
-          kegiatan: kegiatanName,
-          status: st,
-          waktu: scanTime,
-        }).catch(() => {});
+          triggerAutoPresensiWA({
+            santri_id: item.santri_id,
+            nama_santri: item.nama_santri,
+            kegiatan: kegiatanName,
+            status: st,
+            waktu: scanTime,
+          }).catch(() => {});
+        }
       }
       syncedCount++;
     }

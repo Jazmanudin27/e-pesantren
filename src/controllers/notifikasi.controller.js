@@ -106,6 +106,15 @@ export const createWaliNotification = async ({
       ).catch(() => {});
     }
 
+    const [dupRows] = await pool.query(
+      `SELECT id FROM notifikasi_wali
+       WHERE (santri_id <=> ?) AND kategori = ? AND judul = ? AND pesan = ?
+         AND created_at >= DATE_SUB(NOW(), INTERVAL 6 HOUR)
+       LIMIT 1`,
+      [santri_id || null, kategori, judul, pesan]
+    ).catch(() => [[]]);
+    if (dupRows && dupRows.length > 0) return;
+
     await pool.query(
       `INSERT INTO notifikasi_wali (santri_id, kategori, judul, pesan, target_tab, is_read, created_at)
        VALUES (?, ?, ?, ?, ?, 0, NOW())`,
@@ -143,7 +152,8 @@ export const getWaliNotifikasi = async (req, res) => {
 
     // Ambil daftar notifikasi khusus santri ini + pengumuman kegiatan umum (santri_id IS NULL)
     const [rows] = await pool.query(
-      `SELECT id, santri_id, kategori, judul, pesan, target_tab, is_read, created_at
+      `SELECT id, santri_id, kategori, judul, pesan, target_tab, is_read, created_at,
+              TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_seconds
        FROM notifikasi_wali
        WHERE santri_id = ? OR santri_id IS NULL
        ORDER BY id DESC
@@ -157,9 +167,15 @@ export const getWaliNotifikasi = async (req, res) => {
     const unreadCount = notifications.filter(n => Number(n.is_read) === 0).length;
     const latestId = notifications.length > 0 ? notifications[0].id : 0;
 
-    // Filter notifikasi baru yang belum pernah di-push ke HP (id > sinceId)
+    // Filter notifikasi baru yang belum dibaca dan berumur <= 24 jam menurut jam server MySQL
     const newNotifications = sinceId > 0
-      ? notifications.filter(n => n.id > sinceId)
+      ? notifications.filter(
+          (n) =>
+            Number(n.id) > sinceId &&
+            Number(n.is_read) === 0 &&
+            Number(n.age_seconds) >= -300 &&
+            Number(n.age_seconds) <= 86400
+        )
       : [];
 
     return sendSuccess(res, 'Data notifikasi berhasil diambil', {

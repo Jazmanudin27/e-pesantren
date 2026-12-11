@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import {
   Home,
@@ -67,6 +67,8 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
   const [notifikasiList, setNotifikasiList] = useState([]);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [activeTopBannerNotif, setActiveTopBannerNotif] = useState(null);
+  const notifFetchInFlightRef = useRef(false);
+  const pengumumanModalOpenRef = useRef(false);
   const [pushPermission, setPushPermission] = useState(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
       return window.Notification.permission;
@@ -164,8 +166,16 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
       const today = new Date();
       const todayKey = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
       const storageKey = `jatuh_tempo_notif_${selectedSantriId || "default"}`;
-      setIsJatuhTempoModalOpen(true);
-      sessionStorage.setItem(storageKey, todayKey);
+      let alreadyShownToday = false;
+      try {
+        alreadyShownToday = localStorage.getItem(storageKey) === todayKey;
+      } catch (e) {}
+      if (!alreadyShownToday) {
+        setIsJatuhTempoModalOpen(true);
+        try {
+          localStorage.setItem(storageKey, todayKey);
+        } catch (e) {}
+      }
       setShouldShowJatuhTempoAfterPengumuman(false);
     }
   }, [
@@ -186,7 +196,6 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
       if (document.documentElement) document.documentElement.scrollTop = 0;
     };
     try {
-      localStorage.removeItem("nwf_wali_last_pengumuman_id");
       localStorage.removeItem("epesantren_face_profiles");
       localStorage.removeItem("epesantren_live_scan_logs");
       localStorage.removeItem("epesantren_users_cache");
@@ -327,21 +336,18 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
         if (overdue.length > 0) {
           const todayKey = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
           const storageKey = `jatuh_tempo_notif_${targetId || "default"}`;
-          if (sessionStorage.getItem(storageKey) !== todayKey) {
-            // Jika modal pengumuman sedang terbuka atau baru akan terbuka, simpan antrean
-            if (isPengumumanModalOpen) {
+          let alreadyShownToday = false;
+          try {
+            alreadyShownToday = localStorage.getItem(storageKey) === todayKey;
+          } catch (e) {}
+          if (!alreadyShownToday) {
+            if (isPengumumanModalOpen || pengumumanModalOpenRef.current) {
               setShouldShowJatuhTempoAfterPengumuman(true);
             } else {
-              // Cek apakah ada pengumuman aktif yang belum pernah dilihat sesi ini
-              const pengumumanShown =
-                sessionStorage.getItem("nwf_wali_pengumuman_shown_session") ===
-                "true";
-              if (pengumumanShown) {
-                setIsJatuhTempoModalOpen(true);
-                sessionStorage.setItem(storageKey, todayKey);
-              } else {
-                setShouldShowJatuhTempoAfterPengumuman(true);
-              }
+              setIsJatuhTempoModalOpen(true);
+              try {
+                localStorage.setItem(storageKey, todayKey);
+              } catch (e) {}
             }
           }
         }
@@ -486,6 +492,7 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
             try {
               localStorage.setItem("nwf_wali_last_pengumuman_id", String(maxId));
             } catch (e) {}
+            pengumumanModalOpenRef.current = true;
             setIsPengumumanModalOpen(true);
           } else {
             // Jika tidak ada pengumuman baru dan ada antrean tagihan jatuh tempo
@@ -653,20 +660,38 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
     targetId = selectedSantriId,
     isBackgroundPoll = false,
   ) => {
-    if (!targetId) return;
+    if (!targetId || notifFetchInFlightRef.current) return;
+    notifFetchInFlightRef.current = true;
     try {
       const storageKey = `nwf_last_notif_id_${targetId}`;
+      const shownKey = `nwf_shown_notif_ids_${targetId}`;
       let lastSeenId = 0;
+      let shownIds = [];
       try {
         lastSeenId = parseInt(localStorage.getItem(storageKey) || "0", 10) || 0;
+        const parsed = JSON.parse(localStorage.getItem(shownKey) || "[]");
+        if (Array.isArray(parsed)) {
+          shownIds = parsed.map((id) => Number(id)).filter(Number.isFinite);
+        }
       } catch (e) {}
+      const shownSet = new Set(shownIds);
 
-      const isRecentNotif = (n, maxAgeHours = 24) => {
-        if (!n || !n.created_at) return false;
+      const isFreshForPopup = (n, maxAgeSeconds = 86400) => {
+        if (!n) return false;
+        if (
+          n.age_seconds !== undefined &&
+          n.age_seconds !== null &&
+          Number.isFinite(Number(n.age_seconds))
+        ) {
+          const age = Number(n.age_seconds);
+          return age >= -300 && age <= maxAgeSeconds;
+        }
+        if (!n.created_at) return false;
         const normalized = String(n.created_at).trim().replace(" ", "T");
         const ts = new Date(normalized).getTime();
         if (!Number.isFinite(ts)) return false;
-        return Date.now() - ts <= maxAgeHours * 3600 * 1000;
+        const ageSec = (Date.now() - ts) / 1000;
+        return ageSec >= -300 && ageSec <= maxAgeSeconds;
       };
 
       const res = await axios.get(
@@ -683,35 +708,50 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
         setNotifikasiList(notifications);
         setUnreadNotifCount(unread_count);
 
-        // Jika ada notifikasi baru (< 24 jam) yang belum pernah muncul di perangkat ini
-        if (new_notifications.length > 0) {
-          const newestRecent = new_notifications.find(
-            (n) => Number(n.is_read) === 0 && isRecentNotif(n, 24),
-          );
-          if (newestRecent) {
-            showShopeeHeadsUpNotification(newestRecent);
-            fetchWaliData(targetId, true);
-          }
-        } else if (lastSeenId === 0 && notifications.length > 0) {
-          // Pertama kali buka di perangkat -> hanya popup jika notifikasi masih baru (<= 24 jam) & belum dibaca
-          const firstUnreadRecent = notifications.find(
-            (n) => Number(n.is_read) === 0 && isRecentNotif(n, 24),
-          );
-          if (firstUnreadRecent) {
-            showShopeeHeadsUpNotification(firstUnreadRecent);
-          }
-        }
-
         if (latest_id > lastSeenId) {
           try {
             localStorage.setItem(storageKey, String(latest_id));
           } catch (e) {}
+        }
+
+        let targetNotif = null;
+        if (lastSeenId === 0 && notifications.length > 0) {
+          // Pertama kali buka di perangkat -> hanya popup jika notifikasi sangat baru (<= 10 menit) & belum pernah muncul
+          targetNotif = notifications.find(
+            (n) =>
+              Number(n.is_read) === 0 &&
+              !shownSet.has(Number(n.id)) &&
+              isFreshForPopup(n, 600),
+          );
+        } else if (lastSeenId > 0 && new_notifications.length > 0) {
+          targetNotif = new_notifications.find(
+            (n) =>
+              Number(n.is_read) === 0 &&
+              !shownSet.has(Number(n.id)) &&
+              isFreshForPopup(n, 86400),
+          );
+        }
+
+        if (targetNotif) {
+          const nextShown = [
+            ...shownIds.filter((id) => id !== Number(targetNotif.id)),
+            Number(targetNotif.id),
+          ].slice(-80);
+          try {
+            localStorage.setItem(shownKey, JSON.stringify(nextShown));
+          } catch (e) {}
+          showShopeeHeadsUpNotification(targetNotif);
+          if (lastSeenId > 0) {
+            fetchWaliData(targetId, true);
+          }
         }
       }
     } catch (e) {
       if (!isBackgroundPoll) {
         console.warn("Notifikasi wali notice:", e.message);
       }
+    } finally {
+      notifFetchInFlightRef.current = false;
     }
   };
 
@@ -1388,16 +1428,23 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
         <ModalPengumumanWali
           isOpen={isPengumumanModalOpen}
           onClose={() => {
+            pengumumanModalOpenRef.current = false;
             setIsPengumumanModalOpen(false);
             // Munculkan modal tagihan jatuh tempo setelah modal pengumuman ditutup orang tua jika ada tagihan overdue
             if (tagihanJatuhTempo && tagihanJatuhTempo.length > 0) {
               const today = new Date();
               const todayKey = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
               const storageKey = `jatuh_tempo_notif_${selectedSantriId || "default"}`;
-              if (sessionStorage.getItem(storageKey) !== todayKey) {
+              let alreadyShownToday = false;
+              try {
+                alreadyShownToday = localStorage.getItem(storageKey) === todayKey;
+              } catch (e) {}
+              if (!alreadyShownToday) {
                 setTimeout(() => {
                   setIsJatuhTempoModalOpen(true);
-                  sessionStorage.setItem(storageKey, todayKey);
+                  try {
+                    localStorage.setItem(storageKey, todayKey);
+                  } catch (e) {}
                   setShouldShowJatuhTempoAfterPengumuman(false);
                 }, 350);
               }

@@ -301,6 +301,11 @@ export const handleAdmsPushData = async (req, res) => {
   // Parse baris log absensi
   const lines = rawBody.split(/\r?\n/).filter((l) => l.trim().length > 0);
   let processedCount = 0;
+  const nowAdms = new Date();
+  const wibAdms = new Date(
+    nowAdms.getTime() + nowAdms.getTimezoneOffset() * 60000 + 7 * 3600000,
+  );
+  const todayWibStr = `${wibAdms.getFullYear()}-${String(wibAdms.getMonth() + 1).padStart(2, "0")}-${String(wibAdms.getDate()).padStart(2, "0")}`;
 
   for (const line of lines) {
     let pin = "";
@@ -382,11 +387,13 @@ export const handleAdmsPushData = async (req, res) => {
         continue;
       }
 
-      // Otomatis nonaktifkan status haid jika santriwati scan di mesin fingerprint
-      deactivateHaidForSantri(
-        santri.id,
-        `Auto Mesin Fingerprint (SN: ${sn})`,
-      ).catch(() => {});
+      // Otomatis nonaktifkan status haid jika santriwati scan hari ini di mesin fingerprint
+      if (tanggalScan === todayWibStr) {
+        deactivateHaidForSantri(
+          santri.id,
+          `Auto Mesin Fingerprint (SN: ${sn})`,
+        ).catch(() => {});
+      }
 
       // 4. Simpan atau Update ke Tabel absensi_jamaah_mengaji dengan Kategori Berjamaah Otomatis (Idempoten)
       const [existingLog] = await pool.query(
@@ -401,6 +408,7 @@ export const handleAdmsPushData = async (req, res) => {
       );
 
       const keterangan = `Scan Fingerprint Mesin MP340 (SN: ${sn}) - ${namaSesiAktif}`;
+      const isNewLog = !(existingLog && existingLog.length > 0);
 
       if (existingLog && existingLog.length > 0) {
         try {
@@ -477,20 +485,22 @@ export const handleAdmsPushData = async (req, res) => {
       }
 
       processedCount++;
-      const notifCopy = buildAbsensiNotifText({
-        namaSantri: santri.nama_santri,
-        kegiatan: namaSesiAktif,
-        status: statusKehadiran,
-        waktu: waktuScan,
-      });
-      createWaliNotification({
-        santri_id: santri.id,
-        kategori: "absensi",
-        judul: notifCopy.judul,
-        pesan: notifCopy.pesan,
-        target_tab: "absensi",
-        replaceRecentSameCategory: true,
-      });
+      if (isNewLog && tanggalScan === todayWibStr) {
+        const notifCopy = buildAbsensiNotifText({
+          namaSantri: santri.nama_santri,
+          kegiatan: namaSesiAktif,
+          status: statusKehadiran,
+          waktu: waktuScan,
+        });
+        createWaliNotification({
+          santri_id: santri.id,
+          kategori: "absensi",
+          judul: notifCopy.judul,
+          pesan: notifCopy.pesan,
+          target_tab: "absensi",
+          replaceRecentSameCategory: true,
+        });
+      }
       console.log(
         `[ADMS SUCCESS] ${santri.nama_santri} (PIN: ${pin}) berhasil presensi jam ${waktuScan}!`,
       );
