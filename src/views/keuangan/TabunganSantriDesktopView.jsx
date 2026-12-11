@@ -94,11 +94,23 @@ export default function TabunganSantriDesktopView() {
   const fetchTabungan = async () => {
     try {
       setLoading(true);
-      const res = await axios.get('/api/tabungan?limit=500');
-      if (res.data?.success && res.data.data) {
-        setSummary(res.data.data.summary || summary);
-        setSantriList(res.data.data.data || []);
-        setRiwayatGlobal(res.data.data.riwayat_terbaru || []);
+      const res = await axios.get('/api/tabungan?limit=2000');
+      if (res.data?.success) {
+        const payload = res.data || {};
+        const listData = Array.isArray(payload.data)
+          ? payload.data
+          : Array.isArray(payload.data?.data)
+            ? payload.data.data
+            : [];
+        const nextSummary = payload.summary || payload.data?.summary || null;
+        const nextRiwayat = Array.isArray(payload.riwayat_terbaru)
+          ? payload.riwayat_terbaru
+          : Array.isArray(payload.data?.riwayat_terbaru)
+            ? payload.data.riwayat_terbaru
+            : [];
+        if (nextSummary) setSummary(nextSummary);
+        setSantriList(listData);
+        setRiwayatGlobal(nextRiwayat);
       }
     } catch (err) {
       showError('Gagal Memuat Tabungan', err.response?.data?.message || err.message);
@@ -547,6 +559,7 @@ export default function TabunganSantriDesktopView() {
                     value={trxModal.santri_id}
                     onChange={(val) => setTrxModal(prev => ({ ...prev, santri_id: val }))}
                     placeholder="-- Cari & Pilih Nama Santri --"
+                    usePortal={true}
                   />
                   {selectedModalSantri && (
                     <div style={{ marginTop: '6px', fontSize: '0.74rem', background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#065f46', padding: '6px 10px', borderRadius: '8px', fontWeight: 700 }}>

@@ -116,10 +116,10 @@ const getOrCreateTabunganRow = async (santriId, connection = pool) => {
 export const getTabunganList = async (req, res) => {
   try {
     await ensureTabunganTables();
-    const { search = '', kelas_id, asrama_id, limit = 500, page = 1 } = req.query;
+    const { search = '', kelas_id, asrama_id, limit = 2000, page = 1 } = req.query;
 
     const pageNum = Math.max(1, parseInt(page) || 1);
-    const limitNum = Math.max(1, parseInt(limit) || 500);
+    const limitNum = Math.max(1, parseInt(limit) || 2000);
     const offset = (pageNum - 1) * limitNum;
 
     // Conditions
@@ -155,8 +155,19 @@ export const getTabunganList = async (req, res) => {
     const [santriRows] = await pool.query(
       `
       SELECT 
-        s.*,
+        s.id,
+        s.nis,
+        s.nisn,
+        s.nama_santri,
+        s.jk,
+        s.nama_kelas,
+        s.nama_sekolah,
+        s.nama_wali,
+        s.no_wa_wali,
         s.no_wa_wali as no_hp_wali,
+        s.asrama_id,
+        s.kamar_id,
+        s.status,
         a.nama_asrama,
         k.nama_kamar,
         COALESCE(t.saldo, 0.00) as saldo,
@@ -267,7 +278,13 @@ export const getSantriTabunganDetail = async (req, res) => {
     const [santriRows] = await pool.query(
       `
       SELECT 
-        s.*,
+        s.id,
+        s.nis,
+        s.nisn,
+        s.nama_santri,
+        s.jk,
+        s.nama_kelas,
+        s.nama_wali,
         s.no_wa_wali as no_hp_wali,
         a.nama_asrama,
         k.nama_kamar,

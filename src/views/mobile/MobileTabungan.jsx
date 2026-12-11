@@ -104,12 +104,21 @@ export default function MobileTabungan({ onBackToHome }) {
     setLoading(true);
     try {
       const res = await axios.get('/api/tabungan', {
-        params: { limit: 1000 }
+        params: { limit: 2000 }
       });
       if (res.data?.success) {
-        const listData = res.data.data?.data || [];
-        setSummary(res.data.data?.summary || {});
-        setRecentTrxList(res.data.data?.riwayat_terbaru || []);
+        const payload = res.data || {};
+        const listData = Array.isArray(payload.data)
+          ? payload.data
+          : Array.isArray(payload.data?.data)
+            ? payload.data.data
+            : [];
+        setSummary(payload.summary || payload.data?.summary || {});
+        setRecentTrxList(
+          Array.isArray(payload.riwayat_terbaru)
+            ? payload.riwayat_terbaru
+            : (payload.data?.riwayat_terbaru || [])
+        );
         if (listData.length > 0) {
           setSantriList(listData);
         } else {
