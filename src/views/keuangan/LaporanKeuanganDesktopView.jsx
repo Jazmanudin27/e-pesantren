@@ -980,26 +980,6 @@ export default function LaporanKeuanganDesktopView() {
       margin: 18px 22px;
       font-size: 11px;
     }
-    .toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 14px;
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      margin-bottom: 16px;
-    }
-    .toolbar button {
-      border: none;
-      border-radius: 6px;
-      padding: 7px 14px;
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .btn-print { background: #0b4c7c; color: #ffffff; }
-    .btn-close { background: #e2e8f0; color: #334155; margin-left: 6px; }
     .doc-title {
       font-size: 14px;
       font-weight: 800;
@@ -1049,51 +1029,17 @@ export default function LaporanKeuanganDesktopView() {
     .tr { text-align: right; }
     .bold { font-weight: 700; }
     .mono { font-family: Consolas, monospace; font-size: 10.5px; }
-    .ttd-wrap {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 40px;
-      margin-top: 30px;
-      text-align: center;
-      font-size: 11px;
-      page-break-inside: avoid;
-    }
-    .ttd-space { height: 58px; }
     @media print {
-      .toolbar { display: none !important; }
       body { margin: 8px 10px; }
       @page { size: landscape; margin: 10mm; }
     }
   </style>
 </head>
 <body>
-  <div class="toolbar">
-    <div style="font-weight:700;color:#0b4c7c;">Preview Cetak Resmi • Pondok Pesantren Nurul Wafa</div>
-    <div>
-      <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
-      <button class="btn-close" onclick="window.close()">Tutup</button>
-    </div>
-  </div>
-
   <div class="doc-title">${escapeHtml(reportTitle)} — PONDOK PESANTREN NURUL WAFA</div>
   <div class="doc-sub">PERIODE : ${escapeHtml(periodeStr)}${filterSubline ? ` &nbsp;|&nbsp; ${escapeHtml(filterSubline)}` : ''}</div>
 
   ${tableHtml}
-
-  <div class="ttd-wrap">
-    <div>
-      <div>Mengetahui,</div>
-      <div><strong>Pimpinan / Pengasuh Pesantren</strong></div>
-      <div class="ttd-space"></div>
-      <div>( ________________________________ )</div>
-    </div>
-    <div>
-      <div>Dicetak pada ${escapeHtml(formatDateId(new Date()))}</div>
-      <div><strong>Bendahara Pesantren</strong></div>
-      <div class="ttd-space"></div>
-      <div>( ________________________________ )</div>
-    </div>
-  </div>
 </body>
 </html>`;
 
