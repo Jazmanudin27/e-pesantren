@@ -1473,7 +1473,11 @@ export default function AdminLayout() {
                 >
                   <CreditCard
                     size={13}
-                    style={{ marginRight: "6px", color: "#10b981", flexShrink: 0 }}
+                    style={{
+                      marginRight: "6px",
+                      color: "#10b981",
+                      flexShrink: 0,
+                    }}
                   />
                   <span>Kasir SPP</span>
                 </button>
@@ -1484,7 +1488,11 @@ export default function AdminLayout() {
                 >
                   <FileCheck2
                     size={13}
-                    style={{ marginRight: "6px", color: "#34d399", flexShrink: 0 }}
+                    style={{
+                      marginRight: "6px",
+                      color: "#34d399",
+                      flexShrink: 0,
+                    }}
                   />
                   <span>Transfer Manual</span>
                   {renderNavBadge(notifCounts.transfer_pending, "#ef4444")}
@@ -1496,7 +1504,11 @@ export default function AdminLayout() {
                 >
                   <Scale
                     size={13}
-                    style={{ marginRight: "6px", color: "#0d9488", flexShrink: 0 }}
+                    style={{
+                      marginRight: "6px",
+                      color: "#0d9488",
+                      flexShrink: 0,
+                    }}
                   />
                   <span>Setoran Kas</span>
                   {renderNavBadge(notifCounts.setoran_pending, "#f59e0b")}
@@ -1508,7 +1520,11 @@ export default function AdminLayout() {
                 >
                   <HeartHandshake
                     size={13}
-                    style={{ marginRight: "6px", color: "#065f46", flexShrink: 0 }}
+                    style={{
+                      marginRight: "6px",
+                      color: "#065f46",
+                      flexShrink: 0,
+                    }}
                   />
                   <span>Tabungan</span>
                 </button>
@@ -1519,7 +1535,11 @@ export default function AdminLayout() {
                 >
                   <FileText
                     size={13}
-                    style={{ marginRight: "6px", color: "#f59e0b", flexShrink: 0 }}
+                    style={{
+                      marginRight: "6px",
+                      color: "#f59e0b",
+                      flexShrink: 0,
+                    }}
                   />
                   <span>Infak</span>
                 </button>
@@ -1530,7 +1550,11 @@ export default function AdminLayout() {
                 >
                   <BarChart3
                     size={13}
-                    style={{ marginRight: "6px", color: "#10b981", flexShrink: 0 }}
+                    style={{
+                      marginRight: "6px",
+                      color: "#10b981",
+                      flexShrink: 0,
+                    }}
                   />
                   <span>Laporan</span>
                 </button>

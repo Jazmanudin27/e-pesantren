@@ -25,9 +25,11 @@ import {
   AlertCircle,
   HelpCircle,
   Check,
-  ChevronLeft
+  ChevronLeft,
+  Edit3,
+  Trash2
 } from 'lucide-react';
-import { toastSuccess, showError } from '../../utils/alert.util';
+import { toastSuccess, showError, showConfirm } from '../../utils/alert.util';
 
 export default function PesanKomunikasiAdminView({ isModal = false, onClose = null }) {
   const [threads, setThreads] = useState([]);
@@ -42,6 +44,10 @@ export default function PesanKomunikasiAdminView({ isModal = false, onClose = nu
   const [searchThread, setSearchThread] = useState('');
   const [filterCategory, setFilterCategory] = useState('semua'); // 'semua' | 'unread' | 'keuangan' | 'izin'
   const [showInfoDrawer, setShowInfoDrawer] = useState(false);
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editingText, setEditingText] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingMsgId, setDeletingMsgId] = useState(null);
 
   const messagesEndRef = useRef(null);
 
@@ -113,6 +119,75 @@ export default function PesanKomunikasiAdminView({ isModal = false, onClose = nu
   const handleSelectThread = (thread) => {
     setActiveSantriId(thread.santri_id);
     setActiveThreadData(thread);
+    setEditingMsgId(null);
+    setEditingText('');
+  };
+
+  const handleStartEdit = (m) => {
+    setEditingMsgId(m.id);
+    setEditingText(m.isi_pesan || '');
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMsgId(null);
+    setEditingText('');
+  };
+
+  const handleSaveEdit = async (msgId) => {
+    const clean = editingText.trim();
+    if (!clean) {
+      showError('Kosong', 'Isi pesan tidak boleh kosong.');
+      return;
+    }
+    try {
+      setSavingEdit(true);
+      const res = await axios.put(`/api/pesan/admin/message/${msgId}`, {
+        isi_pesan: clean
+      });
+      if (res.data?.success) {
+        toastSuccess('Pesan diperbarui');
+        setEditingMsgId(null);
+        setEditingText('');
+        await fetchMessagesForSantri(activeSantriId, true);
+        fetchThreads(true);
+      } else {
+        showError('Gagal Edit', res.data?.message || 'Gagal memperbarui pesan.');
+      }
+    } catch (err) {
+      showError('Gagal Edit', err.response?.data?.message || err.message);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteMessage = async (m) => {
+    const ok = await showConfirm(
+      'Hapus Pesan?',
+      'Pesan ini akan dihapus permanen dari riwayat chat.',
+      'Ya, Hapus',
+      'Batal'
+    );
+    if (!ok) return;
+
+    try {
+      setDeletingMsgId(m.id);
+      const res = await axios.delete(`/api/pesan/admin/message/${m.id}`);
+      if (res.data?.success) {
+        toastSuccess('Pesan dihapus');
+        if (editingMsgId === m.id) {
+          setEditingMsgId(null);
+          setEditingText('');
+        }
+        await fetchMessagesForSantri(activeSantriId, true);
+        fetchThreads(true);
+      } else {
+        showError('Gagal Hapus', res.data?.message || 'Gagal menghapus pesan.');
+      }
+    } catch (err) {
+      showError('Gagal Hapus', err.response?.data?.message || err.message);
+    } finally {
+      setDeletingMsgId(null);
+    }
   };
 
   const handleSendReply = async (e) => {
@@ -799,27 +874,135 @@ export default function PesanKomunikasiAdminView({ isModal = false, onClose = nu
                             </div>
 
                             {/* Isi Pesan */}
-                            <div style={{
-                              fontSize: '0.82rem',
-                              lineHeight: 1.5,
-                              whiteSpace: 'pre-wrap',
-                              color: isAdmin ? '#f0fdf4' : '#1e293b'
-                            }}>
-                              {m.isi_pesan}
-                            </div>
+                            {editingMsgId === m.id ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px', minWidth: '240px' }}>
+                                <textarea
+                                  rows={3}
+                                  value={editingText}
+                                  onChange={(e) => setEditingText(e.target.value)}
+                                  disabled={savingEdit}
+                                  style={{
+                                    width: '100%',
+                                    padding: '7px 9px',
+                                    borderRadius: '8px',
+                                    border: '1px solid rgba(255,255,255,0.35)',
+                                    background: 'rgba(255,255,255,0.95)',
+                                    color: '#0f172a',
+                                    fontSize: '0.8rem',
+                                    lineHeight: 1.45,
+                                    resize: 'vertical',
+                                    outline: 'none',
+                                    boxSizing: 'border-box',
+                                    fontFamily: 'inherit'
+                                  }}
+                                />
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                                  <button
+                                    type="button"
+                                    onClick={handleCancelEdit}
+                                    disabled={savingEdit}
+                                    style={{
+                                      padding: '4px 10px',
+                                      borderRadius: '6px',
+                                      border: '1px solid rgba(255,255,255,0.35)',
+                                      background: 'rgba(0,0,0,0.2)',
+                                      color: '#ffffff',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 700,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    Batal
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveEdit(m.id)}
+                                    disabled={savingEdit || !editingText.trim()}
+                                    style={{
+                                      padding: '4px 10px',
+                                      borderRadius: '6px',
+                                      border: 'none',
+                                      background: '#10b981',
+                                      color: '#ffffff',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 800,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    {savingEdit ? 'Menyimpan...' : 'Simpan'}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div style={{
+                                fontSize: '0.82rem',
+                                lineHeight: 1.5,
+                                whiteSpace: 'pre-wrap',
+                                color: isAdmin ? '#f0fdf4' : '#1e293b'
+                              }}>
+                                {m.isi_pesan}
+                              </div>
+                            )}
 
-                            {/* Waktu Pesan & Checkmark */}
+                            {/* Aksi Admin + Waktu Pesan & Checkmark */}
                             <div style={{
                               display: 'flex',
                               alignItems: 'center',
-                              justifyContent: 'flex-end',
-                              gap: '4px',
+                              justifyContent: 'space-between',
+                              gap: '12px',
                               marginTop: '6px',
                               fontSize: '0.62rem',
-                              color: isAdmin ? 'rgba(255,255,255,0.7)' : '#94a3b8'
+                              color: isAdmin ? 'rgba(255,255,255,0.75)' : '#94a3b8'
                             }}>
-                              <span>{formatTime(m.created_at)}</span>
-                              {isAdmin && <CheckCheck size={13} color="#6ee7b7" />}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                {isAdmin && editingMsgId !== m.id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEdit(m)}
+                                    title="Edit Pesan Admin"
+                                    style={{
+                                      background: 'rgba(255,255,255,0.14)',
+                                      border: 'none',
+                                      color: '#d1fae5',
+                                      padding: '2px 6px',
+                                      borderRadius: '5px',
+                                      fontSize: '0.6rem',
+                                      fontWeight: 700,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '3px',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    <Edit3 size={10} /> Edit
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={deletingMsgId === m.id}
+                                  onClick={() => handleDeleteMessage(m)}
+                                  title="Hapus Pesan"
+                                  style={{
+                                    background: isAdmin ? 'rgba(239,68,68,0.22)' : '#fef2f2',
+                                    border: isAdmin ? 'none' : '1px solid #fecaca',
+                                    color: isAdmin ? '#fecaca' : '#dc2626',
+                                    padding: '2px 6px',
+                                    borderRadius: '5px',
+                                    fontSize: '0.6rem',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '3px',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  <Trash2 size={10} /> Hapus
+                                </button>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <span>{formatTime(m.created_at)}</span>
+                                {isAdmin && <CheckCheck size={13} color="#6ee7b7" />}
+                              </div>
                             </div>
                           </div>
                         </div>

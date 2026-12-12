@@ -272,3 +272,65 @@ export const sendReplyFromAdmin = async (req, res) => {
   }
 };
 
+/**
+ * PUT /api/pesan/admin/message/:id
+ * Admin mengedit isi pesan balasan admin
+ */
+export const updateAdminMessage = async (req, res) => {
+  try {
+    await ensurePesanTable();
+    const { id } = req.params;
+    const { isi_pesan } = req.body;
+
+    if (!id || !isi_pesan || !String(isi_pesan).trim()) {
+      return sendError(res, 'Isi pesan wajib diisi', 400);
+    }
+
+    const [rows] = await pool.query(
+      `SELECT id, pengirim_role FROM pesantren_pesan_komunikasi WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    if (!rows || rows.length === 0) {
+      return sendError(res, 'Pesan tidak ditemukan', 404);
+    }
+    if (rows[0].pengirim_role !== 'admin') {
+      return sendError(res, 'Hanya pesan admin yang dapat diedit', 403);
+    }
+
+    await pool.query(
+      `UPDATE pesantren_pesan_komunikasi SET isi_pesan = ? WHERE id = ?`,
+      [String(isi_pesan).trim(), id]
+    );
+
+    return sendSuccess(res, 'Pesan berhasil diperbarui');
+  } catch (err) {
+    return sendError(res, err.message, 500);
+  }
+};
+
+/**
+ * DELETE /api/pesan/admin/message/:id
+ * Admin menghapus pesan dari riwayat chat
+ */
+export const deleteAdminMessage = async (req, res) => {
+  try {
+    await ensurePesanTable();
+    const { id } = req.params;
+    if (!id) {
+      return sendError(res, 'id pesan wajib disertakan', 400);
+    }
+
+    const [result] = await pool.query(
+      `DELETE FROM pesantren_pesan_komunikasi WHERE id = ?`,
+      [id]
+    );
+    if (!result.affectedRows) {
+      return sendError(res, 'Pesan tidak ditemukan', 404);
+    }
+
+    return sendSuccess(res, 'Pesan berhasil dihapus');
+  } catch (err) {
+    return sendError(res, err.message, 500);
+  }
+};
+
