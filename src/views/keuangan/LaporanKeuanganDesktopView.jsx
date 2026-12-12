@@ -924,69 +924,114 @@ export default function LaporanKeuanganDesktopView() {
     return buildReportTableHtml(selectedKategori, reportData, { dari, sampai, sekolah, asrama, metode });
   }, [showInlinePreview, reportData, selectedKategori, dari, sampai, sekolah, asrama, metode]);
 
+  const compactLabelStyle = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+    fontSize: '0.67rem',
+    fontWeight: 700,
+    color: '#475569',
+    marginBottom: '3px'
+  };
+
+  const compactInputStyle = {
+    width: '100%',
+    height: '31px',
+    padding: '0 9px',
+    borderRadius: '7px',
+    border: '1px solid #cbd5e1',
+    fontSize: '0.74rem',
+    fontWeight: 600,
+    background: '#f8fafc',
+    color: '#0f172a',
+    outline: 'none',
+    boxSizing: 'border-box'
+  };
+
   return (
-    <div>
-      {/* 1. HEADER STRIP STANDAR */}
-      <div className="page-title-strip">
-        <div className="page-title-left">
-          <BarChart3 size={22} className="page-title-icon" style={{ color: '#0b4c7c' }} />
+    <div style={{ padding: '2px 0' }}>
+      {/* 1. COMPACT TOP HEADER */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{
+            width: '28px',
+            height: '28px',
+            borderRadius: '8px',
+            background: '#e0f2fe',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            <BarChart3 size={15} color="#0b4c7c" />
+          </div>
           <div>
-            <h2>Laporan Keuangan</h2>
-            <p>
-              Filter dan cetak dokumen resmi rekap pembayaran, kas besar, piutang santri, setoran fisik, tabungan &amp; infak
+            <h2 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+              Laporan Keuangan
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.68rem', color: '#64748b', lineHeight: 1.25 }}>
+              Filter, preview &amp; cetak rekap resmi keuangan pesantren
             </p>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-outline" onClick={handlePreviewInline} disabled={loading}>
-            <RotateCw size={13} className={loading ? 'animate-spin' : ''} /> Muat Data
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handleOpenCetak}
-            disabled={loading}
-            style={{ background: '#0b4c7c', borderColor: '#0b4c7c' }}
-          >
-            <Printer size={14} /> Cetak Laporan
-          </button>
-        </div>
+
+        <button
+          type="button"
+          onClick={handlePreviewInline}
+          disabled={loading}
+          style={{
+            height: '28px',
+            padding: '0 10px',
+            borderRadius: '7px',
+            fontSize: '0.71rem',
+            fontWeight: 700,
+            border: '1px solid #cbd5e1',
+            background: '#ffffff',
+            color: '#334155',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            cursor: 'pointer'
+          }}
+        >
+          <RotateCw size={12} className={loading ? 'animate-spin' : ''} /> Muat Data
+        </button>
       </div>
 
-      {/* 2. LAYOUT 2 KOLOM ALA CONTOH: KATEGORI KIRI + PANEL FILTER KANAN */}
+      {/* 2. COMPACT 2-COLUMN LAYOUT */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(250px, 290px) minmax(0, 1fr)',
-          gap: '18px',
+          gridTemplateColumns: '205px minmax(0, 1fr)',
+          gap: '10px',
           alignItems: 'start'
         }}
       >
-        {/* KOLOM KIRI: KATEGORI LAPORAN */}
+        {/* KOLOM KIRI: KATEGORI COMPACT */}
         <div
           style={{
             background: '#ffffff',
-            borderRadius: '16px',
-            border: '1px solid #cbd5e1',
-            padding: '14px',
-            boxShadow: '0 4px 16px rgba(15, 23, 42, 0.05)'
+            borderRadius: '11px',
+            border: '1px solid #e2e8f0',
+            padding: '8px',
+            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)'
           }}
         >
           <div
             style={{
-              fontSize: '0.68rem',
-              fontWeight: 900,
-              color: '#64748b',
-              letterSpacing: '0.07em',
+              fontSize: '0.62rem',
+              fontWeight: 800,
+              color: '#94a3b8',
+              letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              marginBottom: '10px',
-              paddingLeft: '4px'
+              marginBottom: '5px',
+              padding: '0 4px'
             }}
           >
-            KATEGORI LAPORAN
+            KATEGORI
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             {KATEGORI_LAPORAN.map((item) => {
               const IconComp = item.icon;
               const isActive = selectedKategori === item.key;
@@ -1003,24 +1048,23 @@ export default function LaporanKeuanganDesktopView() {
                     width: '100%',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '10px',
-                    padding: '10px 11px',
-                    borderRadius: '12px',
-                    border: isActive ? '1.5px solid #0b4c7c' : '1px solid #e2e8f0',
-                    background: isActive ? 'linear-gradient(135deg, #1d4ed8 0%, #0b4c7c 100%)' : '#f8fafc',
-                    color: isActive ? '#ffffff' : '#0f172a',
+                    gap: '7px',
+                    padding: '6px 8px',
+                    borderRadius: '7px',
+                    border: 'none',
+                    background: isActive ? '#0b4c7c' : 'transparent',
+                    color: isActive ? '#ffffff' : '#334155',
                     cursor: 'pointer',
                     textAlign: 'left',
-                    transition: 'all 0.15s ease',
-                    boxShadow: isActive ? '0 6px 14px rgba(11, 76, 124, 0.25)' : 'none'
+                    transition: 'all 0.12s ease'
                   }}
                 >
                   <div
                     style={{
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: '9px',
-                      background: isActive ? 'rgba(255,255,255,0.2)' : item.bg,
+                      width: '22px',
+                      height: '22px',
+                      borderRadius: '6px',
+                      background: isActive ? 'rgba(255,255,255,0.18)' : item.bg,
                       color: isActive ? '#ffffff' : item.color,
                       display: 'flex',
                       alignItems: 'center',
@@ -1028,53 +1072,50 @@ export default function LaporanKeuanganDesktopView() {
                       flexShrink: 0
                     }}
                   >
-                    <IconComp size={17} />
+                    <IconComp size={13} />
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 800, lineHeight: 1.2 }}>{item.title}</div>
-                    <div
-                      style={{
-                        fontSize: '0.66rem',
-                        color: isActive ? '#dbeafe' : '#64748b',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        marginTop: '2px'
-                      }}
-                    >
-                      {item.desc}
-                    </div>
-                  </div>
-                  {isActive && <ChevronRight size={15} color="#ffffff" style={{ flexShrink: 0 }} />}
+                  <span style={{ fontSize: '0.73rem', fontWeight: 700, flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {item.title}
+                  </span>
+                  {isActive && <ChevronRight size={13} color="#ffffff" style={{ flexShrink: 0 }} />}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* KOLOM KANAN: PANEL FILTER DOKUMEN */}
+        {/* KOLOM KANAN: PANEL FILTER COMPACT */}
         <div
           style={{
             background: '#ffffff',
-            borderRadius: '16px',
-            border: '1px solid #cbd5e1',
-            padding: '20px 22px',
-            boxShadow: '0 4px 16px rgba(15, 23, 42, 0.05)'
+            borderRadius: '11px',
+            border: '1px solid #e2e8f0',
+            padding: '12px 14px',
+            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)'
           }}
         >
           {/* Header Panel Filter */}
-          <div style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{
+            borderBottom: '1px solid #f1f5f9',
+            paddingBottom: '8px',
+            marginBottom: '10px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px'
+          }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
-                LAPORAN {activeKategoriObj.title.toUpperCase()}
+              <h3 style={{ margin: 0, fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>
+                {activeKategoriObj.title}
               </h3>
-              <p style={{ margin: '3px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-                {activeKategoriObj.desc} — data diambil langsung secara realtime dari database pesantren.
+              <p style={{ margin: '1px 0 0', fontSize: '0.68rem', color: '#64748b' }}>
+                {activeKategoriObj.desc}
               </p>
             </div>
 
             {/* Preset Periode Cepat */}
-            <div style={{ display: 'inline-flex', gap: '4px', background: '#f1f5f9', padding: '4px', borderRadius: '9px' }}>
+            <div style={{ display: 'inline-flex', gap: '2px', background: '#f1f5f9', padding: '3px', borderRadius: '7px' }}>
               {[
                 { key: 'hari_ini', label: 'Hari Ini' },
                 { key: 'bulan_ini', label: 'Bulan Ini' },
@@ -1087,13 +1128,13 @@ export default function LaporanKeuanganDesktopView() {
                   type="button"
                   onClick={() => handleSelectPreset(p.key)}
                   style={{
-                    padding: '5px 9px',
-                    borderRadius: '6px',
+                    padding: '3px 8px',
+                    borderRadius: '5px',
                     border: 'none',
                     background: preset === p.key ? '#0b4c7c' : 'transparent',
                     color: preset === p.key ? '#ffffff' : '#475569',
-                    fontSize: '0.71rem',
-                    fontWeight: 800,
+                    fontSize: '0.67rem',
+                    fontWeight: 700,
                     cursor: 'pointer'
                   }}
                 >
@@ -1103,35 +1144,36 @@ export default function LaporanKeuanganDesktopView() {
             </div>
           </div>
 
-          {/* Form Fields Bertingkat */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Grid Filter Multi-Kolom Compact */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px 10px' }}>
             {showDimSekolah && (
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>
-                  <School size={14} color="#0b4c7c" /> Jenjang Sekolah
+                <label style={compactLabelStyle}>
+                  <School size={12} color="#0b4c7c" /> Jenjang Sekolah
                 </label>
                 <select
                   value={sekolah}
                   onChange={(e) => setSekolah(e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600, background: '#f8fafc', color: '#0f172a' }}
+                  style={compactInputStyle}
                 >
-                  <option value="Semua">Semua Sekolah (SMP, SMA, SMK)</option>
+                  <option value="Semua">Semua Sekolah</option>
                   <option value="SMP">SMP Nurul Wafa</option>
                   <option value="SMA">SMA Nurul Wafa</option>
                   <option value="SMK">SMK Nurul Wafa</option>
+                  <option value="Kuliah">Kuliah</option>
                 </select>
               </div>
             )}
 
             {showDimAsrama && (
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>
-                  <Building2 size={14} color="#0b4c7c" /> Asrama / Komplek
+                <label style={compactLabelStyle}>
+                  <Building2 size={12} color="#0b4c7c" /> Asrama / Komplek
                 </label>
                 <select
                   value={asrama}
                   onChange={(e) => setAsrama(e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600, background: '#f8fafc', color: '#0f172a' }}
+                  style={compactInputStyle}
                 >
                   <option value="Semua">Semua Asrama</option>
                   {asramaList.map((a) => (
@@ -1143,26 +1185,121 @@ export default function LaporanKeuanganDesktopView() {
               </div>
             )}
 
-            {showDimSantri && (
+            {showMetodeFilter && (
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>
-                  <Users size={14} color="#0b4c7c" /> Santri
+                <label style={compactLabelStyle}>
+                  <Filter size={12} color="#0b4c7c" /> Metode Pembayaran
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '8px' }}>
+                <select
+                  value={metode}
+                  onChange={(e) => setMetode(e.target.value)}
+                  style={compactInputStyle}
+                >
+                  <option value="Semua">Semua Metode</option>
+                  <option value="Tunai">Kas Tunai Saja</option>
+                  <option value="Transfer">Transfer Bank Saja</option>
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label style={compactLabelStyle}>
+                <CheckCircle2 size={12} color="#0b4c7c" />
+                {showStatusFilter ? 'Status Transaksi' : 'Format Laporan'}
+              </label>
+              {showStatusFilter ? (
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  style={compactInputStyle}
+                >
+                  {selectedKategori === 'setoran' ? (
+                    <>
+                      <option value="Semua">Semua Status</option>
+                      <option value="Disetujui">Disetujui Owner</option>
+                      <option value="Menunggu Approval">Menunggu Approval</option>
+                      <option value="Ditolak">Ditolak Owner</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="Berhasil">Berhasil / Sah Saja</option>
+                      <option value="Semua">Semua Status</option>
+                      <option value="Pending">Pending / Menunggu Verifikasi</option>
+                      <option value="Ditolak">Ditolak</option>
+                    </>
+                  )}
+                </select>
+              ) : (
+                <select
+                  value={formatLap}
+                  onChange={(e) => setFormatLap(e.target.value)}
+                  style={compactInputStyle}
+                >
+                  {selectedKategori === 'rekap_santri' ? (
+                    <>
+                      <option value="standar">Santri dengan Pembayaran</option>
+                      <option value="semua_santri">Semua Santri (Termasuk Rp 0)</option>
+                    </>
+                  ) : (
+                    <option value="standar">Standar (Tabel Lengkap)</option>
+                  )}
+                </select>
+              )}
+            </div>
+
+            {selectedKategori !== 'piutang' && (
+              <>
+                <div>
+                  <label style={compactLabelStyle}>
+                    <Calendar size={12} color="#0b4c7c" /> Dari Tanggal <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={dari}
+                    onChange={(e) => {
+                      setPreset('custom');
+                      setDari(e.target.value);
+                    }}
+                    style={compactInputStyle}
+                  />
+                </div>
+                <div>
+                  <label style={compactLabelStyle}>
+                    <Calendar size={12} color="#0b4c7c" /> Sampai Tanggal <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={sampai}
+                    onChange={(e) => {
+                      setPreset('custom');
+                      setSampai(e.target.value);
+                    }}
+                    style={compactInputStyle}
+                  />
+                </div>
+              </>
+            )}
+
+            {showDimSantri && (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={compactLabelStyle}>
+                  <Users size={12} color="#0b4c7c" /> Filter Santri
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.8fr', gap: '8px' }}>
                   <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <Search size={13} color="#94a3b8" style={{ position: 'absolute', left: '10px' }} />
+                    <Search size={12} color="#94a3b8" style={{ position: 'absolute', left: '9px' }} />
                     <input
                       type="text"
                       placeholder="Ketik nama / NIS santri..."
                       value={santriFilterText}
                       onChange={(e) => setSantriFilterText(e.target.value)}
-                      style={{ width: '100%', padding: '9px 10px 9px 30px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.8rem', background: '#ffffff', boxSizing: 'border-box' }}
+                      style={{ ...compactInputStyle, paddingLeft: '27px', background: '#ffffff' }}
                     />
                   </div>
                   <select
                     value={santriId}
                     onChange={(e) => setSantriId(e.target.value)}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600, background: '#f8fafc', color: '#0f172a' }}
+                    style={compactInputStyle}
                   >
                     <option value="">Semua Santri ({santriList.length} Santri)</option>
                     {filteredSantriOptions.map((s) => (
@@ -1174,231 +1311,165 @@ export default function LaporanKeuanganDesktopView() {
                 </div>
               </div>
             )}
+          </div>
 
-            {/* 2 Kolom: Metode & Format/Status */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              {showMetodeFilter && (
-                <div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>
-                    <Filter size={14} color="#0b4c7c" /> Metode Pembayaran
-                  </label>
-                  <select
-                    value={metode}
-                    onChange={(e) => setMetode(e.target.value)}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600, background: '#f8fafc', color: '#0f172a' }}
-                  >
-                    <option value="Semua">Semua Metode (Tunai &amp; Transfer)</option>
-                    <option value="Tunai">Kas Tunai Saja</option>
-                    <option value="Transfer">Transfer Bank Saja</option>
-                  </select>
-                </div>
-              )}
+          {/* Action Buttons Footer Compact */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: '6px',
+            flexWrap: 'wrap',
+            marginTop: '10px',
+            paddingTop: '10px',
+            borderTop: '1px solid #f1f5f9'
+          }}>
+            <button
+              type="button"
+              onClick={handlePreviewInline}
+              disabled={loading}
+              style={{
+                height: '31px',
+                padding: '0 12px',
+                borderRadius: '7px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#0f172a',
+                fontSize: '0.73rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              <Eye size={13} color="#0b4c7c" />
+              Preview
+            </button>
 
-              <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>
-                  <CheckCircle2 size={14} color="#0b4c7c" />
-                  {showStatusFilter ? 'Status Transaksi / Approval' : 'Format Laporan'}
-                </label>
-                {showStatusFilter ? (
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600, background: '#f8fafc', color: '#0f172a' }}
-                  >
-                    {selectedKategori === 'setoran' ? (
-                      <>
-                        <option value="Semua">Semua Status</option>
-                        <option value="Disetujui">Disetujui Owner</option>
-                        <option value="Menunggu Approval">Menunggu Approval</option>
-                        <option value="Ditolak">Ditolak Owner</option>
-                      </>
-                    ) : (
-                      <>
-                        <option value="Berhasil">Berhasil / Sah Saja</option>
-                        <option value="Semua">Semua Status</option>
-                        <option value="Pending">Pending / Menunggu Verifikasi</option>
-                        <option value="Ditolak">Ditolak</option>
-                      </>
-                    )}
-                  </select>
-                ) : (
-                  <select
-                    value={formatLap}
-                    onChange={(e) => setFormatLap(e.target.value)}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600, background: '#f8fafc', color: '#0f172a' }}
-                  >
-                    {selectedKategori === 'rekap_santri' ? (
-                      <>
-                        <option value="standar">Santri dengan Pembayaran Periode Ini</option>
-                        <option value="semua_santri">Semua Santri (Termasuk Rp 0)</option>
-                      </>
-                    ) : (
-                      <option value="standar">Standar (Tabel Lengkap)</option>
-                    )}
-                  </select>
-                )}
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={loading}
+              style={{
+                height: '31px',
+                padding: '0 12px',
+                borderRadius: '7px',
+                border: 'none',
+                background: '#059669',
+                color: '#ffffff',
+                fontSize: '0.73rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              <Download size={13} />
+              Export Excel
+            </button>
 
-            {/* 2 Kolom: Dari Tanggal & Sampai Tanggal */}
-            {selectedKategori !== 'piutang' && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>
-                    <Calendar size={14} color="#0b4c7c" /> Dari Tanggal <span style={{ color: '#ef4444' }}>*</span>
-                  </label>
-                  <input
-                    type="date"
-                    value={dari}
-                    onChange={(e) => {
-                      setPreset('custom');
-                      setDari(e.target.value);
-                    }}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600, background: '#f8fafc', boxSizing: 'border-box' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>
-                    <Calendar size={14} color="#0b4c7c" /> Sampai Tanggal <span style={{ color: '#ef4444' }}>*</span>
-                  </label>
-                  <input
-                    type="date"
-                    value={sampai}
-                    onChange={(e) => {
-                      setPreset('custom');
-                      setSampai(e.target.value);
-                    }}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600, background: '#f8fafc', boxSizing: 'border-box' }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Action Buttons Footer */}
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid #e2e8f0', marginTop: '4px' }}>
-              <button
-                type="button"
-                onClick={handleOpenCetak}
-                disabled={loading}
-                style={{
-                  flex: '1 1 200px',
-                  padding: '11px 18px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #1d4ed8 0%, #0b4c7c 100%)',
-                  color: '#ffffff',
-                  fontSize: '0.84rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 6px 14px rgba(11, 76, 124, 0.25)'
-                }}
-              >
-                <Printer size={16} />
-                {loading ? 'Memproses Laporan...' : 'Cetak / Buka Hasil Laporan'}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                disabled={loading}
-                style={{
-                  padding: '11px 16px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: '#059669',
-                  color: '#ffffff',
-                  fontSize: '0.82rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px'
-                }}
-              >
-                <Download size={15} />
-                Export Excel (.xls)
-              </button>
-
-              <button
-                type="button"
-                onClick={handlePreviewInline}
-                disabled={loading}
-                style={{
-                  padding: '11px 16px',
-                  borderRadius: '10px',
-                  border: '1.5px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#0f172a',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px'
-                }}
-              >
-                <Eye size={15} color="#0b4c7c" />
-                Lihat Preview di Halaman
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleOpenCetak}
+              disabled={loading}
+              style={{
+                height: '31px',
+                padding: '0 14px',
+                borderRadius: '7px',
+                border: 'none',
+                background: '#0b4c7c',
+                color: '#ffffff',
+                fontSize: '0.73rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              <Printer size={13} />
+              {loading ? 'Memproses...' : 'Cetak Laporan'}
+            </button>
           </div>
         </div>
       </div>
 
-      {/* 3. INLINE PREVIEW HASIL LAPORAN (FORMAT CETAK RESMI #0b4c7c) */}
+      {/* 3. INLINE PREVIEW HASIL LAPORAN COMPACT */}
       {previewRendered && (
         <div
           style={{
-            marginTop: '18px',
+            marginTop: '10px',
             background: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #cbd5e1',
-            padding: '18px 20px',
-            boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)'
+            borderRadius: '11px',
+            border: '1px solid #e2e8f0',
+            padding: '12px 14px',
+            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)'
           }}
         >
           <style>{`
-            .rpt-inline-wrap .rpt-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
-            .rpt-inline-wrap .rpt-table th { background: #0b4c7c; color: #ffffff; font-weight: 700; text-transform: uppercase; text-align: center; padding: 7px 8px; border: 1px solid #1e3a5f; font-size: 0.7rem; }
-            .rpt-inline-wrap .rpt-table td { border: 1px solid #475569; padding: 5px 8px; color: #0f172a; vertical-align: middle; }
+            .rpt-inline-wrap .rpt-table { width: 100%; border-collapse: collapse; font-size: 0.71rem; }
+            .rpt-inline-wrap .rpt-table th { background: #0b4c7c; color: #ffffff; font-weight: 700; text-transform: uppercase; text-align: center; padding: 5px 6px; border: 1px solid #1e3a5f; font-size: 0.67rem; }
+            .rpt-inline-wrap .rpt-table td { border: 1px solid #cbd5e1; padding: 4px 6px; color: #0f172a; vertical-align: middle; }
             .rpt-inline-wrap .rpt-table tbody tr:nth-child(even) { background: #f8fafc; }
-            .rpt-inline-wrap .rpt-table tfoot .total-row td { background: #e2e8f0; font-weight: 800; border-top: 2px solid #0f172a; padding: 7px 8px; }
+            .rpt-inline-wrap .rpt-table tfoot .total-row td { background: #e2e8f0; font-weight: 800; border-top: 2px solid #0f172a; padding: 5px 6px; }
             .rpt-inline-wrap .tc { text-align: center; }
             .rpt-inline-wrap .tr { text-align: right; }
             .rpt-inline-wrap .bold { font-weight: 700; }
-            .rpt-inline-wrap .mono { font-family: Consolas, monospace; font-size: 0.72rem; }
+            .rpt-inline-wrap .mono { font-family: Consolas, monospace; font-size: 0.69rem; }
           `}</style>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
             <div>
-              <div style={{ fontSize: '0.92rem', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase' }}>
                 {previewRendered.reportTitle}
               </div>
-              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748b', marginTop: '1px' }}>
                 PERIODE : {previewRendered.periodeStr}
                 {previewRendered.filterSubline ? `  •  ${previewRendered.filterSubline}` : ''}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '6px' }}>
               <button
                 type="button"
-                className="btn btn-primary"
                 onClick={() => openPrintWindow(reportData)}
-                style={{ background: '#0b4c7c', borderColor: '#0b4c7c' }}
+                style={{
+                  height: '28px',
+                  padding: '0 10px',
+                  borderRadius: '7px',
+                  border: 'none',
+                  background: '#0b4c7c',
+                  color: '#ffffff',
+                  fontSize: '0.71rem',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  cursor: 'pointer'
+                }}
               >
-                <Printer size={14} /> Cetak / Simpan PDF
+                <Printer size={12} /> Cetak / Simpan PDF
               </button>
               <button
                 type="button"
-                className="btn btn-outline"
                 onClick={handleExportExcel}
-                style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5', fontWeight: 700 }}
+                style={{
+                  height: '28px',
+                  padding: '0 10px',
+                  borderRadius: '7px',
+                  border: '1px solid #a7f3d0',
+                  background: '#ecfdf5',
+                  color: '#047857',
+                  fontSize: '0.71rem',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  cursor: 'pointer'
+                }}
               >
-                <Download size={14} /> Excel
+                <Download size={12} /> Excel
               </button>
             </div>
           </div>
