@@ -43,7 +43,8 @@ export default function MaintenanceRoleView() {
     description: '',
     is_maintenance: false,
     message: '',
-    estimated_time: ''
+    estimated_time: '',
+    allowed_santri_ids: ''
   });
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
 
@@ -87,7 +88,8 @@ export default function MaintenanceRoleView() {
         role_key: item.role_key,
         is_maintenance: nextState,
         message: item.message,
-        estimated_time: item.estimated_time
+        estimated_time: item.estimated_time,
+        allowed_santri_ids: item.allowed_santri_ids
       });
 
       if (res.data?.success) {
@@ -113,7 +115,8 @@ export default function MaintenanceRoleView() {
       description: item.description || '',
       is_maintenance: Boolean(item.is_maintenance),
       message: item.message || '',
-      estimated_time: item.estimated_time || ''
+      estimated_time: item.estimated_time || '',
+      allowed_santri_ids: item.allowed_santri_ids || ''
     });
     setIsEditModalOpen(true);
   };
@@ -126,7 +129,8 @@ export default function MaintenanceRoleView() {
         role_key: editFormData.role_key,
         is_maintenance: editFormData.is_maintenance,
         message: editFormData.message,
-        estimated_time: editFormData.estimated_time
+        estimated_time: editFormData.estimated_time,
+        allowed_santri_ids: editFormData.role_key === 'wali' ? editFormData.allowed_santri_ids : undefined
       });
 
       if (res.data?.success) {
@@ -135,7 +139,8 @@ export default function MaintenanceRoleView() {
           ...s,
           is_maintenance: editFormData.is_maintenance,
           message: editFormData.message,
-          estimated_time: editFormData.estimated_time
+          estimated_time: editFormData.estimated_time,
+          allowed_santri_ids: res.data?.data?.allowed_santri_ids ?? editFormData.allowed_santri_ids
         } : s));
         setIsEditModalOpen(false);
       } else {
@@ -853,6 +858,36 @@ export default function MaintenanceRoleView() {
                     ))}
                   </div>
                 </div>
+
+                {editFormData.role_key === 'wali' && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#1e293b', marginBottom: '6px' }}>
+                      Santri ID Dikecualikan / Whitelist Uji Coba (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editFormData.allowed_santri_ids}
+                      onChange={(e) => setEditFormData({ ...editFormData, allowed_santri_ids: e.target.value })}
+                      placeholder="Contoh: 258 (pisahkan koma jika lebih dari satu)"
+                      style={{
+                        width: '100%',
+                        padding: '10px 14px',
+                        borderRadius: '12px',
+                        border: '1.5px solid #cbd5e1',
+                        fontSize: '0.82rem',
+                        color: '#0f172a',
+                        background: '#ffffff',
+                        outline: 'none',
+                        boxSizing: 'border-box'
+                      }}
+                      onFocus={(e) => e.target.style.borderColor = '#0284c7'}
+                      onBlur={(e) => e.target.style.borderColor = '#cbd5e1'}
+                    />
+                    <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '4px' }}>
+                      Santri dengan ID di sini tetap bisa login &amp; akses Portal Wali meski Mode Maintenance aktif. Kosongkan untuk blokir semua wali.
+                    </div>
+                  </div>
+                )}
 
                 {/* Live Preview Box */}
                 <div

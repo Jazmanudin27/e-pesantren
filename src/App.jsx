@@ -210,7 +210,23 @@ export default function App() {
           />
         )
       ) : mode === 'wali' ? (
-        maintenanceStatus?.wali?.is_maintenance ? (
+        (() => {
+          let currentWaliSantriId = 0;
+          try {
+            const sess = JSON.parse(
+              localStorage.getItem('mobile_session') ||
+                localStorage.getItem('desktop_session') ||
+                sessionStorage.getItem('desktop_session') ||
+                '{}'
+            );
+            currentWaliSantriId = Number(sess.santri_id || sess.id || 0);
+          } catch (e) {}
+          const allowedIds = Array.isArray(maintenanceStatus?.wali?.allowed_santri_id_list)
+            ? maintenanceStatus.wali.allowed_santri_id_list.map(Number)
+            : [];
+          const isWaliAllowedDuringMaintenance = currentWaliSantriId > 0 && allowedIds.includes(currentWaliSantriId);
+          return maintenanceStatus?.wali?.is_maintenance && !isWaliAllowedDuringMaintenance;
+        })() ? (
           <MaintenanceScreen 
             roleKey="wali"
             roleName="Orang Tua / Wali Santri"

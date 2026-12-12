@@ -234,8 +234,16 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
       // Cek status maintenance role wali
       try {
         const maintRes = await axios.get("/api/maintenance/status");
-        if (maintRes.data?.data?.wali?.is_maintenance) {
-          setMaintenanceInfo(maintRes.data.data.wali);
+        const waliMaint = maintRes.data?.data?.wali;
+        const allowedIds = Array.isArray(waliMaint?.allowed_santri_id_list)
+          ? waliMaint.allowed_santri_id_list.map(Number)
+          : [];
+        const currentSid = Number(
+          targetId || selectedSantriId || sessionData?.santri_id || sessionData?.id || 0,
+        );
+        const isWhitelisted = currentSid > 0 && allowedIds.includes(currentSid);
+        if (waliMaint?.is_maintenance && !isWhitelisted) {
+          setMaintenanceInfo(waliMaint);
           if (!silent) setLoading(false);
           return;
         } else {

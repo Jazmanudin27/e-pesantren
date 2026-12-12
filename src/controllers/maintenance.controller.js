@@ -1,6 +1,16 @@
 import pool from '../config/database.js';
 import { sendSuccess, sendError } from '../utils/response.util.js';
 
+export const parseAllowedSantriIds = (raw) => {
+  if (Array.isArray(raw)) {
+    return raw.map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n) && n > 0);
+  }
+  return String(raw || '')
+    .split(/[\s,;]+/)
+    .map((x) => parseInt(x.trim(), 10))
+    .filter((n) => Number.isFinite(n) && n > 0);
+};
+
 /**
  * Inisialisasi tabel system_maintenance jika belum ada
  */
@@ -15,10 +25,17 @@ export const ensureMaintenanceTable = async () => {
         is_maintenance TINYINT(1) DEFAULT 0,
         message TEXT NULL,
         estimated_time VARCHAR(100) NULL,
+        allowed_santri_ids VARCHAR(255) NULL DEFAULT NULL,
         updated_by VARCHAR(100) NULL,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `);
+
+    try {
+      await pool.query(
+        'ALTER TABLE system_maintenance ADD COLUMN allowed_santri_ids VARCHAR(255) NULL DEFAULT NULL AFTER estimated_time'
+      );
+    } catch (_) {}
 
     // Inisialisasi role default jika masih kosong
     const defaultRoles = [
@@ -74,6 +91,10 @@ export const ensureMaintenanceTable = async () => {
         [r.role_key, r.role_name, r.description, r.is_maintenance, r.message, r.estimated_time]
       );
     }
+
+    await pool
+      .query("UPDATE system_maintenance SET allowed_santri_ids = '258' WHERE role_key = 'wali' AND allowed_santri_ids IS NULL")
+      .catch(() => {});
   } catch (err) {
     console.warn('[system_maintenance] Inisialisasi tabel:', err.message);
   }
@@ -86,7 +107,7 @@ export const ensureMaintenanceTable = async () => {
 export const getMaintenanceStatus = async (req, res) => {
   try {
     const [rows] = await pool.query(`
-      SELECT role_key, role_name, is_maintenance, message, estimated_time, updated_at
+      SELECT role_key, role_name, is_maintenance, message, estimated_time, allowed_santri_ids, updated_at
       FROM system_maintenance
     `);
 
@@ -98,6 +119,8 @@ export const getMaintenanceStatus = async (req, res) => {
         is_maintenance: Boolean(row.is_maintenance),
         message: row.message || 'Sistem sedang dalam perbaikan.',
         estimated_time: row.estimated_time || null,
+        allowed_santri_ids: row.allowed_santri_ids || '',
+        allowed_santri_id_list: parseAllowedSantriIds(row.allowed_santri_ids),
         updated_at: row.updated_at
       };
     });
@@ -120,7 +143,9 @@ export const getAllMaintenanceSettings = async (req, res) => {
 
     const formatted = (rows || []).map((r) => ({
       ...r,
-      is_maintenance: Boolean(r.is_maintenance)
+      is_maintenance: Boolean(r.is_maintenance),
+      allowed_santri_ids: r.allowed_santri_ids || '',
+      allowed_santri_id_list: parseAllowedSantriIds(r.allowed_santri_ids)
     }));
 
     return sendSuccess(res, 'Daftar pengaturan maintenance berhasil diambil', formatted);
@@ -135,7 +160,7 @@ export const getAllMaintenanceSettings = async (req, res) => {
  */
 export const updateMaintenanceSetting = async (req, res) => {
   try {
-    const { role_key, is_maintenance, message, estimated_time } = req.body;
+    const { role_key, is_maintenance, message, estimated_time, allowed_santri_ids } = req.body;
 
     if (!role_key) {
       return sendError(res, 'role_key wajib ditentukan', 400);
@@ -157,6 +182,12 @@ export const updateMaintenanceSetting = async (req, res) => {
       params.push(String(estimated_time).trim());
     }
 
+    if (allowed_santri_ids !== undefined) {
+      const normalizedIds = parseAllowedSantriIds(allowed_santri_ids).join(',');
+      updateFields.push('allowed_santri_ids = ?');
+      params.push(normalizedIds);
+    }
+
     params.push(role_key);
 
     const [result] = await pool.query(
@@ -175,6 +206,8 @@ export const updateMaintenanceSetting = async (req, res) => {
 
     const data = updatedRow[0] || {};
     data.is_maintenance = Boolean(data.is_maintenance);
+    data.allowed_santri_ids = data.allowed_santri_ids || '';
+    data.allowed_santri_id_list = parseAllowedSantriIds(data.allowed_santri_ids);
 
     const actionText = maintenanceVal === 1 ? 'diaktifkan (Sedang Perbaikan)' : 'dinonaktifkan (Operasional Normal)';
     return sendSuccess(res, `Mode maintenance untuk ${data.role_name || role_key} berhasil ${actionText}`, data);
@@ -189,16 +222,18 @@ export const updateMaintenanceSetting = async (req, res) => {
 export const isRoleInMaintenance = async (roleKey) => {
   try {
     const [rows] = await pool.query(
-      'SELECT is_maintenance, message, estimated_time FROM system_maintenance WHERE role_key = ? LIMIT 1',
+      'SELECT is_maintenance, message, estimated_time, allowed_santri_ids FROM system_maintenance WHERE role_key = ? LIMIT 1',
       [roleKey]
     );
     if (rows && rows.length > 0 && rows[0].is_maintenance == 1) {
       return {
         active: true,
         message: rows[0].message || 'Layanan sedang dalam pemeliharaan sistem.',
-        estimated_time: rows[0].estimated_time || null
+        estimated_time: rows[0].estimated_time || null,
+        allowed_santri_ids: rows[0].allowed_santri_ids || '',
+        allowed_santri_id_list: parseAllowedSantriIds(rows[0].allowed_santri_ids)
       };
     }
   } catch (e) {}
-  return { active: false };
+  return { active: false, allowed_santri_ids: '', allowed_santri_id_list: [] };
 };

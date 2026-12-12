@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { sendSuccess, sendError } from '../utils/response.util.js';
 import { ensureAbsensiTablesAndColumns, syncActivePerizinanToAbsensi } from './absensi.controller.js';
+import { isRoleInMaintenance } from './maintenance.controller.js';
 import bcrypt from 'bcryptjs';
 
 // Background sync perizinan secara asynchronous tanpa menahan response HTTP
@@ -115,6 +116,16 @@ export const getWaliSantriData = async (req, res) => {
 
     if (!santriId) {
       return sendError(res, 'ID Santri tidak ditemukan', 404);
+    }
+
+    const reqRoleLow = String(req.user?.role || '').toLowerCase();
+    const isAdminBypass = reqRoleLow.includes('admin') || reqRoleLow.includes('owner');
+    if (!isAdminBypass) {
+      const waliMaint = await isRoleInMaintenance('wali');
+      const allowedIds = Array.isArray(waliMaint.allowed_santri_id_list) ? waliMaint.allowed_santri_id_list : [];
+      if (waliMaint.active && !allowedIds.includes(Number(santriId))) {
+        return sendError(res, waliMaint.message || 'Layanan Portal Orang Tua sedang dalam perbaikan sistem.', 503);
+      }
     }
 
     // 1. Data Profil Lengkap Santri (gunakan s.* agar aman terhadap perbedaan kolom antar versi DB)

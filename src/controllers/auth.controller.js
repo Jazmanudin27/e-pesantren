@@ -326,7 +326,9 @@ export const login = async (req, res, next) => {
     if (!isSuperAdmin) {
       if (isWali) {
         const checkMaint = await isRoleInMaintenance('wali');
-        if (checkMaint.active) {
+        const targetSantriId = Number(santriRealId || account.id || 0);
+        const allowedIds = Array.isArray(checkMaint.allowed_santri_id_list) ? checkMaint.allowed_santri_id_list : [];
+        if (checkMaint.active && !allowedIds.includes(targetSantriId)) {
           return sendError(res, checkMaint.message || 'Layanan Portal Orang Tua sedang dalam perbaikan sistem.', 503);
         }
       } else if (isPengajarAccount) {
