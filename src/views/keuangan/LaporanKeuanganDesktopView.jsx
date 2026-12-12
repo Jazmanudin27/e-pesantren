@@ -11,10 +11,8 @@ import {
   Heart,
   Printer,
   Download,
-  Eye,
   ChevronRight,
   ChevronDown,
-  RotateCw,
   Calendar,
   School,
   Building2,
@@ -848,8 +846,6 @@ export default function LaporanKeuanganDesktopView() {
   const [santriList, setSantriList] = useState([]);
 
   const [loading, setLoading] = useState(false);
-  const [reportData, setReportData] = useState(null);
-  const [showInlinePreview, setShowInlinePreview] = useState(false);
 
   // Muat opsi dropdown nyata (Asrama & Santri) dari DB
   useEffect(() => {
@@ -963,7 +959,6 @@ export default function LaporanKeuanganDesktopView() {
         }
       });
       if (res.data?.success && res.data.data) {
-        setReportData(res.data.data);
         return res.data.data;
       }
       toastError('Gagal memuat data laporan');
@@ -976,21 +971,14 @@ export default function LaporanKeuanganDesktopView() {
     }
   }, [selectedKategori, dari, sampai, sekolah, asrama, santriId, metode, statusFilter, formatLap]);
 
-  const handlePreviewInline = async () => {
-    const data = await fetchReportData();
-    if (data) {
-      setShowInlinePreview(true);
-    }
-  };
-
-  const openPrintWindow = (dataObj) => {
+  const openPrintWindow = (dataObj, existingWin = null) => {
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
       selectedKategori,
       dataObj,
       { dari, sampai, sekolah, asrama, metode }
     );
 
-    const win = window.open('', '_blank', 'width=1140,height=780');
+    const win = existingWin || window.open('', '_blank');
     if (!win) {
       toastError('Pop-up diblokir browser. Izinkan pop-up untuk membuka hasil laporan.');
       return;
@@ -1127,21 +1115,31 @@ export default function LaporanKeuanganDesktopView() {
 </body>
 </html>`;
 
+    win.document.open();
     win.document.write(html);
     win.document.close();
     win.focus();
   };
 
   const handleOpenCetak = async () => {
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(
+        '<!doctype html><html><head><meta charset="utf-8" /><title>Memuat Laporan...</title></head><body style="font-family:Arial,sans-serif;padding:24px;color:#475569;">Memuat dokumen laporan...</body></html>'
+      );
+      win.document.close();
+    }
     const data = await fetchReportData();
     if (data) {
-      setShowInlinePreview(true);
-      openPrintWindow(data);
+      openPrintWindow(data, win);
+    } else if (win && !win.closed) {
+      win.close();
     }
   };
 
   const handleExportExcel = async () => {
-    const data = reportData || (await fetchReportData());
+    const data = await fetchReportData();
     if (!data) return;
 
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
@@ -1190,11 +1188,6 @@ export default function LaporanKeuanganDesktopView() {
   const showMetodeFilter = ['rekap_santri', 'pembayaran', 'kas_besar', 'per_pos', 'tabungan', 'infak'].includes(selectedKategori);
   const showStatusFilter = ['pembayaran', 'setoran', 'infak'].includes(selectedKategori);
 
-  const previewRendered = useMemo(() => {
-    if (!showInlinePreview || !reportData) return null;
-    return buildReportTableHtml(selectedKategori, reportData, { dari, sampai, sekolah, asrama, metode });
-  }, [showInlinePreview, reportData, selectedKategori, dari, sampai, sekolah, asrama, metode]);
-
   const compactLabelStyle = {
     display: 'flex',
     alignItems: 'center',
@@ -1241,32 +1234,10 @@ export default function LaporanKeuanganDesktopView() {
               Laporan Keuangan
             </h2>
             <p style={{ margin: 0, fontSize: '0.68rem', color: '#64748b', lineHeight: 1.25 }}>
-              Filter, preview &amp; cetak rekap resmi keuangan pesantren
+              Filter, export &amp; cetak rekap resmi keuangan pesantren
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={handlePreviewInline}
-          disabled={loading}
-          style={{
-            height: '28px',
-            padding: '0 10px',
-            borderRadius: '7px',
-            fontSize: '0.71rem',
-            fontWeight: 700,
-            border: '1px solid #cbd5e1',
-            background: '#ffffff',
-            color: '#334155',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            cursor: 'pointer'
-          }}
-        >
-          <RotateCw size={12} className={loading ? 'animate-spin' : ''} /> Muat Data
-        </button>
       </div>
 
       {/* 2. COMPACT 2-COLUMN LAYOUT */}
@@ -1313,7 +1284,6 @@ export default function LaporanKeuanganDesktopView() {
                   onClick={() => {
                     setSelectedKategori(item.key);
                     setStatusFilter('Semua');
-                    setShowInlinePreview(false);
                   }}
                   style={{
                     width: '100%',
@@ -1538,29 +1508,6 @@ export default function LaporanKeuanganDesktopView() {
           }}>
             <button
               type="button"
-              onClick={handlePreviewInline}
-              disabled={loading}
-              style={{
-                height: '31px',
-                padding: '0 12px',
-                borderRadius: '7px',
-                border: '1px solid #cbd5e1',
-                background: '#ffffff',
-                color: '#0f172a',
-                fontSize: '0.73rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-            >
-              <Eye size={13} color="#0b4c7c" />
-              Preview
-            </button>
-
-            <button
-              type="button"
               onClick={handleExportExcel}
               disabled={loading}
               style={{
@@ -1607,92 +1554,6 @@ export default function LaporanKeuanganDesktopView() {
           </div>
         </div>
       </div>
-
-      {/* 3. INLINE PREVIEW HASIL LAPORAN COMPACT */}
-      {previewRendered && (
-        <div
-          style={{
-            marginTop: '10px',
-            background: '#ffffff',
-            borderRadius: '11px',
-            border: '1px solid #e2e8f0',
-            padding: '12px 14px',
-            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)'
-          }}
-        >
-          <style>{`
-            .rpt-inline-wrap .rpt-table { width: 100%; border-collapse: collapse; font-size: 0.71rem; }
-            .rpt-inline-wrap .rpt-table th { background: #0b4c7c; color: #ffffff; font-weight: 700; text-transform: uppercase; text-align: center; padding: 5px 6px; border: 1px solid #1e3a5f; font-size: 0.67rem; }
-            .rpt-inline-wrap .rpt-table td { border: 1px solid #cbd5e1; padding: 4px 6px; color: #0f172a; vertical-align: middle; }
-            .rpt-inline-wrap .rpt-table tbody tr:nth-child(even) { background: #f8fafc; }
-            .rpt-inline-wrap .rpt-table tfoot .total-row td { background: #e2e8f0; font-weight: 800; border-top: 2px solid #0f172a; padding: 5px 6px; }
-            .rpt-inline-wrap .tc { text-align: center; }
-            .rpt-inline-wrap .tr { text-align: right; }
-            .rpt-inline-wrap .bold { font-weight: 700; }
-            .rpt-inline-wrap .mono { font-family: Consolas, monospace; font-size: 0.69rem; }
-          `}</style>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-            <div>
-              <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase' }}>
-                {previewRendered.reportTitle}
-              </div>
-              <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748b', marginTop: '1px' }}>
-                PERIODE : {previewRendered.periodeStr}
-                {previewRendered.filterSubline ? `  •  ${previewRendered.filterSubline}` : ''}
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                type="button"
-                onClick={() => openPrintWindow(reportData)}
-                style={{
-                  height: '28px',
-                  padding: '0 10px',
-                  borderRadius: '7px',
-                  border: 'none',
-                  background: '#0b4c7c',
-                  color: '#ffffff',
-                  fontSize: '0.71rem',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  cursor: 'pointer'
-                }}
-              >
-                <Printer size={12} /> Cetak / Simpan PDF
-              </button>
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                style={{
-                  height: '28px',
-                  padding: '0 10px',
-                  borderRadius: '7px',
-                  border: '1px solid #a7f3d0',
-                  background: '#ecfdf5',
-                  color: '#047857',
-                  fontSize: '0.71rem',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  cursor: 'pointer'
-                }}
-              >
-                <Download size={12} /> Excel
-              </button>
-            </div>
-          </div>
-
-          <div
-            className="rpt-inline-wrap"
-            style={{ overflowX: 'auto' }}
-            dangerouslySetInnerHTML={{ __html: previewRendered.tableHtml }}
-          />
-        </div>
-      )}
     </div>
   );
 }
