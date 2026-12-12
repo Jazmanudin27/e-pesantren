@@ -10,7 +10,8 @@ import {
   CheckCheck, 
   Sparkles,
   HelpCircle,
-  Building2
+  Building2,
+  Zap
 } from 'lucide-react';
 import { toastSuccess, showError } from '../../utils/alert.util';
 
@@ -33,6 +34,7 @@ export default function TabPesanWali({
   const [inputText, setInputText] = useState('');
   const [selectedTopik, setSelectedTopik] = useState('Pertanyaan Umum');
   const [sending, setSending] = useState(false);
+  const [publicFaqs, setPublicFaqs] = useState([]);
 
   const messagesEndRef = useRef(null);
 
@@ -55,6 +57,23 @@ export default function TabPesanWali({
     }
   };
 
+  const fetchPublicFaqs = async () => {
+    try {
+      const res = await axios.get('/api/pesan/faq/public');
+      if (res.data?.success && res.data.data?.enabled && Array.isArray(res.data.data.faqs)) {
+        setPublicFaqs(res.data.data.faqs);
+      } else {
+        setPublicFaqs([]);
+      }
+    } catch (_) {
+      setPublicFaqs([]);
+    }
+  };
+
+  useEffect(() => {
+    fetchPublicFaqs();
+  }, []);
+
   useEffect(() => {
     fetchMessages();
     const interval = setInterval(() => {
@@ -69,9 +88,9 @@ export default function TabPesanWali({
     scrollToBottom();
   }, [messages]);
 
-  const handleSend = async (e) => {
+  const handleSend = async (e, overrideText = null) => {
     e?.preventDefault();
-    const cleanText = inputText.trim();
+    const cleanText = String(overrideText !== null ? overrideText : inputText).trim();
     if (!cleanText || sending) return;
 
     try {
@@ -85,9 +104,13 @@ export default function TabPesanWali({
       });
 
       if (res.data?.success) {
-        setInputText('');
+        if (overrideText === null) setInputText('');
         await fetchMessages(true);
-        toastSuccess('Terkirim', 'Pesan Anda telah diteruskan ke Admin Pesantren.');
+        if (res.data.data?.auto_replied) {
+          toastSuccess('Balasan Otomatis', 'Pertanyaan langsung dijawab otomatis.');
+        } else {
+          toastSuccess('Terkirim', 'Pesan Anda telah diteruskan ke Admin Pesantren.');
+        }
       } else {
         showError('Gagal', res.data?.message || 'Gagal mengirim pesan.');
       }
@@ -392,6 +415,46 @@ export default function TabPesanWali({
         )}
         <div ref={messagesEndRef} />
       </div>
+
+      {/* 3.5. QUICK FAQ CHIPS (HANYA MUNCUL JIKA ADMIN SUDAH ISI FAQ AKTIF) */}
+      {publicFaqs.length > 0 && (
+        <div style={{
+          background: '#ffffff',
+          borderTop: '1px solid #e2e8f0',
+          padding: '6px 10px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          overflowX: 'auto',
+          whiteSpace: 'nowrap',
+          scrollbarWidth: 'none'
+        }}>
+          <span style={{ fontSize: '0.6rem', fontWeight: 800, color: '#059669', display: 'inline-flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
+            <Zap size={11} /> Pertanyaan Sering Ditanya:
+          </span>
+          {publicFaqs.map((faq) => (
+            <button
+              key={faq.id}
+              type="button"
+              disabled={sending}
+              onClick={() => handleSend(null, faq.pertanyaan)}
+              style={{
+                padding: '4px 9px',
+                borderRadius: '999px',
+                border: '1px solid #a7f3d0',
+                background: '#ecfdf5',
+                color: '#065f46',
+                fontSize: '0.64rem',
+                fontWeight: 700,
+                cursor: sending ? 'not-allowed' : 'pointer',
+                flexShrink: 0
+              }}
+            >
+              {faq.pertanyaan}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 4. CHAT INPUT BAR - COMPACT */}
       <form

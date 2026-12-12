@@ -1330,243 +1330,226 @@ export default function MobileHome({ onChangeTab, onLogout }) {
         </div>
 
         {/* Horizontal Scroll Carousel */}
-        <div
-          style={{
-            display: "flex",
-            gap: "10px",
-            overflowX: "auto",
-            paddingBottom: "8px",
-            scrollSnapType: "x mandatory",
-            WebkitOverflowScrolling: "touch",
-          }}
-        >
-          {(latestFeed && latestFeed.length > 0
-            ? latestFeed
-            : [
-                {
-                  id: "fb-1",
-                  judul: "Kajian Kitab Kuning & Sorogan Santri",
-                  kategori: "Pengajian",
-                  konten:
-                    "Kajian fiqih ibadah & nahwu ba'da Subuh dan Maghrib bersama dewan asatidz.",
-                  tanggal_publikasi: "Harian",
-                },
-                {
-                  id: "fb-2",
-                  judul: "Setoran Tahfidz & Tasmi' Al-Qur'an",
-                  kategori: "Tahfidz",
-                  konten:
-                    "Muroja'ah rutin santri dan evaluasi mutqin hafalan bersama musyrif asrama.",
-                  tanggal_publikasi: "Mingguan",
-                },
-                {
-                  id: "fb-3",
-                  judul: "Muhadhoroh & Latihan Khitobah 3 Bahasa",
-                  kategori: "Ekstrakurikuler",
-                  konten:
-                    "Pembinaan public speaking santri dalam Bahasa Arab, Inggris, dan Indonesia.",
-                  tanggal_publikasi: "Kamis Malam",
-                },
-                {
-                  id: "fb-4",
-                  judul: "Disiplin Presensi Sholat Berjamaah",
-                  kategori: "Ibadah",
-                  konten:
-                    "Pemantauan kehadiran sholat fardhu & tahajud di Masjid Jami' Pesantren.",
-                  tanggal_publikasi: "Wajib",
-                },
-              ]
-          ).map((item, idx) => {
-            const kat = String(item.kategori || "").toLowerCase();
-            let theme = {
-              emoji: "✨",
-              grad: "linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%)",
-            };
-            if (
-              kat.includes("ngaji") ||
-              kat.includes("kitab") ||
-              kat.includes("kajian")
-            )
-              theme = {
-                emoji: "📖",
-                grad: "linear-gradient(135deg, #059669 0%, #064e3b 100%)",
+        {latestFeed && latestFeed.length > 0 ? (
+          <div
+            style={{
+              display: "flex",
+              gap: "10px",
+              overflowX: "auto",
+              paddingBottom: "8px",
+              scrollSnapType: "x mandatory",
+              WebkitOverflowScrolling: "touch",
+            }}
+          >
+            {latestFeed.map((item, idx) => {
+              const kat = String(item.kategori || "").toLowerCase();
+              let theme = {
+                emoji: "✨",
+                grad: "linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%)",
               };
-            else if (kat.includes("tahfidz") || kat.includes("qur"))
-              theme = {
-                emoji: "🕌",
-                grad: "linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%)",
-              };
-            else if (kat.includes("ibadah") || kat.includes("sholat"))
-              theme = {
-                emoji: "🤲",
-                grad: "linear-gradient(135deg, #0d9488 0%, #134e4a 100%)",
-              };
-            else if (kat.includes("ekstra") || kat.includes("lomba"))
-              theme = {
-                emoji: "🏆",
-                grad: "linear-gradient(135deg, #ea580c 0%, #7c2d12 100%)",
-              };
-            else if (kat.includes("umum") || kat.includes("info"))
-              theme = {
-                emoji: "📢",
-                grad: "linear-gradient(135deg, #dc2626 0%, #7f1d1d 100%)",
-              };
-            else if (kat.includes("libur") || kat.includes("pulang"))
-              theme = {
-                emoji: "🏖️",
-                grad: "linear-gradient(135deg, #0284c7 0%, #0c4a6e 100%)",
-              };
+              if (
+                kat.includes("ngaji") ||
+                kat.includes("kitab") ||
+                kat.includes("kajian")
+              )
+                theme = {
+                  emoji: "📖",
+                  grad: "linear-gradient(135deg, #059669 0%, #064e3b 100%)",
+                };
+              else if (kat.includes("tahfidz") || kat.includes("qur"))
+                theme = {
+                  emoji: "🕌",
+                  grad: "linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%)",
+                };
+              else if (kat.includes("ibadah") || kat.includes("sholat"))
+                theme = {
+                  emoji: "🤲",
+                  grad: "linear-gradient(135deg, #0d9488 0%, #134e4a 100%)",
+                };
+              else if (kat.includes("ekstra") || kat.includes("lomba"))
+                theme = {
+                  emoji: "🏆",
+                  grad: "linear-gradient(135deg, #ea580c 0%, #7c2d12 100%)",
+                };
+              else if (kat.includes("umum") || kat.includes("info"))
+                theme = {
+                  emoji: "📢",
+                  grad: "linear-gradient(135deg, #dc2626 0%, #7f1d1d 100%)",
+                };
+              else if (kat.includes("libur") || kat.includes("pulang"))
+                theme = {
+                  emoji: "🏖️",
+                  grad: "linear-gradient(135deg, #0284c7 0%, #0c4a6e 100%)",
+                };
 
-            const foto = item.foto_url || item.lampiran_url || "";
-            const tglLabel = item.tanggal_publikasi
-              ? typeof item.tanggal_publikasi === "string" &&
-                item.tanggal_publikasi.includes("-")
-                ? new Date(item.tanggal_publikasi).toLocaleDateString("id-ID", {
-                    day: "numeric",
-                    month: "short",
-                  })
-                : item.tanggal_publikasi
-              : "Pesantren";
+              const foto = item.foto_url || item.lampiran_url || "";
+              const tglLabel = item.tanggal_publikasi
+                ? typeof item.tanggal_publikasi === "string" &&
+                  item.tanggal_publikasi.includes("-")
+                  ? new Date(item.tanggal_publikasi).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                    })
+                  : item.tanggal_publikasi
+                : "Pesantren";
 
-            return (
-              <div
-                key={item.id || idx}
-                onClick={() => onChangeTab("informasi")}
-                style={{
-                  flex: "0 0 230px",
-                  height: "158px",
-                  scrollSnapAlign: "start",
-                  position: "relative",
-                  borderRadius: "18px",
-                  overflow: "hidden",
-                  cursor: "pointer",
-                  background: foto
-                    ? `url(${foto}) center/cover no-repeat`
-                    : theme.grad,
-                  boxShadow: "0 8px 20px -6px rgba(15, 23, 42, 0.3)",
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                  color: "#ffffff",
-                }}
-              >
-                {/* Watermark emoji (tanpa foto) */}
-                {!foto && (
+              return (
+                <div
+                  key={item.id || idx}
+                  onClick={() => onChangeTab("informasi")}
+                  style={{
+                    flex: "0 0 230px",
+                    height: "158px",
+                    scrollSnapAlign: "start",
+                    position: "relative",
+                    borderRadius: "18px",
+                    overflow: "hidden",
+                    cursor: "pointer",
+                    background: foto
+                      ? `url(${foto}) center/cover no-repeat`
+                      : theme.grad,
+                    boxShadow: "0 8px 20px -6px rgba(15, 23, 42, 0.3)",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    color: "#ffffff",
+                  }}
+                >
+                  {/* Watermark emoji (tanpa foto) */}
+                  {!foto && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        right: "-6px",
+                        top: "-8px",
+                        fontSize: "5.2rem",
+                        opacity: 0.16,
+                        pointerEvents: "none",
+                        userSelect: "none",
+                      }}
+                    >
+                      {theme.emoji}
+                    </div>
+                  )}
+
+                  {/* Overlay gelap bawah agar teks terbaca */}
                   <div
                     style={{
                       position: "absolute",
-                      right: "-6px",
-                      top: "-8px",
-                      fontSize: "5.2rem",
-                      opacity: 0.16,
-                      pointerEvents: "none",
-                      userSelect: "none",
+                      inset: 0,
+                      background:
+                        "linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.78) 100%)",
                     }}
-                  >
-                    {theme.emoji}
-                  </div>
-                )}
+                  />
 
-                {/* Overlay gelap bawah agar teks terbaca */}
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    background:
-                      "linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.78) 100%)",
-                  }}
-                />
-
-                {/* Top Badges */}
-                <div
-                  style={{
-                    position: "relative",
-                    padding: "10px 10px 0",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
-                  <span
-                    style={{
-                      background: "rgba(255, 255, 255, 0.22)",
-                      backdropFilter: "blur(6px)",
-                      border: "1px solid rgba(255,255,255,0.3)",
-                      color: "#ffffff",
-                      fontSize: "0.6rem",
-                      fontWeight: 800,
-                      padding: "3px 8px",
-                      borderRadius: "999px",
-                    }}
-                  >
-                    {theme.emoji} {item.kategori || "Kegiatan"}
-                  </span>
-                  {Number(item.is_pinned) === 1 ? (
-                    <span
-                      style={{
-                        background: "#f59e0b",
-                        color: "#ffffff",
-                        fontSize: "0.56rem",
-                        fontWeight: 900,
-                        padding: "3px 7px",
-                        borderRadius: "999px",
-                      }}
-                    >
-                      📌 PIN
-                    </span>
-                  ) : (
-                    <Sparkles size={14} style={{ opacity: 0.85 }} />
-                  )}
-                </div>
-
-                {/* Bottom Info */}
-                <div style={{ position: "relative", padding: "0 11px 10px" }}>
+                  {/* Top Badges */}
                   <div
                     style={{
-                      fontSize: "0.84rem",
-                      fontWeight: 900,
-                      lineHeight: 1.25,
-                      textShadow: "0 2px 6px rgba(0,0,0,0.45)",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {item.judul}
-                  </div>
-                  <div
-                    style={{
+                      position: "relative",
+                      padding: "10px 10px 0",
                       display: "flex",
+                      justifyContent: "space-between",
                       alignItems: "center",
-                      gap: "4px",
-                      fontSize: "0.62rem",
-                      fontWeight: 700,
-                      color: "rgba(255,255,255,0.85)",
-                      marginTop: "6px",
                     }}
                   >
-                    <Calendar size={11} />
-                    <span>{tglLabel}</span>
                     <span
                       style={{
-                        marginLeft: "auto",
-                        background: "#ffffff",
-                        color: "#0f172a",
-                        padding: "2px 8px",
-                        borderRadius: "999px",
+                        background: "rgba(255, 255, 255, 0.22)",
+                        backdropFilter: "blur(6px)",
+                        border: "1px solid rgba(255,255,255,0.3)",
+                        color: "#ffffff",
                         fontSize: "0.6rem",
                         fontWeight: 800,
+                        padding: "3px 8px",
+                        borderRadius: "999px",
                       }}
                     >
-                      Lihat →
+                      {theme.emoji} {item.kategori || "Kegiatan"}
                     </span>
+                    {Number(item.is_pinned) === 1 ? (
+                      <span
+                        style={{
+                          background: "#f59e0b",
+                          color: "#ffffff",
+                          fontSize: "0.56rem",
+                          fontWeight: 900,
+                          padding: "3px 7px",
+                          borderRadius: "999px",
+                        }}
+                      >
+                        📌 PIN
+                      </span>
+                    ) : (
+                      <Sparkles size={14} style={{ opacity: 0.85 }} />
+                    )}
+                  </div>
+
+                  {/* Bottom Info */}
+                  <div style={{ position: "relative", padding: "0 11px 10px" }}>
+                    <div
+                      style={{
+                        fontSize: "0.84rem",
+                        fontWeight: 900,
+                        lineHeight: 1.25,
+                        textShadow: "0 2px 6px rgba(0,0,0,0.45)",
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {item.judul}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "4px",
+                        fontSize: "0.62rem",
+                        fontWeight: 700,
+                        color: "rgba(255,255,255,0.85)",
+                        marginTop: "6px",
+                      }}
+                    >
+                      <Calendar size={11} />
+                      <span>{tglLabel}</span>
+                      <span
+                        style={{
+                          marginLeft: "auto",
+                          background: "#ffffff",
+                          color: "#0f172a",
+                          padding: "2px 8px",
+                          borderRadius: "999px",
+                          fontSize: "0.6rem",
+                          fontWeight: 800,
+                        }}
+                      >
+                        Lihat →
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "14px",
+              border: "1px dashed #cbd5e1",
+              padding: "18px 14px",
+              textAlign: "center",
+            }}
+          >
+            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569" }}>
+              Belum ada kegiatan pesantren
+            </div>
+            <div style={{ fontSize: "0.68rem", color: "#94a3b8", marginTop: "3px" }}>
+              Informasi dan agenda terbaru dari pesantren akan tampil di sini.
+            </div>
+          </div>
+        )}
       </div>
 
       {/* =========================================================================

@@ -1760,49 +1760,28 @@ export default function OwnerDashboardView({ onLogout }) {
                     style={{
                       background: "#ffffff",
                       borderRadius: "14px",
-                      border: "1px solid #e2e8f0",
-                      padding: "12px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
+                      border: "1px dashed #cbd5e1",
+                      padding: "16px 12px",
+                      textAlign: "center",
                     }}
                   >
                     <div
                       style={{
-                        width: "36px",
-                        height: "36px",
-                        borderRadius: "10px",
-                        background: "#ecfdf5",
-                        color: "#059669",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
+                        fontSize: "0.76rem",
+                        fontWeight: 700,
+                        color: "#475569",
                       }}
                     >
-                      <Sparkles size={18} />
+                      Belum ada kegiatan pesantren
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontSize: "0.76rem",
-                          fontWeight: 800,
-                          color: "#0f172a",
-                        }}
-                      >
-                        Seluruh Program Berjalan Normal
-                      </div>
-                      <div
-                        style={{
-                          fontSize: "0.64rem",
-                          color: "#64748b",
-                          marginTop: "2px",
-                        }}
-                      >
-                        KBM, Kajian Kitab, dan Ibadah Berjamaah terpantau aktif
-                        realtime.
-                      </div>
+                    <div
+                      style={{
+                        fontSize: "0.64rem",
+                        color: "#94a3b8",
+                        marginTop: "3px",
+                      }}
+                    >
+                      Belum ada agenda atau pengumuman yang dipublikasikan.
                     </div>
                   </div>
                 )}
