@@ -15,7 +15,6 @@ import {
   ChevronDown,
   Calendar,
   School,
-  Building2,
   Users,
   Filter,
   CheckCircle2,
@@ -163,7 +162,7 @@ const getPeriodHeadingLabel = (dari, sampai) => {
  * Generator HTML Tabel Laporan Formal (Header Biru Tua #0b4c7c + Sub-Header Grouped + Border Tipis)
  */
 const buildReportTableHtml = (kategori, data, filterInfo) => {
-  const { dari, sampai, sekolah, asrama, metode } = filterInfo;
+  const { dari, sampai, sekolah, metode } = filterInfo;
   const periodeStr =
     dari && sampai
       ? `${formatDateId(dari)} s/d ${formatDateId(sampai)}`
@@ -601,7 +600,6 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
 
   const filterChips = [];
   if (sekolah && sekolah !== 'Semua') filterChips.push(`SEKOLAH : ${sekolah}`);
-  if (asrama && asrama !== 'Semua') filterChips.push(`ASRAMA : ${asrama}`);
   if (metode && metode !== 'Semua') filterChips.push(`METODE : ${metode}`);
 
   return {
@@ -836,24 +834,21 @@ export default function LaporanKeuanganDesktopView() {
   const [dari, setDari] = useState(initialRange.dari);
   const [sampai, setSampai] = useState(initialRange.sampai);
   const [sekolah, setSekolah] = useState('Semua');
-  const [asrama, setAsrama] = useState('Semua');
   const [santriId, setSantriId] = useState('');
   const [metode, setMetode] = useState('Semua');
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [formatLap, setFormatLap] = useState('standar');
 
-  const [asramaList, setAsramaList] = useState([]);
   const [santriList, setSantriList] = useState([]);
 
   const [loading, setLoading] = useState(false);
 
-  // Muat opsi dropdown nyata (Asrama & Santri) dari DB
+  // Muat opsi dropdown nyata (Santri) dari DB
   useEffect(() => {
     axios
       .get('/api/keuangan/admin/laporan-filter-options')
       .then((res) => {
         if (res.data?.success && res.data.data) {
-          setAsramaList(res.data.data.asramaList || []);
           setSantriList(res.data.data.santriList || []);
         }
       })
@@ -874,18 +869,6 @@ export default function LaporanKeuanganDesktopView() {
       { value: 'Kuliah', label: 'Kuliah', keywords: 'kuliah mahasiswa' }
     ],
     []
-  );
-
-  const asramaOptions = useMemo(
-    () => [
-      { value: 'Semua', label: 'Semua Asrama', keywords: 'semua komplek' },
-      ...asramaList.map((a) => ({
-        value: a.nama_asrama,
-        label: a.nama_asrama,
-        keywords: a.nama_asrama
-      }))
-    ],
-    [asramaList]
   );
 
   const santriOptions = useMemo(
@@ -951,7 +934,6 @@ export default function LaporanKeuanganDesktopView() {
           dari,
           sampai,
           sekolah,
-          asrama,
           santri_id: santriId,
           metode,
           status: statusFilter,
@@ -969,13 +951,13 @@ export default function LaporanKeuanganDesktopView() {
     } finally {
       setLoading(false);
     }
-  }, [selectedKategori, dari, sampai, sekolah, asrama, santriId, metode, statusFilter, formatLap]);
+  }, [selectedKategori, dari, sampai, sekolah, santriId, metode, statusFilter, formatLap]);
 
   const openPrintWindow = (dataObj, existingWin = null) => {
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
       selectedKategori,
       dataObj,
-      { dari, sampai, sekolah, asrama, metode }
+      { dari, sampai, sekolah, metode }
     );
 
     const win = existingWin || window.open('', '_blank');
@@ -1145,7 +1127,7 @@ export default function LaporanKeuanganDesktopView() {
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
       selectedKategori,
       data,
-      { dari, sampai, sekolah, asrama, metode }
+      { dari, sampai, sekolah, metode }
     );
 
     const xlsHtml = `
@@ -1183,7 +1165,6 @@ export default function LaporanKeuanganDesktopView() {
   };
 
   const showDimSekolah = ['rekap_santri', 'pembayaran', 'per_pos', 'piutang', 'tabungan'].includes(selectedKategori);
-  const showDimAsrama = ['rekap_santri', 'pembayaran', 'per_pos', 'piutang', 'tabungan', 'infak'].includes(selectedKategori);
   const showDimSantri = ['rekap_santri', 'pembayaran', 'piutang', 'tabungan', 'infak'].includes(selectedKategori);
   const showMetodeFilter = ['rekap_santri', 'pembayaran', 'kas_besar', 'per_pos', 'tabungan', 'infak'].includes(selectedKategori);
   const showStatusFilter = ['pembayaran', 'setoran', 'infak'].includes(selectedKategori);
@@ -1398,21 +1379,6 @@ export default function LaporanKeuanganDesktopView() {
                   options={sekolahOptions}
                   placeholder="Semua Sekolah"
                   searchPlaceholder="Cari jenjang sekolah..."
-                />
-              </div>
-            )}
-
-            {showDimAsrama && (
-              <div>
-                <label style={compactLabelStyle}>
-                  <Building2 size={12} color="#0b4c7c" /> Asrama / Komplek
-                </label>
-                <SearchableSelect
-                  value={asrama}
-                  onChange={setAsrama}
-                  options={asramaOptions}
-                  placeholder="Semua Asrama"
-                  searchPlaceholder="Cari nama asrama..."
                 />
               </div>
             )}
