@@ -31,6 +31,7 @@ import {
   MessageSquare,
   Smartphone,
   Send,
+  Scale,
 } from "lucide-react";
 import { canAccessKeuangan } from "../utils/authRole.util";
 import { stopAllActiveCameraStreams } from "../utils/cameraCleanup.util";
@@ -64,8 +65,11 @@ const MobileSyahriah = lazySafe(() => import("../views/mobile/MobileSyahriah"));
 const KeuanganAdminView = lazySafe(
   () => import("../views/keuangan/KeuanganAdminView"),
 );
-const TransferManualAdminView = lazySafe(
-  () => import("../views/keuangan/TransferManualAdminView"),
+const MobileTransferManualView = lazySafe(
+  () => import("../views/keuangan/MobileTransferManualView"),
+);
+const MobileSetoranKasView = lazySafe(
+  () => import("../views/keuangan/MobileSetoranKasView"),
 );
 const MobileKeuangan = lazySafe(() => import("../views/mobile/MobileKeuangan"));
 const MobileIzin = lazySafe(() => import("../views/mobile/MobileIzin"));
@@ -487,6 +491,9 @@ export default function MobileLayout() {
       case "transfer-manual":
       case "approval-transfer":
         return "Approval Transfer Manual";
+      case "setoran-kas":
+      case "setoran":
+        return "Setoran Kas & Rekonsiliasi";
       case "keuangan-komponen":
         return "Tarif Komponen Biaya";
       case "keuangan-generate":
@@ -750,11 +757,11 @@ export default function MobileLayout() {
       case "transfer-manual":
       case "approval-transfer":
         if (!canAccessKeuangan(session)) return renderAksesDibatasi();
-        return (
-          <div style={{ padding: "0 12px 24px" }}>
-            <TransferManualAdminView />
-          </div>
-        );
+        return <MobileTransferManualView />;
+      case "setoran-kas":
+      case "setoran":
+        if (!canAccessKeuangan(session)) return renderAksesDibatasi();
+        return <MobileSetoranKasView />;
       case "laporan-infak":
       case "infak":
         return <LaporanInfakAdminView />;
@@ -1156,6 +1163,32 @@ export default function MobileLayout() {
                         }}
                       >
                         <CreditCard size={16} color="#0284c7" /> Transfer Manual
+                      </button>
+                      <button
+                        onClick={() => handleSelectTab("setoran-kas")}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          padding: "10px",
+                          background:
+                            mobileTab === "setoran-kas" ||
+                            mobileTab === "setoran"
+                              ? "#ccfbf1"
+                              : "#f8fafc",
+                          border:
+                            mobileTab === "setoran-kas" ||
+                            mobileTab === "setoran"
+                              ? "1px solid #0d9488"
+                              : "1px solid #e2e8f0",
+                          borderRadius: "10px",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#1e293b",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Scale size={16} color="#0d9488" /> Setoran Kas
                       </button>
                       <button
                         onClick={() => handleSelectTab("keuangan-komponen")}

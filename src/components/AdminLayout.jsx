@@ -1523,6 +1523,17 @@ export default function AdminLayout() {
                   />
                   <span>Infak</span>
                 </button>
+
+                <button
+                  className={`nav-sublink ${activeTab === "laporan-keuangan" ? "active" : ""}`}
+                  onClick={() => handleTabClick("laporan-keuangan")}
+                >
+                  <BarChart3
+                    size={13}
+                    style={{ marginRight: "6px", color: "#10b981", flexShrink: 0 }}
+                  />
+                  <span>Laporan</span>
+                </button>
               </div>
             )}
           </>

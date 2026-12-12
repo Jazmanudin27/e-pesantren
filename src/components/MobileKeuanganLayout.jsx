@@ -29,7 +29,8 @@ import MobileLogin from '../views/mobile/MobileLogin';
 import LaporanInfakAdminView from '../views/keuangan/LaporanInfakAdminView';
 import RincianKasMasukView from '../views/keuangan/RincianKasMasukView';
 import TunggakanSppView from '../views/keuangan/TunggakanSppView';
-import TransferManualAdminView from '../views/keuangan/TransferManualAdminView';
+import MobileTransferManualView from '../views/keuangan/MobileTransferManualView';
+import MobileSetoranKasView from '../views/keuangan/MobileSetoranKasView';
 import WhatsAppGatewayView from '../views/admin/WhatsAppGatewayView';
 
 export default function MobileKeuanganLayout() {
@@ -134,11 +135,10 @@ export default function MobileKeuanganLayout() {
         return <TunggakanSppView onBackToHome={() => handleSelectTab('home')} onChangeTab={handleSelectTab} />;
       case 'transfer-manual':
       case 'approval-transfer':
-        return (
-          <div style={{ padding: '0 12px 24px' }}>
-            <TransferManualAdminView />
-          </div>
-        );
+        return <MobileTransferManualView />;
+      case 'setoran-kas':
+      case 'setoran':
+        return <MobileSetoranKasView />;
       case 'keuangan-transaksi':
       case 'transaksi':
         return <MobileKeuangan initialSubTab="transaksi" onBackToHome={() => handleSelectTab('home')} />;
@@ -185,6 +185,9 @@ export default function MobileKeuanganLayout() {
       case 'transfer-manual':
       case 'approval-transfer':
         return 'Approval Transfer Manual';
+      case 'setoran-kas':
+      case 'setoran':
+        return 'Setoran Kas & Rekonsiliasi';
       case 'keuangan-masuk':
       case 'biaya-masuk':
         return 'Biaya Awal Masuk';

@@ -7,7 +7,8 @@ import {
   AlertTriangle,
   RotateCw,
   Sparkles,
-  Landmark
+  Landmark,
+  Scale
 } from 'lucide-react';
 
 const squircleIconStyle = {
@@ -92,6 +93,13 @@ export default function MenuLayananKeuangan({
       gradient: 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)',
       shadow: '0 6px 16px -2px rgba(14, 165, 233, 0.38)',
       icon: <Landmark size={22} strokeWidth={2.3} color="#ffffff" />
+    },
+    {
+      id: 'setoran-kas',
+      name: 'Setoran Kas',
+      gradient: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)',
+      shadow: '0 6px 16px -2px rgba(13, 148, 136, 0.38)',
+      icon: <Scale size={22} strokeWidth={2.3} color="#ffffff" />
     }
   ];
 
