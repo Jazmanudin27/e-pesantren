@@ -25,11 +25,9 @@ import {
   AlertCircle,
   HelpCircle,
   Check,
-  ChevronLeft,
-  Zap
+  ChevronLeft
 } from 'lucide-react';
 import { toastSuccess, showError } from '../../utils/alert.util';
-import ModalFaqAutoReply from './ModalFaqAutoReply';
 
 export default function PesanKomunikasiAdminView({ isModal = false, onClose = null }) {
   const [threads, setThreads] = useState([]);
@@ -44,24 +42,8 @@ export default function PesanKomunikasiAdminView({ isModal = false, onClose = nu
   const [searchThread, setSearchThread] = useState('');
   const [filterCategory, setFilterCategory] = useState('semua'); // 'semua' | 'unread' | 'keuangan' | 'izin'
   const [showInfoDrawer, setShowInfoDrawer] = useState(false);
-  const [isFaqModalOpen, setIsFaqModalOpen] = useState(false);
-  const [faqMeta, setFaqMeta] = useState({ enabled: false, count: 0 });
 
   const messagesEndRef = useRef(null);
-
-  const fetchFaqSummary = async () => {
-    try {
-      const res = await axios.get('/api/pesan/faq');
-      if (res.data?.success && res.data.data) {
-        const list = res.data.data.faqs || [];
-        const setting = res.data.data.setting || {};
-        setFaqMeta({
-          enabled: Number(setting.auto_reply_enabled) === 1,
-          count: list.filter((f) => Number(f.is_active) === 1).length
-        });
-      }
-    } catch (_) {}
-  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -106,10 +88,6 @@ export default function PesanKomunikasiAdminView({ isModal = false, onClose = nu
       if (!silent) setLoadingMessages(false);
     }
   };
-
-  useEffect(() => {
-    fetchFaqSummary();
-  }, []);
 
   useEffect(() => {
     fetchThreads();
@@ -216,9 +194,6 @@ export default function PesanKomunikasiAdminView({ isModal = false, onClose = nu
 
   const getTopikBadge = (topik) => {
     const t = (topik || '').toLowerCase();
-    if (t.includes('otomatis') || t.includes('faq')) {
-      return { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0', icon: '⚡', label: topik || 'Balasan Otomatis FAQ' };
-    }
     if (t.includes('keuangan') || t.includes('spp')) {
       return { bg: '#fef3c7', text: '#b45309', border: '#fde68a', icon: '💰', label: topik || 'Keuangan & SPP' };
     }
@@ -332,50 +307,6 @@ export default function PesanKomunikasiAdminView({ isModal = false, onClose = nu
                   </button>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsFaqModalOpen(true)}
-                title="Kelola Jawaban Otomatis FAQ (Kata Kunci)"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '6px 9px',
-                  borderRadius: '9px',
-                  border: faqMeta.enabled ? '1px solid #6ee7b7' : '1px solid #cbd5e1',
-                  background: faqMeta.enabled ? '#ecfdf5' : '#f8fafc',
-                  color: faqMeta.enabled ? '#047857' : '#475569',
-                  fontSize: '0.68rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                <span
-                  style={{
-                    width: '6px',
-                    height: '6px',
-                    borderRadius: '50%',
-                    background: faqMeta.enabled ? '#10b981' : '#94a3b8'
-                  }}
-                />
-                <Zap size={12} />
-                <span>FAQ</span>
-                <span
-                  style={{
-                    background: faqMeta.enabled ? '#10b981' : '#cbd5e1',
-                    color: '#ffffff',
-                    fontSize: '0.6rem',
-                    fontWeight: 800,
-                    padding: '1px 5px',
-                    borderRadius: '99px'
-                  }}
-                >
-                  {faqMeta.count}
-                </span>
-              </button>
             </div>
 
             {/* Filter Pills */}
@@ -1099,12 +1030,6 @@ export default function PesanKomunikasiAdminView({ isModal = false, onClose = nu
         )}
 
       </div>
-
-      <ModalFaqAutoReply
-        isOpen={isFaqModalOpen}
-        onClose={() => setIsFaqModalOpen(false)}
-        onUpdated={fetchFaqSummary}
-      />
     </div>
   );
 }
