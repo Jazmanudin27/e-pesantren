@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import {
   BarChart3,
@@ -13,6 +13,7 @@ import {
   Download,
   Eye,
   ChevronRight,
+  ChevronDown,
   RotateCw,
   Calendar,
   School,
@@ -20,7 +21,9 @@ import {
   Users,
   Filter,
   CheckCircle2,
-  Search
+  Search,
+  X,
+  Check
 } from 'lucide-react';
 import { toastSuccess, toastError } from '../../utils/alert.util';
 
@@ -617,6 +620,217 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
   };
 };
 
+function SearchableSelect({
+  value,
+  onChange,
+  options = [],
+  placeholder = 'Pilih...',
+  searchPlaceholder = 'Cari opsi...',
+  maxVisible = 150
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const containerRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+        setQuery('');
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setQuery('');
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 10);
+    }
+  }, [open]);
+
+  const selectedObj = useMemo(
+    () => options.find((o) => String(o.value) === String(value)),
+    [options, value]
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => {
+      const lbl = String(o.label || '').toLowerCase();
+      const kw = String(o.keywords || '').toLowerCase();
+      return lbl.includes(q) || kw.includes(q);
+    });
+  }, [options, query]);
+
+  const visibleOptions = filtered.slice(0, maxVisible);
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((prev) => !prev);
+          if (open) setQuery('');
+        }}
+        style={{
+          width: '100%',
+          height: '31px',
+          padding: '0 9px',
+          borderRadius: '7px',
+          border: open ? '1px solid #0b4c7c' : '1px solid #cbd5e1',
+          fontSize: '0.74rem',
+          fontWeight: 600,
+          background: '#f8fafc',
+          color: '#0f172a',
+          outline: 'none',
+          boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '6px',
+          cursor: 'pointer',
+          textAlign: 'left'
+        }}
+      >
+        <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {selectedObj ? selectedObj.label : placeholder}
+        </span>
+        <ChevronDown
+          size={13}
+          color="#64748b"
+          style={{
+            flexShrink: 0,
+            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: 'transform 0.15s ease'
+          }}
+        />
+      </button>
+
+      {open && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            zIndex: 80,
+            background: '#ffffff',
+            borderRadius: '8px',
+            border: '1px solid #cbd5e1',
+            boxShadow: '0 10px 24px rgba(15, 23, 42, 0.14)',
+            overflow: 'hidden'
+          }}
+        >
+          <div style={{ padding: '6px', borderBottom: '1px solid #f1f5f9' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '6px',
+                padding: '0 8px',
+                height: '28px'
+              }}
+            >
+              <Search size={12} color="#94a3b8" />
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={searchPlaceholder}
+                style={{
+                  flex: 1,
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  fontSize: '0.72rem',
+                  color: '#0f172a'
+                }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, display: 'flex' }}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div style={{ maxHeight: '190px', overflowY: 'auto', padding: '4px' }}>
+            {visibleOptions.length === 0 ? (
+              <div style={{ padding: '12px 8px', textAlign: 'center', fontSize: '0.72rem', color: '#94a3b8' }}>
+                Tidak ditemukan
+              </div>
+            ) : (
+              visibleOptions.map((opt) => {
+                const isSelected = String(opt.value) === String(value);
+                return (
+                  <button
+                    key={String(opt.value)}
+                    type="button"
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                      setQuery('');
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '6px 8px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: isSelected ? '#e0f2fe' : 'transparent',
+                      color: isSelected ? '#0b4c7c' : '#334155',
+                      fontSize: '0.73rem',
+                      fontWeight: isSelected ? 700 : 500,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '6px',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {opt.label}
+                    </span>
+                    {isSelected && <Check size={12} color="#0b4c7c" style={{ flexShrink: 0 }} />}
+                  </button>
+                );
+              })
+            )}
+            {filtered.length > maxVisible && (
+              <div style={{ padding: '5px 8px', fontSize: '0.66rem', color: '#64748b', textAlign: 'center', borderTop: '1px solid #f1f5f9', marginTop: '2px' }}>
+                Menampilkan {maxVisible} dari {filtered.length} — ketik untuk mencari...
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function LaporanKeuanganDesktopView() {
   const initialRange = useMemo(() => getPresetRange('bulan_ini'), []);
   const [selectedKategori, setSelectedKategori] = useState('rekap_santri');
@@ -626,7 +840,6 @@ export default function LaporanKeuanganDesktopView() {
   const [sekolah, setSekolah] = useState('Semua');
   const [asrama, setAsrama] = useState('Semua');
   const [santriId, setSantriId] = useState('');
-  const [santriFilterText, setSantriFilterText] = useState('');
   const [metode, setMetode] = useState('Semua');
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [formatLap, setFormatLap] = useState('standar');
@@ -656,17 +869,75 @@ export default function LaporanKeuanganDesktopView() {
     [selectedKategori]
   );
 
-  const filteredSantriOptions = useMemo(() => {
-    const q = santriFilterText.trim().toLowerCase();
-    if (!q) return santriList.slice(0, 200);
-    return santriList
-      .filter(
-        (s) =>
-          String(s.nama_santri || '').toLowerCase().includes(q) ||
-          String(s.nis || '').toLowerCase().includes(q)
-      )
-      .slice(0, 200);
-  }, [santriList, santriFilterText]);
+  const sekolahOptions = useMemo(
+    () => [
+      { value: 'Semua', label: 'Semua Sekolah', keywords: 'semua smp sma smk kuliah' },
+      { value: 'SMP', label: 'SMP Nurul Wafa', keywords: 'smp' },
+      { value: 'SMA', label: 'SMA Nurul Wafa', keywords: 'sma' },
+      { value: 'SMK', label: 'SMK Nurul Wafa', keywords: 'smk' },
+      { value: 'Kuliah', label: 'Kuliah', keywords: 'kuliah mahasiswa' }
+    ],
+    []
+  );
+
+  const asramaOptions = useMemo(
+    () => [
+      { value: 'Semua', label: 'Semua Asrama', keywords: 'semua komplek' },
+      ...asramaList.map((a) => ({
+        value: a.nama_asrama,
+        label: a.nama_asrama,
+        keywords: a.nama_asrama
+      }))
+    ],
+    [asramaList]
+  );
+
+  const santriOptions = useMemo(
+    () => [
+      { value: '', label: `Semua Santri (${santriList.length} Santri)`, keywords: 'semua santri' },
+      ...santriList.map((s) => ({
+        value: String(s.id),
+        label: `${s.nama_santri} (${s.nis || '-'})${s.nama_sekolah ? ` - ${s.nama_sekolah}` : ''}`,
+        keywords: `${s.nama_santri || ''} ${s.nis || ''} ${s.nama_sekolah || ''} ${s.nama_asrama || ''}`
+      }))
+    ],
+    [santriList]
+  );
+
+  const metodeOptions = useMemo(
+    () => [
+      { value: 'Semua', label: 'Semua Metode', keywords: 'semua tunai transfer' },
+      { value: 'Tunai', label: 'Kas Tunai Saja', keywords: 'tunai cash kas' },
+      { value: 'Transfer', label: 'Transfer Bank Saja', keywords: 'transfer bank tf' }
+    ],
+    []
+  );
+
+  const statusOrFormatOptions = useMemo(() => {
+    if (['pembayaran', 'setoran', 'infak'].includes(selectedKategori)) {
+      if (selectedKategori === 'setoran') {
+        return [
+          { value: 'Semua', label: 'Semua Status', keywords: 'semua' },
+          { value: 'Disetujui', label: 'Disetujui Owner', keywords: 'disetujui acc sah' },
+          { value: 'Menunggu Approval', label: 'Menunggu Approval', keywords: 'menunggu pending' },
+          { value: 'Ditolak', label: 'Ditolak Owner', keywords: 'ditolak reject' }
+        ];
+      }
+      return [
+        { value: 'Berhasil', label: 'Berhasil / Sah Saja', keywords: 'berhasil sah lunas' },
+        { value: 'Semua', label: 'Semua Status', keywords: 'semua' },
+        { value: 'Pending', label: 'Pending / Menunggu Verifikasi', keywords: 'pending menunggu' },
+        { value: 'Ditolak', label: 'Ditolak', keywords: 'ditolak' }
+      ];
+    }
+    if (selectedKategori === 'rekap_santri') {
+      return [
+        { value: 'standar', label: 'Santri dengan Pembayaran', keywords: 'standar bayar' },
+        { value: 'semua_santri', label: 'Semua Santri (Termasuk Rp 0)', keywords: 'semua nol 0' }
+      ];
+    }
+    return [{ value: 'standar', label: 'Standar (Tabel Lengkap)', keywords: 'standar tabel' }];
+  }, [selectedKategori]);
 
   const handleSelectPreset = (key) => {
     setPreset(key);
@@ -1084,9 +1355,11 @@ export default function LaporanKeuanganDesktopView() {
           </div>
         </div>
 
-        {/* KOLOM KANAN: PANEL FILTER COMPACT */}
+        {/* KOLOM KANAN: PANEL FILTER COMPACT (COL-6) */}
         <div
           style={{
+            width: '100%',
+            maxWidth: '560px',
             background: '#ffffff',
             borderRadius: '11px',
             border: '1px solid #e2e8f0',
@@ -1100,10 +1373,8 @@ export default function LaporanKeuanganDesktopView() {
             paddingBottom: '8px',
             marginBottom: '10px',
             display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '8px'
+            flexDirection: 'column',
+            gap: '6px'
           }}>
             <div>
               <h3 style={{ margin: 0, fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>
@@ -1115,7 +1386,7 @@ export default function LaporanKeuanganDesktopView() {
             </div>
 
             {/* Preset Periode Cepat */}
-            <div style={{ display: 'inline-flex', gap: '2px', background: '#f1f5f9', padding: '3px', borderRadius: '7px' }}>
+            <div style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: '2px', background: '#f1f5f9', padding: '3px', borderRadius: '7px', flexWrap: 'wrap' }}>
               {[
                 { key: 'hari_ini', label: 'Hari Ini' },
                 { key: 'bulan_ini', label: 'Bulan Ini' },
@@ -1144,24 +1415,20 @@ export default function LaporanKeuanganDesktopView() {
             </div>
           </div>
 
-          {/* Grid Filter Multi-Kolom Compact */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px 10px' }}>
+          {/* Form Ke Bawah Semua (Kecuali Dari & Sampai Tanggal Dibagi 2) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {showDimSekolah && (
               <div>
                 <label style={compactLabelStyle}>
                   <School size={12} color="#0b4c7c" /> Jenjang Sekolah
                 </label>
-                <select
+                <SearchableSelect
                   value={sekolah}
-                  onChange={(e) => setSekolah(e.target.value)}
-                  style={compactInputStyle}
-                >
-                  <option value="Semua">Semua Sekolah</option>
-                  <option value="SMP">SMP Nurul Wafa</option>
-                  <option value="SMA">SMA Nurul Wafa</option>
-                  <option value="SMK">SMK Nurul Wafa</option>
-                  <option value="Kuliah">Kuliah</option>
-                </select>
+                  onChange={setSekolah}
+                  options={sekolahOptions}
+                  placeholder="Semua Sekolah"
+                  searchPlaceholder="Cari jenjang sekolah..."
+                />
               </div>
             )}
 
@@ -1170,18 +1437,28 @@ export default function LaporanKeuanganDesktopView() {
                 <label style={compactLabelStyle}>
                   <Building2 size={12} color="#0b4c7c" /> Asrama / Komplek
                 </label>
-                <select
+                <SearchableSelect
                   value={asrama}
-                  onChange={(e) => setAsrama(e.target.value)}
-                  style={compactInputStyle}
-                >
-                  <option value="Semua">Semua Asrama</option>
-                  {asramaList.map((a) => (
-                    <option key={a.id} value={a.nama_asrama}>
-                      {a.nama_asrama}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setAsrama}
+                  options={asramaOptions}
+                  placeholder="Semua Asrama"
+                  searchPlaceholder="Cari nama asrama..."
+                />
+              </div>
+            )}
+
+            {showDimSantri && (
+              <div>
+                <label style={compactLabelStyle}>
+                  <Users size={12} color="#0b4c7c" /> Santri
+                </label>
+                <SearchableSelect
+                  value={santriId}
+                  onChange={setSantriId}
+                  options={santriOptions}
+                  placeholder={`Semua Santri (${santriList.length} Santri)`}
+                  searchPlaceholder="Ketik nama atau NIS santri..."
+                />
               </div>
             )}
 
@@ -1190,15 +1467,13 @@ export default function LaporanKeuanganDesktopView() {
                 <label style={compactLabelStyle}>
                   <Filter size={12} color="#0b4c7c" /> Metode Pembayaran
                 </label>
-                <select
+                <SearchableSelect
                   value={metode}
-                  onChange={(e) => setMetode(e.target.value)}
-                  style={compactInputStyle}
-                >
-                  <option value="Semua">Semua Metode</option>
-                  <option value="Tunai">Kas Tunai Saja</option>
-                  <option value="Transfer">Transfer Bank Saja</option>
-                </select>
+                  onChange={setMetode}
+                  options={metodeOptions}
+                  placeholder="Semua Metode"
+                  searchPlaceholder="Cari metode pembayaran..."
+                />
               </div>
             )}
 
@@ -1207,48 +1482,17 @@ export default function LaporanKeuanganDesktopView() {
                 <CheckCircle2 size={12} color="#0b4c7c" />
                 {showStatusFilter ? 'Status Transaksi' : 'Format Laporan'}
               </label>
-              {showStatusFilter ? (
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  style={compactInputStyle}
-                >
-                  {selectedKategori === 'setoran' ? (
-                    <>
-                      <option value="Semua">Semua Status</option>
-                      <option value="Disetujui">Disetujui Owner</option>
-                      <option value="Menunggu Approval">Menunggu Approval</option>
-                      <option value="Ditolak">Ditolak Owner</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="Berhasil">Berhasil / Sah Saja</option>
-                      <option value="Semua">Semua Status</option>
-                      <option value="Pending">Pending / Menunggu Verifikasi</option>
-                      <option value="Ditolak">Ditolak</option>
-                    </>
-                  )}
-                </select>
-              ) : (
-                <select
-                  value={formatLap}
-                  onChange={(e) => setFormatLap(e.target.value)}
-                  style={compactInputStyle}
-                >
-                  {selectedKategori === 'rekap_santri' ? (
-                    <>
-                      <option value="standar">Santri dengan Pembayaran</option>
-                      <option value="semua_santri">Semua Santri (Termasuk Rp 0)</option>
-                    </>
-                  ) : (
-                    <option value="standar">Standar (Tabel Lengkap)</option>
-                  )}
-                </select>
-              )}
+              <SearchableSelect
+                value={showStatusFilter ? statusFilter : formatLap}
+                onChange={showStatusFilter ? setStatusFilter : setFormatLap}
+                options={statusOrFormatOptions}
+                placeholder="Pilih..."
+                searchPlaceholder={showStatusFilter ? 'Cari status...' : 'Cari format...'}
+              />
             </div>
 
             {selectedKategori !== 'piutang' && (
-              <>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <div>
                   <label style={compactLabelStyle}>
                     <Calendar size={12} color="#0b4c7c" /> Dari Tanggal <span style={{ color: '#ef4444' }}>*</span>
@@ -1276,38 +1520,6 @@ export default function LaporanKeuanganDesktopView() {
                     }}
                     style={compactInputStyle}
                   />
-                </div>
-              </>
-            )}
-
-            {showDimSantri && (
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={compactLabelStyle}>
-                  <Users size={12} color="#0b4c7c" /> Filter Santri
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.8fr', gap: '8px' }}>
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <Search size={12} color="#94a3b8" style={{ position: 'absolute', left: '9px' }} />
-                    <input
-                      type="text"
-                      placeholder="Ketik nama / NIS santri..."
-                      value={santriFilterText}
-                      onChange={(e) => setSantriFilterText(e.target.value)}
-                      style={{ ...compactInputStyle, paddingLeft: '27px', background: '#ffffff' }}
-                    />
-                  </div>
-                  <select
-                    value={santriId}
-                    onChange={(e) => setSantriId(e.target.value)}
-                    style={compactInputStyle}
-                  >
-                    <option value="">Semua Santri ({santriList.length} Santri)</option>
-                    {filteredSantriOptions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nama_santri} ({s.nis || '-'}) {s.nama_sekolah ? `- ${s.nama_sekolah}` : ''}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
             )}
