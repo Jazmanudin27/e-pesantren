@@ -749,6 +749,7 @@ export default function MobilePengembangan() {
 
     try {
       setSubmitting(true);
+      const isLulus = evalForm.status_kelulusan === "Lulus";
       const payload = {
         kategori_id: parseInt(evalForm.kategori_id),
         kelas_id:
@@ -761,19 +762,10 @@ export default function MobilePengembangan() {
         evaluasi: [
           {
             santri_id: evalForm.santri_id,
-            status_kelulusan: evalForm.status_kelulusan,
-            permasalahan:
-              evalForm.status_kelulusan === "Tidak Lulus"
-                ? evalForm.permasalahan
-                : [],
-            penyebab:
-              evalForm.status_kelulusan === "Tidak Lulus"
-                ? evalForm.penyebab
-                : [],
-            tindakan:
-              evalForm.status_kelulusan === "Tidak Lulus"
-                ? evalForm.tindakan
-                : [],
+            status_kelulusan: isLulus ? "Lulus" : "Tidak Lulus",
+            permasalahan: !isLulus ? evalForm.permasalahan : [],
+            penyebab: !isLulus ? evalForm.penyebab : [],
+            tindakan: !isLulus ? evalForm.tindakan : [],
             catatan_tambahan: evalForm.catatan_tambahan || "",
           },
         ],
@@ -2783,7 +2775,7 @@ export default function MobilePengembangan() {
                   onClick={() =>
                     setEvalForm((prev) => ({
                       ...prev,
-                      status_kelulusan: "Belum Lulus",
+                      status_kelulusan: "Tidak Lulus",
                     }))
                   }
                   style={{

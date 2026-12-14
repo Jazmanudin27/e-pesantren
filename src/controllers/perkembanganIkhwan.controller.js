@@ -324,6 +324,9 @@ export const saveEvaluasiBatch = async (req, res) => {
         catatan_tambahan
       } = item;
 
+      const rawStatus = String(status_kelulusan || 'Lulus').trim().toLowerCase();
+      const normalizedStatus = rawStatus === 'lulus' ? 'Lulus' : 'Tidak Lulus';
+
       const pJson = Array.isArray(permasalahan) ? JSON.stringify(permasalahan) : (permasalahan ? JSON.stringify([permasalahan]) : '[]');
       const cJson = Array.isArray(penyebab) ? JSON.stringify(penyebab) : (penyebab ? JSON.stringify([penyebab]) : '[]');
       const tJson = Array.isArray(tindakan) ? JSON.stringify(tindakan) : (tindakan ? JSON.stringify([tindakan]) : '[]');
@@ -340,7 +343,7 @@ export const saveEvaluasiBatch = async (req, res) => {
           catatan_tambahan = VALUES(catatan_tambahan),
           asatidz_pencatat = VALUES(asatidz_pencatat),
           updated_at = NOW()
-      `, [santri_id, kategori_id, kelas_id || null, tanggal, status_kelulusan || 'Lulus', pJson, cJson, tJson, catatan_tambahan || null, author]);
+      `, [santri_id, kategori_id, kelas_id || null, tanggal, normalizedStatus, pJson, cJson, tJson, catatan_tambahan || null, author]);
     }
 
     await connection.commit();
@@ -398,8 +401,10 @@ export const getRekapEvaluasi = async (req, res) => {
     }
 
     if (status && !String(status).toLowerCase().includes('semua')) {
+      const normalizedQueryStatus =
+        String(status).trim().toLowerCase() === 'lulus' ? 'Lulus' : 'Tidak Lulus';
       sql += ` AND ev.status_kelulusan = ? `;
-      params.push(status);
+      params.push(normalizedQueryStatus);
     }
 
     if (search && search.trim() !== '') {
