@@ -10,6 +10,7 @@ import {
   Sparkles,
   Layers,
   ArrowRight,
+  LogOut,
 } from "lucide-react";
 
 export default function MaintenanceScreen({
@@ -17,6 +18,7 @@ export default function MaintenanceScreen({
   message,
   estimatedTime,
   onRefresh,
+  onLogout,
 }) {
   const [checking, setChecking] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
@@ -59,6 +61,23 @@ export default function MaintenanceScreen({
       });
     } finally {
       setChecking(false);
+    }
+  };
+
+  const handleLogout = () => {
+    if (typeof onLogout === "function") {
+      onLogout();
+      return;
+    }
+    try {
+      localStorage.removeItem("desktop_session");
+      localStorage.removeItem("mobile_session");
+      localStorage.removeItem("token");
+      sessionStorage.clear();
+      window.location.hash = "#login";
+      window.location.reload();
+    } catch (e) {
+      window.location.reload();
     }
   };
 
@@ -549,10 +568,69 @@ export default function MaintenanceScreen({
           </div>
         )}
 
+        {/* Tombol Aksi: Cek Status & Logout */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "10px",
+            marginTop: "6px",
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleCheckStatus}
+            disabled={checking}
+            style={{
+              height: "42px",
+              padding: "0 14px",
+              borderRadius: "12px",
+              border: "none",
+              background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+              color: "#ffffff",
+              fontSize: "0.82rem",
+              fontWeight: 800,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "7px",
+              cursor: checking ? "not-allowed" : "pointer",
+              opacity: checking ? 0.78 : 1,
+              boxShadow: "0 6px 16px -4px rgba(16, 185, 129, 0.4)",
+            }}
+          >
+            <RotateCw size={15} className={checking ? "animate-spin" : ""} />
+            <span>{checking ? "Mengecek..." : "Cek Status"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            style={{
+              height: "42px",
+              padding: "0 14px",
+              borderRadius: "12px",
+              border: "1.5px solid #fecaca",
+              background: "#fef2f2",
+              color: "#dc2626",
+              fontSize: "0.82rem",
+              fontWeight: 800,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "7px",
+              cursor: "pointer",
+            }}
+          >
+            <LogOut size={15} />
+            <span>Logout</span>
+          </button>
+        </div>
+
         {/* Footer Brand */}
         <div
           style={{
-            marginTop: "22px",
+            marginTop: "16px",
             fontSize: "0.7rem",
             color: "#94a3b8",
             display: "flex",
