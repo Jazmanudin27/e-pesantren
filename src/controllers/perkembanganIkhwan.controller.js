@@ -1,23 +1,81 @@
 import pool from '../config/database.js';
 import { sendSuccess, sendError } from '../utils/response.util.js';
 
+let isKategoriUnified = false;
+
 /**
- * 1. Mengambil Seluruh Kategori Perkembangan Santri (Laki-Laki / Perempuan) beserta Item Master
+ * Satukan kategori perkembangan Putra & Putri yang duplikat menjadi satu daftar bersama (gender = 'Semua')
+ */
+const unifyGenderKategoriOnce = async () => {
+  if (isKategoriUnified) return;
+  try {
+    const [allKat] = await pool.query(`SELECT * FROM perkembangan_kategori ORDER BY id ASC`);
+    const groups = new Map();
+    for (const row of allKat || []) {
+      const normKey = String(row.nama_kategori || '').trim().toUpperCase();
+      if (!normKey) continue;
+      if (!groups.has(normKey)) groups.set(normKey, []);
+      groups.get(normKey).push(row);
+    }
+
+    for (const group of groups.values()) {
+      if (group.length <= 1) continue;
+      const primaryId = group[0].id;
+
+      for (const dup of group.slice(1)) {
+        await pool.query(
+          `UPDATE IGNORE perkembangan_evaluasi_santri SET kategori_id = ? WHERE kategori_id = ?`,
+          [primaryId, dup.id]
+        ).catch(() => {});
+        await pool.query(
+          `DELETE FROM perkembangan_evaluasi_santri WHERE kategori_id = ?`,
+          [dup.id]
+        ).catch(() => {});
+
+        const [[primaryItemCount]] = await pool.query(
+          `SELECT COUNT(*) AS cnt FROM perkembangan_master_item WHERE kategori_id = ?`,
+          [primaryId]
+        ).catch(() => [[{ cnt: 0 }]]);
+
+        if (Number(primaryItemCount?.cnt || 0) === 0) {
+          await pool.query(
+            `UPDATE perkembangan_master_item SET kategori_id = ? WHERE kategori_id = ?`,
+            [primaryId, dup.id]
+          ).catch(() => {});
+        } else {
+          await pool.query(
+            `DELETE FROM perkembangan_master_item WHERE kategori_id = ?`,
+            [dup.id]
+          ).catch(() => {});
+        }
+
+        await pool.query(
+          `DELETE FROM perkembangan_kategori WHERE id = ?`,
+          [dup.id]
+        ).catch(() => {});
+      }
+    }
+
+    await pool.query(
+      `UPDATE perkembangan_kategori SET gender = 'Semua' WHERE gender IS NULL OR gender != 'Semua'`
+    ).catch(() => {});
+
+    isKategoriUnified = true;
+  } catch (err) {
+    console.warn('[UNIFY KATEGORI NOTICE]', err.message);
+  }
+};
+
+/**
+ * 1. Mengambil Seluruh Kategori Perkembangan Santri (Satu Daftar Bersama) beserta Item Master
  * (Permasalahan, Penyebab, Tindakan)
  */
 export const getMasterPerkembangan = async (req, res) => {
   try {
-    const { gender } = req.query; // 'L' | 'P' | 'Semua'
-    let sqlKat = `SELECT * FROM perkembangan_kategori `;
-    const params = [];
-
-    if (gender && gender !== 'Semua') {
-      sqlKat += ` WHERE gender = ? OR gender = 'Semua' `;
-      params.push(gender.toUpperCase());
-    }
-    sqlKat += ` ORDER BY urutan ASC, id ASC `;
-
-    const [kategoriRows] = await pool.query(sqlKat, params);
+    await unifyGenderKategoriOnce();
+    const [kategoriRows] = await pool.query(
+      `SELECT * FROM perkembangan_kategori ORDER BY urutan ASC, id ASC`
+    );
 
     const [itemRows] = await pool.query(`
       SELECT * FROM perkembangan_master_item 
@@ -45,17 +103,15 @@ export const getMasterPerkembangan = async (req, res) => {
  */
 export const createKategori = async (req, res) => {
   try {
-    const { nama_kategori, deskripsi, gender } = req.body;
-    if (!nama_kategori) {
+    const { nama_kategori, deskripsi } = req.body;
+    if (!nama_kategori || !String(nama_kategori).trim()) {
       return sendError(res, 'Nama kategori wajib diisi', 400);
     }
 
-    const targetGender = ['L', 'P', 'Semua'].includes(gender) ? gender : 'L';
-
     const [resKat] = await pool.query(`
       INSERT INTO perkembangan_kategori (nama_kategori, deskripsi, gender)
-      VALUES (?, ?, ?)
-    `, [nama_kategori.trim(), deskripsi || null, targetGender]);
+      VALUES (?, ?, 'Semua')
+    `, [String(nama_kategori).trim(), deskripsi || null]);
 
     return sendSuccess(res, 'Kategori perkembangan berhasil ditambahkan', { id: resKat.insertId });
   } catch (err) {
@@ -69,16 +125,15 @@ export const createKategori = async (req, res) => {
 export const updateKategori = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nama_kategori, deskripsi, gender } = req.body;
+    const { nama_kategori, deskripsi } = req.body;
     if (!nama_kategori || !String(nama_kategori).trim()) {
       return sendError(res, 'Nama kategori wajib diisi', 400);
     }
-    const targetGender = ['L', 'P', 'Semua'].includes(gender) ? gender : null;
     await pool.query(`
       UPDATE perkembangan_kategori
-      SET nama_kategori = ?, deskripsi = ?, gender = COALESCE(?, gender)
+      SET nama_kategori = ?, deskripsi = ?, gender = 'Semua'
       WHERE id = ?
-    `, [String(nama_kategori).trim(), deskripsi || null, targetGender, id]);
+    `, [String(nama_kategori).trim(), deskripsi || null, id]);
     return sendSuccess(res, 'Kategori berhasil diperbarui');
   } catch (err) {
     return sendError(res, err.message, 500);

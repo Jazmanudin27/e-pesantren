@@ -197,7 +197,6 @@ export default function MobilePengembangan() {
     id: null,
     nama_kategori: "",
     deskripsi: "",
-    gender: "Semua",
   });
   const [savingBidang, setSavingBidang] = useState(false);
 
@@ -327,16 +326,13 @@ export default function MobilePengembangan() {
         }));
       } else {
         setEvalForm((prev) => {
-          const matching = list.filter(
-            (k) => !k.gender || k.gender === prev.gender || k.gender === "Semua",
-          );
-          const stillExists = matching.some(
+          const stillExists = list.some(
             (k) => String(k.id) === String(prev.kategori_id),
           );
           if (stillExists) return prev;
           return {
             ...prev,
-            kategori_id: matching[0] ? String(matching[0].id) : "",
+            kategori_id: list[0] ? String(list[0].id) : "",
             permasalahan: [],
             penyebab: [],
             tindakan: [],
@@ -353,7 +349,6 @@ export default function MobilePengembangan() {
       id: null,
       nama_kategori: "",
       deskripsi: "",
-      gender: evalForm.gender || "Semua",
     });
     setIsBidangModalOpen(true);
   };
@@ -371,7 +366,7 @@ export default function MobilePengembangan() {
       const payload = {
         nama_kategori: cleanName,
         deskripsi: bidangForm.deskripsi.trim(),
-        gender: bidangForm.gender || "Semua",
+        gender: "Semua",
       };
 
       if (bidangForm.id) {
@@ -384,7 +379,6 @@ export default function MobilePengembangan() {
           id: null,
           nama_kategori: "",
           deskripsi: "",
-          gender: evalForm.gender || "Semua",
         });
         await fetchMasterKategoriOnly();
       } else {
@@ -397,7 +391,6 @@ export default function MobilePengembangan() {
           id: null,
           nama_kategori: "",
           deskripsi: "",
-          gender: evalForm.gender || "Semua",
         });
         await fetchMasterKategoriOnly(res.data?.data?.id || null);
       }
@@ -416,7 +409,6 @@ export default function MobilePengembangan() {
       id: kat.id,
       nama_kategori: kat.nama_kategori || "",
       deskripsi: kat.deskripsi || "",
-      gender: kat.gender || "Semua",
     });
   };
 
@@ -437,7 +429,6 @@ export default function MobilePengembangan() {
           id: null,
           nama_kategori: "",
           deskripsi: "",
-          gender: evalForm.gender || "Semua",
         });
       }
       await fetchMasterKategoriOnly();
@@ -839,9 +830,7 @@ export default function MobilePengembangan() {
     ).toUpperCase();
     const detectedGender = rawJk.startsWith("P") ? "P" : "L";
 
-    const availableKats = (masterKategoriRef.current || []).filter(
-      (k) => !k.gender || k.gender === detectedGender || k.gender === "Semua",
-    );
+    const availableKats = masterKategoriRef.current || [];
     // Prioritaskan kategori yang sedang dipilih di header, jika cocok
     const defaultKatId =
       selectedBidang &&
@@ -996,10 +985,8 @@ export default function MobilePengembangan() {
     }
   };
 
-  // Filter Kategori untuk Modal Evaluasi (sesuai gender santri yang dinilai)
-  const kategoriForEvalModal = masterKategoriAll.filter(
-    (k) => !k.gender || k.gender === evalForm.gender || k.gender === "Semua",
-  );
+  // Semua bidang uji berlaku bersama untuk semua santri
+  const kategoriForEvalModal = masterKategoriAll;
   const activeEvalKategoriObj =
     kategoriForEvalModal.find(
       (k) => String(k.id) === String(evalForm.kategori_id),
@@ -3417,7 +3404,6 @@ export default function MobilePengembangan() {
                           id: null,
                           nama_kategori: "",
                           deskripsi: "",
-                          gender: evalForm.gender || "Semua",
                         })
                       }
                       style={{
@@ -3470,77 +3456,37 @@ export default function MobilePengembangan() {
                   />
                 </div>
 
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1.2fr",
-                    gap: "8px",
-                  }}
-                >
-                  <div>
-                    <label
-                      style={{
-                        display: "block",
-                        fontSize: "0.68rem",
-                        fontWeight: 700,
-                        color: "#475569",
-                        marginBottom: "3px",
-                      }}
-                    >
-                      Target Gender
-                    </label>
-                    <select
-                      value={bidangForm.gender}
-                      onChange={(e) =>
-                        setBidangForm((p) => ({ ...p, gender: e.target.value }))
-                      }
-                      style={{
-                        width: "100%",
-                        padding: "7px 8px",
-                        borderRadius: "8px",
-                        border: "1px solid #cbd5e1",
-                        fontSize: "0.74rem",
-                        background: "#ffffff",
-                      }}
-                    >
-                      <option value="Semua">Semua (L &amp; P)</option>
-                      <option value="L">Putra (L)</option>
-                      <option value="P">Putri (P)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label
-                      style={{
-                        display: "block",
-                        fontSize: "0.68rem",
-                        fontWeight: 700,
-                        color: "#475569",
-                        marginBottom: "3px",
-                      }}
-                    >
-                      Deskripsi (Opsional)
-                    </label>
-                    <input
-                      type="text"
-                      value={bidangForm.deskripsi}
-                      onChange={(e) =>
-                        setBidangForm((p) => ({
-                          ...p,
-                          deskripsi: e.target.value,
-                        }))
-                      }
-                      placeholder="Keterangan singkat..."
-                      style={{
-                        width: "100%",
-                        padding: "7px 9px",
-                        borderRadius: "8px",
-                        border: "1px solid #cbd5e1",
-                        fontSize: "0.74rem",
-                        boxSizing: "border-box",
-                      }}
-                    />
-                  </div>
+                <div>
+                  <label
+                    style={{
+                      display: "block",
+                      fontSize: "0.68rem",
+                      fontWeight: 700,
+                      color: "#475569",
+                      marginBottom: "3px",
+                    }}
+                  >
+                    Deskripsi (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={bidangForm.deskripsi}
+                    onChange={(e) =>
+                      setBidangForm((p) => ({
+                        ...p,
+                        deskripsi: e.target.value,
+                      }))
+                    }
+                    placeholder="Keterangan singkat..."
+                    style={{
+                      width: "100%",
+                      padding: "7px 9px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "0.74rem",
+                      boxSizing: "border-box",
+                    }}
+                  />
                 </div>
 
                 <button
@@ -3618,39 +3564,9 @@ export default function MobilePengembangan() {
                             fontSize: "0.76rem",
                             fontWeight: 800,
                             color: "#0f172a",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "6px",
-                            flexWrap: "wrap",
                           }}
                         >
                           <span>{kat.nama_kategori}</span>
-                          <span
-                            style={{
-                              fontSize: "0.6rem",
-                              fontWeight: 700,
-                              padding: "1px 6px",
-                              borderRadius: "99px",
-                              background:
-                                kat.gender === "P"
-                                  ? "#fce7f3"
-                                  : kat.gender === "L"
-                                    ? "#e0f2fe"
-                                    : "#ecfdf5",
-                              color:
-                                kat.gender === "P"
-                                  ? "#be185d"
-                                  : kat.gender === "L"
-                                    ? "#0369a1"
-                                    : "#047857",
-                            }}
-                          >
-                            {kat.gender === "P"
-                              ? "Putri (P)"
-                              : kat.gender === "L"
-                                ? "Putra (L)"
-                                : "Semua"}
-                          </span>
                         </div>
                         {kat.deskripsi && (
                           <div
