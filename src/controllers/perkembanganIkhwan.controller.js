@@ -69,10 +69,16 @@ export const createKategori = async (req, res) => {
 export const updateKategori = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nama_kategori, deskripsi } = req.body;
+    const { nama_kategori, deskripsi, gender } = req.body;
+    if (!nama_kategori || !String(nama_kategori).trim()) {
+      return sendError(res, 'Nama kategori wajib diisi', 400);
+    }
+    const targetGender = ['L', 'P', 'Semua'].includes(gender) ? gender : null;
     await pool.query(`
-      UPDATE perkembangan_kategori SET nama_kategori = ?, deskripsi = ? WHERE id = ?
-    `, [nama_kategori, deskripsi, id]);
+      UPDATE perkembangan_kategori
+      SET nama_kategori = ?, deskripsi = ?, gender = COALESCE(?, gender)
+      WHERE id = ?
+    `, [String(nama_kategori).trim(), deskripsi || null, targetGender, id]);
     return sendSuccess(res, 'Kategori berhasil diperbarui');
   } catch (err) {
     return sendError(res, err.message, 500);

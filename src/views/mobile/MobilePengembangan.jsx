@@ -26,6 +26,7 @@ import {
   FileCheck,
   CheckCircle,
   XCircle,
+  Plus,
 } from "lucide-react";
 import {
   showConfirm,
@@ -190,6 +191,16 @@ export default function MobilePengembangan() {
     catatan_tambahan: "",
   });
 
+  // Modal Kelola Bidang Uji Pengembangan (Tambah, Edit, Hapus ke MySQL)
+  const [isBidangModalOpen, setIsBidangModalOpen] = useState(false);
+  const [bidangForm, setBidangForm] = useState({
+    id: null,
+    nama_kategori: "",
+    deskripsi: "",
+    gender: "Semua",
+  });
+  const [savingBidang, setSavingBidang] = useState(false);
+
   // Simpan preferensi pilihan di localStorage
   useEffect(() => {
     if (selectedKelas) {
@@ -295,6 +306,147 @@ export default function MobilePengembangan() {
       const rData = res.data?.data || res.data?.rekap || [];
       setRekapList(Array.isArray(rData) ? rData : []);
     } catch (e) {}
+  };
+
+  const fetchMasterKategoriOnly = async (selectNewId = null) => {
+    try {
+      const resMaster = await axios.get(
+        "/api/perkembangan-ikhwan/master?gender=Semua",
+      );
+      const katData = resMaster.data?.data || resMaster.data?.kategori || [];
+      const list = Array.isArray(katData) ? katData : [];
+      setMasterKategoriAll(list);
+
+      if (selectNewId) {
+        setEvalForm((prev) => ({
+          ...prev,
+          kategori_id: String(selectNewId),
+          permasalahan: [],
+          penyebab: [],
+          tindakan: [],
+        }));
+      } else {
+        setEvalForm((prev) => {
+          const matching = list.filter(
+            (k) => !k.gender || k.gender === prev.gender || k.gender === "Semua",
+          );
+          const stillExists = matching.some(
+            (k) => String(k.id) === String(prev.kategori_id),
+          );
+          if (stillExists) return prev;
+          return {
+            ...prev,
+            kategori_id: matching[0] ? String(matching[0].id) : "",
+            permasalahan: [],
+            penyebab: [],
+            tindakan: [],
+          };
+        });
+      }
+    } catch (e) {
+      console.warn("Gagal memuat ulang bidang uji:", e);
+    }
+  };
+
+  const handleOpenKelolaBidang = () => {
+    setBidangForm({
+      id: null,
+      nama_kategori: "",
+      deskripsi: "",
+      gender: evalForm.gender || "Semua",
+    });
+    setIsBidangModalOpen(true);
+  };
+
+  const handleSaveBidang = async (e) => {
+    e.preventDefault();
+    const cleanName = bidangForm.nama_kategori.trim();
+    if (!cleanName) {
+      showError("Validasi Gagal", "Nama bidang uji wajib diisi.");
+      return;
+    }
+
+    try {
+      setSavingBidang(true);
+      const payload = {
+        nama_kategori: cleanName,
+        deskripsi: bidangForm.deskripsi.trim(),
+        gender: bidangForm.gender || "Semua",
+      };
+
+      if (bidangForm.id) {
+        await axios.put(
+          `/api/perkembangan-ikhwan/kategori/${bidangForm.id}`,
+          payload,
+        );
+        toastSuccess("Bidang uji berhasil diperbarui");
+        setBidangForm({
+          id: null,
+          nama_kategori: "",
+          deskripsi: "",
+          gender: evalForm.gender || "Semua",
+        });
+        await fetchMasterKategoriOnly();
+      } else {
+        const res = await axios.post(
+          "/api/perkembangan-ikhwan/kategori",
+          payload,
+        );
+        toastSuccess("Bidang uji berhasil ditambahkan");
+        setBidangForm({
+          id: null,
+          nama_kategori: "",
+          deskripsi: "",
+          gender: evalForm.gender || "Semua",
+        });
+        await fetchMasterKategoriOnly(res.data?.data?.id || null);
+      }
+    } catch (err) {
+      showError(
+        "Gagal Menyimpan",
+        err.response?.data?.message || err.message,
+      );
+    } finally {
+      setSavingBidang(false);
+    }
+  };
+
+  const handleEditBidang = (kat) => {
+    setBidangForm({
+      id: kat.id,
+      nama_kategori: kat.nama_kategori || "",
+      deskripsi: kat.deskripsi || "",
+      gender: kat.gender || "Semua",
+    });
+  };
+
+  const handleDeleteBidang = async (kat) => {
+    const ok = await showConfirm(
+      "Hapus Bidang Uji?",
+      `Hapus bidang "${kat.nama_kategori}" beserta item diagnostiknya dari database?`,
+      "Ya, Hapus",
+      "Batal",
+    );
+    if (!ok) return;
+
+    try {
+      await axios.delete(`/api/perkembangan-ikhwan/kategori/${kat.id}`);
+      toastSuccess("Bidang uji berhasil dihapus");
+      if (bidangForm.id === kat.id) {
+        setBidangForm({
+          id: null,
+          nama_kategori: "",
+          deskripsi: "",
+          gender: evalForm.gender || "Semua",
+        });
+      }
+      await fetchMasterKategoriOnly();
+    } catch (err) {
+      showError(
+        "Gagal Menghapus",
+        err.response?.data?.message || err.message,
+      );
+    }
   };
 
   const playSuccessSound = () => {
@@ -2598,17 +2750,45 @@ export default function MobilePengembangan() {
 
             {/* STEP 1: PILIH BIDANG PENGEMBANGAN */}
             <div>
-              <label
+              <div
                 style={{
-                  display: "block",
-                  fontSize: "0.75rem",
-                  fontWeight: 800,
-                  color: "#334155",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
                   marginBottom: "6px",
+                  gap: "8px",
                 }}
               >
-                1. Pilih Bidang Uji Pengembangan:
-              </label>
+                <label
+                  style={{
+                    fontSize: "0.75rem",
+                    fontWeight: 800,
+                    color: "#334155",
+                    margin: 0,
+                  }}
+                >
+                  1. Pilih Bidang Uji Pengembangan:
+                </label>
+                <button
+                  type="button"
+                  onClick={handleOpenKelolaBidang}
+                  style={{
+                    padding: "4px 9px",
+                    borderRadius: "8px",
+                    border: "1px solid #bae6fd",
+                    background: "#f0f9ff",
+                    color: "#0369a1",
+                    fontSize: "0.68rem",
+                    fontWeight: 800,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    cursor: "pointer",
+                  }}
+                >
+                  <Plus size={12} /> Kelola Bidang
+                </button>
+              </div>
               <select
                 value={evalForm.kategori_id}
                 onChange={(e) =>
@@ -3115,6 +3295,422 @@ export default function MobilePengembangan() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL KELOLA BIDANG UJI PENGEMBANGAN (TAMBAH / EDIT / HAPUS DATABASE)
+      ========================================================================= */}
+      {isBidangModalOpen && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 100005,
+            background: "rgba(15, 23, 42, 0.72)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "14px",
+          }}
+          onClick={() => setIsBidangModalOpen(false)}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "18px",
+              width: "100%",
+              maxWidth: "480px",
+              maxHeight: "88vh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              boxShadow: "0 20px 44px rgba(15, 23, 42, 0.35)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div
+              style={{
+                padding: "12px 16px",
+                background: "#0369a1",
+                color: "#ffffff",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <div>
+                <h3 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 800 }}>
+                  Kelola Bidang Uji Pengembangan
+                </h3>
+                <div style={{ fontSize: "0.66rem", color: "#bae6fd" }}>
+                  Tambah, edit &amp; hapus langsung tersimpan ke database
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBidangModalOpen(false)}
+                style={{
+                  background: "rgba(255, 255, 255, 0.2)",
+                  border: "none",
+                  color: "#ffffff",
+                  width: "28px",
+                  height: "28px",
+                  borderRadius: "50%",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div
+              style={{
+                padding: "12px 14px",
+                overflowY: "auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: "12px",
+                background: "#f8fafc",
+              }}
+            >
+              {/* Form Tambah / Edit */}
+              <form
+                onSubmit={handleSaveBidang}
+                style={{
+                  background: "#ffffff",
+                  borderRadius: "12px",
+                  border: "1px solid #e2e8f0",
+                  padding: "11px 12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "8px",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: "0.75rem",
+                      fontWeight: 800,
+                      color: "#0f172a",
+                    }}
+                  >
+                    {bidangForm.id ? "Edit Bidang Uji" : "Tambah Bidang Baru"}
+                  </span>
+                  {bidangForm.id && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBidangForm({
+                          id: null,
+                          nama_kategori: "",
+                          deskripsi: "",
+                          gender: evalForm.gender || "Semua",
+                        })
+                      }
+                      style={{
+                        background: "#f1f5f9",
+                        border: "none",
+                        color: "#475569",
+                        fontSize: "0.66rem",
+                        fontWeight: 700,
+                        padding: "3px 8px",
+                        borderRadius: "6px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Batal Edit
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    style={{
+                      display: "block",
+                      fontSize: "0.68rem",
+                      fontWeight: 700,
+                      color: "#475569",
+                      marginBottom: "3px",
+                    }}
+                  >
+                    Nama Bidang *
+                  </label>
+                  <input
+                    type="text"
+                    value={bidangForm.nama_kategori}
+                    onChange={(e) =>
+                      setBidangForm((p) => ({
+                        ...p,
+                        nama_kategori: e.target.value,
+                      }))
+                    }
+                    placeholder="Contoh: PRAKTEK IBADAH"
+                    required
+                    style={{
+                      width: "100%",
+                      padding: "7px 9px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "0.76rem",
+                      boxSizing: "border-box",
+                    }}
+                  />
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1.2fr",
+                    gap: "8px",
+                  }}
+                >
+                  <div>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: "0.68rem",
+                        fontWeight: 700,
+                        color: "#475569",
+                        marginBottom: "3px",
+                      }}
+                    >
+                      Target Gender
+                    </label>
+                    <select
+                      value={bidangForm.gender}
+                      onChange={(e) =>
+                        setBidangForm((p) => ({ ...p, gender: e.target.value }))
+                      }
+                      style={{
+                        width: "100%",
+                        padding: "7px 8px",
+                        borderRadius: "8px",
+                        border: "1px solid #cbd5e1",
+                        fontSize: "0.74rem",
+                        background: "#ffffff",
+                      }}
+                    >
+                      <option value="Semua">Semua (L &amp; P)</option>
+                      <option value="L">Putra (L)</option>
+                      <option value="P">Putri (P)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: "0.68rem",
+                        fontWeight: 700,
+                        color: "#475569",
+                        marginBottom: "3px",
+                      }}
+                    >
+                      Deskripsi (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={bidangForm.deskripsi}
+                      onChange={(e) =>
+                        setBidangForm((p) => ({
+                          ...p,
+                          deskripsi: e.target.value,
+                        }))
+                      }
+                      placeholder="Keterangan singkat..."
+                      style={{
+                        width: "100%",
+                        padding: "7px 9px",
+                        borderRadius: "8px",
+                        border: "1px solid #cbd5e1",
+                        fontSize: "0.74rem",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingBidang}
+                  style={{
+                    padding: "8px 12px",
+                    borderRadius: "9px",
+                    border: "none",
+                    background: "#0284c7",
+                    color: "#ffffff",
+                    fontSize: "0.75rem",
+                    fontWeight: 800,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "5px",
+                    cursor: savingBidang ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {bidangForm.id ? <Save size={13} /> : <Plus size={13} />}
+                  {savingBidang
+                    ? "Menyimpan..."
+                    : bidangForm.id
+                      ? "Simpan Perubahan"
+                      : "Tambah Bidang"}
+                </button>
+              </form>
+
+              {/* Daftar Bidang Tersimpan */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div
+                  style={{
+                    fontSize: "0.68rem",
+                    fontWeight: 800,
+                    color: "#64748b",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Daftar Bidang ({masterKategoriAll.length})
+                </div>
+
+                {masterKategoriAll.length === 0 ? (
+                  <div
+                    style={{
+                      background: "#ffffff",
+                      borderRadius: "10px",
+                      border: "1px dashed #cbd5e1",
+                      padding: "18px 12px",
+                      textAlign: "center",
+                      fontSize: "0.73rem",
+                      color: "#64748b",
+                    }}
+                  >
+                    Belum ada bidang uji tersimpan di database.
+                  </div>
+                ) : (
+                  masterKategoriAll.map((kat) => (
+                    <div
+                      key={kat.id}
+                      style={{
+                        background: "#ffffff",
+                        borderRadius: "10px",
+                        border: "1px solid #e2e8f0",
+                        padding: "9px 11px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            fontSize: "0.76rem",
+                            fontWeight: 800,
+                            color: "#0f172a",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <span>{kat.nama_kategori}</span>
+                          <span
+                            style={{
+                              fontSize: "0.6rem",
+                              fontWeight: 700,
+                              padding: "1px 6px",
+                              borderRadius: "99px",
+                              background:
+                                kat.gender === "P"
+                                  ? "#fce7f3"
+                                  : kat.gender === "L"
+                                    ? "#e0f2fe"
+                                    : "#ecfdf5",
+                              color:
+                                kat.gender === "P"
+                                  ? "#be185d"
+                                  : kat.gender === "L"
+                                    ? "#0369a1"
+                                    : "#047857",
+                            }}
+                          >
+                            {kat.gender === "P"
+                              ? "Putri (P)"
+                              : kat.gender === "L"
+                                ? "Putra (L)"
+                                : "Semua"}
+                          </span>
+                        </div>
+                        {kat.deskripsi && (
+                          <div
+                            style={{
+                              fontSize: "0.68rem",
+                              color: "#64748b",
+                              marginTop: "2px",
+                            }}
+                          >
+                            {kat.deskripsi}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: "flex", gap: "5px", flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          onClick={() => handleEditBidang(kat)}
+                          style={{
+                            padding: "5px 8px",
+                            borderRadius: "7px",
+                            border: "1px solid #bae6fd",
+                            background: "#f0f9ff",
+                            color: "#0369a1",
+                            fontSize: "0.68rem",
+                            fontWeight: 700,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "3px",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Edit3 size={12} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBidang(kat)}
+                          style={{
+                            padding: "5px 8px",
+                            borderRadius: "7px",
+                            border: "1px solid #fecaca",
+                            background: "#fef2f2",
+                            color: "#dc2626",
+                            fontSize: "0.68rem",
+                            fontWeight: 700,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "3px",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Trash2 size={12} /> Hapus
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
