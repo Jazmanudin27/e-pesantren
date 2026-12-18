@@ -248,7 +248,7 @@ export default function MobilePresensiMengaji() {
     } catch (e) {}
   };
 
-  // Initial Fetch: Ambil Kelas, Materi, Sesi & Log
+  // Initial Fetch: Ambil Kelas, Materi, Sesi segera tanpa terblokir oleh log absensi
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -256,17 +256,23 @@ export default function MobilePresensiMengaji() {
       let santriPromise;
       const savedKelas = selectedMengajiKelasRef.current || selectedMengajiKelas;
       if (savedKelas && savedKelas !== "Semua") {
-        santriPromise = axios.get(`/api/santri/by-kelas/${encodeURIComponent(savedKelas)}`).catch(() => ({ data: { data: [] } }));
+        santriPromise = axios
+          .get(`/api/santri/by-kelas/${encodeURIComponent(savedKelas)}`, { timeout: 15000 })
+          .catch(() => ({ data: { data: [] } }));
       } else {
         santriPromise = Promise.resolve({ data: { data: [] } });
       }
 
-      const [resSantri, resAbs, resMateri, resSesi, resKelas] = await Promise.all([
+      const todayStr = getTodayDateStr();
+      const absPromise = axios
+        .get(`/api/absensi/fingerprint?tanggal=${todayStr}&today=true&tipe=kegiatan`, { timeout: 15000 })
+        .catch(() => ({ data: { data: [] } }));
+
+      const [resSantri, resMateri, resSesi, resKelas] = await Promise.all([
         santriPromise,
-        axios.get("/api/absensi/fingerprint?today=true&tipe=kegiatan").catch(() => ({ data: { data: [] } })),
-        axios.get("/api/materi-hafalan").catch(() => ({ data: { data: [] } })),
-        axios.get("/api/absensi/sesi").catch(() => ({ data: { data: [] } })),
-        axios.get("/api/kelas").catch(() => ({ data: { data: [] } })),
+        axios.get("/api/materi-hafalan", { timeout: 15000 }).catch(() => ({ data: { data: [] } })),
+        axios.get("/api/absensi/sesi", { timeout: 15000 }).catch(() => ({ data: { data: [] } })),
+        axios.get("/api/kelas", { timeout: 15000 }).catch(() => ({ data: { data: [] } })),
       ]);
 
       const rawKelas = resKelas.data?.data || [];
@@ -325,6 +331,10 @@ export default function MobilePresensiMengaji() {
         setSantriList(resSantri.data.data);
       }
 
+      // Langsung tampilkan UI agar user bisa memilih kegiatan & kelas tanpa menunggu log
+      setLoading(false);
+
+      const resAbs = await absPromise;
       setPresensiLogs(resAbs.data?.data || []);
     } catch (err) {
       console.warn("Gagal ambil data presensi mengaji:", err);

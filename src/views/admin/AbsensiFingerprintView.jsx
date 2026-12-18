@@ -73,18 +73,27 @@ export default function AbsensiFingerprintView({ initialType }) {
     return days[d.getDay()];
   };
 
-  const fetchAbsensi = async () => {
+  const fetchAbsensi = async (dateOverride = selectedDate, typeOverride = activeTabType) => {
     try {
       setLoading(true);
+      const qs = new URLSearchParams();
+      if (typeOverride && typeOverride !== "semua") qs.set("tipe", typeOverride);
+      if (dateOverride) {
+        qs.set("tanggal", dateOverride);
+      } else {
+        qs.set("limit", "1000");
+      }
+      const queryStr = qs.toString() ? `?${qs.toString()}` : "";
+
       let fetched = null;
       try {
-        const res = await axios.get("/api/absensi/fingerprint");
+        const res = await axios.get(`/api/absensi/fingerprint${queryStr}`, { timeout: 15000 });
         if (res.data && res.data.success && res.data.data) {
           fetched = res.data.data;
         }
       } catch {
         try {
-          const res2 = await axios.get("/api/absensi-fingerprint");
+          const res2 = await axios.get(`/api/absensi-fingerprint${queryStr}`, { timeout: 15000 });
           if (res2.data && res2.data.success && res2.data.data) {
             fetched = res2.data.data;
           }
@@ -208,8 +217,8 @@ export default function AbsensiFingerprintView({ initialType }) {
   };
 
   useEffect(() => {
-    fetchAbsensi();
-  }, []);
+    fetchAbsensi(selectedDate, activeTabType);
+  }, [selectedDate, activeTabType]);
 
   const filteredList = absensiList.filter((item) => {
     // 0. Filter Kategori Tab: Presensi Berjamaah (Shalat 5 Waktu) VS Presensi Kegiatan (NWF Mobile)

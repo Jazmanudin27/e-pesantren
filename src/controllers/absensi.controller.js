@@ -11,282 +11,257 @@ import {
 } from "./haid.controller.js";
 
 let isAbsensiTablesChecked = false;
+let ensureAbsensiPromise = null;
+let hasRunAbsensiLegacyBackfill = false;
+
+const runLegacyAbsensiBackfillOnce = async () => {
+  if (hasRunAbsensiLegacyBackfill) return;
+  hasRunAbsensiLegacyBackfill = true;
+  try {
+    await pool.query(`
+      UPDATE absensi_jamaah_mengaji
+      SET status = 'Hadir'
+      WHERE status IS NULL OR TRIM(status) = ''
+    `);
+  } catch (e) {}
+  try {
+    await pool.query(`
+      UPDATE absensi_jamaah_mengaji aj
+      LEFT JOIN kegiatan_sesi ks ON aj.sesi_id = ks.id
+      SET aj.nama_kegiatan = COALESCE(ks.nama_sesi, CASE WHEN aj.tipe_presensi = 'Kegiatan' THEN 'Pegon' ELSE 'Shalat Berjamaah' END),
+          aj.tipe_presensi = CASE 
+            WHEN COALESCE(ks.nama_sesi, '') REGEXP 'shalat|sholat|subuh|dzuhur|ashar|maghrib|isya|dhuha' THEN 'Berjamaah'
+            WHEN aj.tipe_presensi = 'Kegiatan' THEN 'Kegiatan'
+            ELSE 'Berjamaah'
+          END
+      WHERE aj.nama_kegiatan IS NULL OR aj.nama_kegiatan = ''
+    `);
+  } catch (e) {}
+  try {
+    await pool.query(`
+      UPDATE absensi_jamaah_mengaji aj
+      JOIN materi_hafalan mh ON LOWER(TRIM(aj.nama_kegiatan)) = LOWER(TRIM(mh.nama_materi))
+      SET aj.sesi_id = mh.id
+      WHERE aj.sesi_id IS NULL OR aj.sesi_id <= 0
+    `);
+    await pool.query(`
+      UPDATE absensi_jamaah_mengaji aj
+      JOIN kegiatan_sesi ks ON LOWER(TRIM(aj.nama_kegiatan)) = LOWER(TRIM(ks.nama_sesi))
+      SET aj.sesi_id = ks.id
+      WHERE aj.sesi_id IS NULL OR aj.sesi_id <= 0
+    `);
+    await pool.query(`
+      UPDATE absensi_jamaah_mengaji
+      SET sesi_id = 1
+      WHERE sesi_id IS NULL OR sesi_id <= 0
+    `);
+  } catch (eFixNullSesi) {}
+};
+
 export const ensureAbsensiTablesAndColumns = async () => {
   if (isAbsensiTablesChecked) return;
-  try {
-    // 0. Buat tabel absensi_deleted_logs jika belum ada (mencegah mesin ADMS MP340 re-push log yang sudah dihapus Admin)
+  if (ensureAbsensiPromise) return ensureAbsensiPromise;
+
+  ensureAbsensiPromise = (async () => {
     try {
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS absensi_deleted_logs (
-          id INT AUTO_INCREMENT PRIMARY KEY,
-          santri_id INT NOT NULL,
-          tanggal DATE NOT NULL,
-          waktu_scan VARCHAR(50) DEFAULT NULL,
-          sesi_id INT DEFAULT NULL,
-          nama_kegiatan VARCHAR(150) DEFAULT NULL,
-          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-          INDEX idx_santri_tgl (santri_id, tanggal)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-      `);
-
-      const [delCols] = await pool.query(`
-        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
-        WHERE TABLE_NAME = 'absensi_deleted_logs' AND TABLE_SCHEMA = DATABASE()
-      `);
-      const delColNames = (delCols || []).map((c) => c.COLUMN_NAME.toLowerCase());
-      if (!delColNames.includes("sesi_id")) {
-        await pool.query(`ALTER TABLE absensi_deleted_logs ADD COLUMN sesi_id INT DEFAULT NULL`);
-      }
-      if (!delColNames.includes("nama_kegiatan")) {
-        await pool.query(`ALTER TABLE absensi_deleted_logs ADD COLUMN nama_kegiatan VARCHAR(150) DEFAULT NULL`);
-      }
-    } catch (eDelTable) {}
-
-    const [cols] = await pool.query(`
-      SELECT COLUMN_NAME 
-      FROM INFORMATION_SCHEMA.COLUMNS 
-      WHERE TABLE_NAME = 'absensi_jamaah_mengaji' AND TABLE_SCHEMA = DATABASE()
-    `);
-    const colNames = (cols || []).map((c) => c.COLUMN_NAME.toLowerCase());
-
-    // 0. Pastikan kolom device_id ada di absensi_jamaah_mengaji
-    if (!colNames.includes("device_id")) {
+      // 0. Buat tabel absensi_deleted_logs jika belum ada (mencegah mesin ADMS MP340 re-push log yang sudah dihapus Admin)
       try {
-        await pool.query(
-          `ALTER TABLE absensi_jamaah_mengaji ADD COLUMN device_id INT NULL AFTER sesi_id`,
-        );
-      } catch (e) {}
-    }
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS absensi_deleted_logs (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            santri_id INT NOT NULL,
+            tanggal DATE NOT NULL,
+            waktu_scan VARCHAR(50) DEFAULT NULL,
+            sesi_id INT DEFAULT NULL,
+            nama_kegiatan VARCHAR(150) DEFAULT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_santri_tgl (santri_id, tanggal)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        `);
 
-    // 1. Tambah kolom nama_kegiatan jika belum ada
-    if (!colNames.includes("nama_kegiatan")) {
-      try {
-        await pool.query(
-          `ALTER TABLE absensi_jamaah_mengaji ADD COLUMN nama_kegiatan VARCHAR(150) NULL AFTER sesi_id`,
-        );
-        console.log("[ABSENSI DB] Kolom nama_kegiatan berhasil ditambahkan");
-      } catch (e) {}
-    }
-
-    // 2. Tambah kolom tipe_presensi ('Berjamaah' vs 'Kegiatan')
-    if (!colNames.includes("tipe_presensi")) {
-      try {
-        await pool.query(
-          `ALTER TABLE absensi_jamaah_mengaji ADD COLUMN tipe_presensi VARCHAR(50) DEFAULT 'Berjamaah' AFTER nama_kegiatan`,
-        );
-        console.log("[ABSENSI DB] Kolom tipe_presensi berhasil ditambahkan");
-      } catch (e) {}
-    }
-
-    // 2b. Tambah kolom musyrif_verifikator dan nama_ustadz jika belum ada
-    if (!colNames.includes("musyrif_verifikator")) {
-      try {
-        await pool.query(
-          `ALTER TABLE absensi_jamaah_mengaji ADD COLUMN musyrif_verifikator VARCHAR(100) NULL AFTER metode_presensi`,
-        );
-        console.log(
-          "[ABSENSI DB] Kolom musyrif_verifikator berhasil ditambahkan",
-        );
-      } catch (e) {}
-    }
-    if (!colNames.includes("nama_ustadz")) {
-      try {
-        await pool.query(
-          `ALTER TABLE absensi_jamaah_mengaji ADD COLUMN nama_ustadz VARCHAR(100) NULL AFTER musyrif_verifikator`,
-        );
-      } catch (e) {}
-    }
-
-    // 3. Pastikan kolom sesi_id boleh NULL (agar kegiatan mobile non-shalat tidak error)
-    try {
-      const [fks] = await pool.query(`
-        SELECT CONSTRAINT_NAME 
-        FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE 
-        WHERE TABLE_NAME = 'absensi_jamaah_mengaji' 
-          AND COLUMN_NAME = 'sesi_id' 
-          AND REFERENCED_TABLE_NAME IS NOT NULL 
-          AND TABLE_SCHEMA = DATABASE()
-      `);
-      for (const fk of fks || []) {
-        if (fk.CONSTRAINT_NAME) {
-          await pool.query(
-            `ALTER TABLE absensi_jamaah_mengaji DROP FOREIGN KEY \`${fk.CONSTRAINT_NAME}\``,
-          );
+        const [delCols] = await pool.query(`
+          SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+          WHERE TABLE_NAME = 'absensi_deleted_logs' AND TABLE_SCHEMA = DATABASE()
+        `);
+        const delColNames = (delCols || []).map((c) => c.COLUMN_NAME.toLowerCase());
+        if (!delColNames.includes("sesi_id")) {
+          await pool.query(`ALTER TABLE absensi_deleted_logs ADD COLUMN sesi_id INT DEFAULT NULL`);
         }
-      }
-      await pool.query(
-        `ALTER TABLE absensi_jamaah_mengaji MODIFY COLUMN sesi_id INT NULL`,
-      );
-    } catch (e) {}
+        if (!delColNames.includes("nama_kegiatan")) {
+          await pool.query(`ALTER TABLE absensi_deleted_logs ADD COLUMN nama_kegiatan VARCHAR(150) DEFAULT NULL`);
+        }
+      } catch (eDelTable) {}
 
-    // 3b. Ubah kolom status dari ENUM terbatas menjadi VARCHAR(100) agar 'Hadir' dan 'Alfa' tidak terpotong menjadi '' (kosong)
-    try {
-      await pool.query(
-        `ALTER TABLE absensi_jamaah_mengaji MODIFY COLUMN status VARCHAR(100) NOT NULL DEFAULT 'Hadir'`,
-      );
-    } catch (e) {}
-
-    // 3c. Hapus UNIQUE KEY lama uq_absensi_sesi_santri (tanggal, sesi_id, santri_id) agar multi-sesi di hari yang sama tidak bentrok Duplicate Entry
-    try {
-      await pool.query(
-        `ALTER TABLE absensi_jamaah_mengaji DROP INDEX uq_absensi_sesi_santri`,
-      );
-    } catch (e) {}
-
-    // 3d. Pulihkan baris absensi yang status-nya sempat kosong ('') akibat ENUM lama
-    try {
-      await pool.query(`
-        UPDATE absensi_jamaah_mengaji
-        SET status = 'Hadir'
-        WHERE status IS NULL OR TRIM(status) = ''
+      const [cols] = await pool.query(`
+        SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE
+        FROM INFORMATION_SCHEMA.COLUMNS 
+        WHERE TABLE_NAME = 'absensi_jamaah_mengaji' AND TABLE_SCHEMA = DATABASE()
       `);
-    } catch (e) {}
+      const colMap = new Map();
+      (cols || []).forEach((c) => {
+        colMap.set(String(c.COLUMN_NAME).toLowerCase(), {
+          dataType: String(c.DATA_TYPE || "").toLowerCase(),
+          isNullable: String(c.IS_NULLABLE || "").toUpperCase(),
+        });
+      });
 
-    // 4. Pastikan kolom metode_presensi VARCHAR (bisa simpan Wajah AI, QR Code, Fingerprint, dll)
-    try {
-      await pool.query(
-        `ALTER TABLE absensi_jamaah_mengaji MODIFY COLUMN metode_presensi VARCHAR(100) DEFAULT 'Fingerprint'`,
-      );
-    } catch (e) {}
+      if (!colMap.has("device_id")) {
+        try {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji ADD COLUMN device_id INT NULL AFTER sesi_id`);
+        } catch (e) {}
+      }
+      if (!colMap.has("nama_kegiatan")) {
+        try {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji ADD COLUMN nama_kegiatan VARCHAR(150) NULL AFTER sesi_id`);
+        } catch (e) {}
+      }
+      if (!colMap.has("tipe_presensi")) {
+        try {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji ADD COLUMN tipe_presensi VARCHAR(50) DEFAULT 'Berjamaah' AFTER nama_kegiatan`);
+        } catch (e) {}
+      }
+      if (!colMap.has("musyrif_verifikator")) {
+        try {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji ADD COLUMN musyrif_verifikator VARCHAR(100) NULL AFTER metode_presensi`);
+        } catch (e) {}
+      }
+      if (!colMap.has("nama_ustadz")) {
+        try {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji ADD COLUMN nama_ustadz VARCHAR(100) NULL AFTER musyrif_verifikator`);
+        } catch (e) {}
+      }
+      if (!colMap.has("metode_scan")) {
+        try {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji ADD COLUMN metode_scan VARCHAR(100) DEFAULT 'Fingerprint' AFTER metode_presensi`);
+        } catch (e) {}
+      }
 
-    // 4b. Pastikan kolom metode_scan ada (alias/fallback untuk dashboard)
-    if (!colNames.includes("metode_scan")) {
+      // Jalankan MODIFY hanya jika belum sesuai tipe/nullability (hindari metadata lock saat server restart)
+      const sesiCol = colMap.get("sesi_id");
+      if (sesiCol && sesiCol.isNullable === "NO") {
+        try {
+          const [fks] = await pool.query(`
+            SELECT CONSTRAINT_NAME 
+            FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE 
+            WHERE TABLE_NAME = 'absensi_jamaah_mengaji' 
+              AND COLUMN_NAME = 'sesi_id' 
+              AND REFERENCED_TABLE_NAME IS NOT NULL 
+              AND TABLE_SCHEMA = DATABASE()
+          `);
+          for (const fk of fks || []) {
+            if (fk.CONSTRAINT_NAME) {
+              await pool.query(`ALTER TABLE absensi_jamaah_mengaji DROP FOREIGN KEY \`${fk.CONSTRAINT_NAME}\``);
+            }
+          }
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji MODIFY COLUMN sesi_id INT NULL`);
+        } catch (e) {}
+      }
+
+      const statusCol = colMap.get("status");
+      if (statusCol && statusCol.dataType !== "varchar") {
+        try {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji MODIFY COLUMN status VARCHAR(100) NOT NULL DEFAULT 'Hadir'`);
+        } catch (e) {}
+      }
+
+      const metodeCol = colMap.get("metode_presensi");
+      if (metodeCol && metodeCol.dataType !== "varchar") {
+        try {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji MODIFY COLUMN metode_presensi VARCHAR(100) DEFAULT 'Fingerprint'`);
+        } catch (e) {}
+      }
+
+      // Pastikan index tanggal tersedia agar filter tanggal instan
       try {
-        await pool.query(
-          `ALTER TABLE absensi_jamaah_mengaji ADD COLUMN metode_scan VARCHAR(100) DEFAULT 'Fingerprint' AFTER metode_presensi`,
-        );
-      } catch (e) {}
+        const [tglIdx] = await pool.query(`
+          SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
+          WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'absensi_jamaah_mengaji'
+            AND COLUMN_NAME = 'tanggal'
+          LIMIT 1
+        `);
+        if (!tglIdx || tglIdx.length === 0) {
+          await pool.query(`ALTER TABLE absensi_jamaah_mengaji ADD INDEX idx_absensi_tanggal (tanggal)`);
+        }
+      } catch (eIdx) {}
+
+      // Pastikan tabel kegiatan_sesi ada dan strukturnya lengkap
+      try {
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS kegiatan_sesi (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            kode_sesi VARCHAR(50) NOT NULL UNIQUE,
+            nama_sesi VARCHAR(150) NOT NULL,
+            kategori VARCHAR(100) NOT NULL DEFAULT 'Shalat Berjamaah',
+            jam_mulai_presensi TIME NOT NULL,
+            jam_target TIME NOT NULL,
+            jam_toleransi_telat TIME NOT NULL,
+            jam_tutup_presensi TIME NOT NULL,
+            hari_aktif VARCHAR(100) DEFAULT 'Setiap Hari',
+            tipe_peserta VARCHAR(100) DEFAULT 'Wajib Semua Santri',
+            target_gender VARCHAR(50) DEFAULT 'Semua',
+            target_tipe_santri VARCHAR(50) DEFAULT 'Semua',
+            peserta_santri_ids TEXT NULL,
+            is_active TINYINT(1) DEFAULT 1,
+            keterangan TEXT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+      } catch (eTableSesi) {}
+
+      try {
+        const [sesiCols] = await pool.query(`
+          SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS 
+          WHERE TABLE_NAME = 'kegiatan_sesi' AND TABLE_SCHEMA = DATABASE()
+        `);
+        const sColMap = new Map();
+        (sesiCols || []).forEach((c) => {
+          sColMap.set(String(c.COLUMN_NAME).toLowerCase(), String(c.DATA_TYPE || "").toLowerCase());
+        });
+
+        if (sColMap.get("kategori") && sColMap.get("kategori") !== "varchar") {
+          try {
+            await pool.query(`ALTER TABLE kegiatan_sesi MODIFY COLUMN kategori VARCHAR(100) DEFAULT 'Shalat Berjamaah'`);
+          } catch (eModKat) {}
+        }
+        if (!sColMap.has("tipe_peserta")) {
+          try {
+            await pool.query(`ALTER TABLE kegiatan_sesi ADD COLUMN tipe_peserta VARCHAR(100) DEFAULT 'Wajib Semua Santri'`);
+          } catch (e) {}
+        }
+        if (!sColMap.has("target_gender")) {
+          try {
+            await pool.query(`ALTER TABLE kegiatan_sesi ADD COLUMN target_gender VARCHAR(50) DEFAULT 'Semua'`);
+          } catch (e) {}
+        }
+        if (!sColMap.has("target_tipe_santri")) {
+          try {
+            await pool.query(`ALTER TABLE kegiatan_sesi ADD COLUMN target_tipe_santri VARCHAR(50) DEFAULT 'Semua'`);
+          } catch (e) {}
+        }
+        if (!sColMap.has("peserta_santri_ids")) {
+          try {
+            await pool.query(`ALTER TABLE kegiatan_sesi ADD COLUMN peserta_santri_ids TEXT NULL`);
+          } catch (e) {}
+        }
+        if (!sColMap.has("keterangan")) {
+          try {
+            await pool.query(`ALTER TABLE kegiatan_sesi ADD COLUMN keterangan TEXT NULL`);
+          } catch (e) {}
+        }
+      } catch (eCols) {}
+
+      // Backfill data lama dijalankan asinkron di background agar tidak menahan HTTP request
+      runLegacyAbsensiBackfillOnce().catch(() => {});
+    } catch (err) {
+      console.warn("[ABSENSI DB INIT NOTICE]", err.message);
+    } finally {
+      isAbsensiTablesChecked = true;
+      ensureAbsensiPromise = null;
     }
+  })();
 
-    // 5. Normalisasi data lama yang nama_kegiatan masih null
-    try {
-      await pool.query(`
-        UPDATE absensi_jamaah_mengaji aj
-        LEFT JOIN kegiatan_sesi ks ON aj.sesi_id = ks.id
-        SET aj.nama_kegiatan = COALESCE(ks.nama_sesi, CASE WHEN aj.tipe_presensi = 'Kegiatan' THEN 'Pegon' ELSE 'Shalat Berjamaah' END),
-            aj.tipe_presensi = CASE 
-              WHEN COALESCE(ks.nama_sesi, '') REGEXP 'shalat|sholat|subuh|dzuhur|ashar|maghrib|isya|dhuha' THEN 'Berjamaah'
-              WHEN aj.tipe_presensi = 'Kegiatan' THEN 'Kegiatan'
-              ELSE 'Berjamaah'
-            END
-        WHERE aj.nama_kegiatan IS NULL OR aj.nama_kegiatan = ''
-      `);
-    } catch (e) {}
-
-    // 5b. Normalisasi data lama yang sesi_id masih NULL (isi id dari materi_hafalan atau kegiatan_sesi)
-    try {
-      await pool.query(`
-        UPDATE absensi_jamaah_mengaji aj
-        JOIN materi_hafalan mh ON LOWER(TRIM(aj.nama_kegiatan)) = LOWER(TRIM(mh.nama_materi))
-        SET aj.sesi_id = mh.id
-        WHERE aj.sesi_id IS NULL OR aj.sesi_id <= 0
-      `);
-      await pool.query(`
-        UPDATE absensi_jamaah_mengaji aj
-        JOIN kegiatan_sesi ks ON LOWER(TRIM(aj.nama_kegiatan)) = LOWER(TRIM(ks.nama_sesi))
-        SET aj.sesi_id = ks.id
-        WHERE aj.sesi_id IS NULL OR aj.sesi_id <= 0
-      `);
-      await pool.query(`
-        UPDATE absensi_jamaah_mengaji
-        SET sesi_id = 1
-        WHERE sesi_id IS NULL OR sesi_id <= 0
-      `);
-    } catch (eFixNullSesi) {}
-
-    // 6. Pastikan tabel kegiatan_sesi ada dan strukturnya lengkap
-    try {
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS kegiatan_sesi (
-          id INT AUTO_INCREMENT PRIMARY KEY,
-          kode_sesi VARCHAR(50) NOT NULL UNIQUE,
-          nama_sesi VARCHAR(150) NOT NULL,
-          kategori VARCHAR(100) NOT NULL DEFAULT 'Shalat Berjamaah',
-          jam_mulai_presensi TIME NOT NULL,
-          jam_target TIME NOT NULL,
-          jam_toleransi_telat TIME NOT NULL,
-          jam_tutup_presensi TIME NOT NULL,
-          hari_aktif VARCHAR(100) DEFAULT 'Setiap Hari',
-          tipe_peserta VARCHAR(100) DEFAULT 'Wajib Semua Santri',
-          target_gender VARCHAR(50) DEFAULT 'Semua',
-          target_tipe_santri VARCHAR(50) DEFAULT 'Semua',
-          peserta_santri_ids TEXT NULL,
-          is_active TINYINT(1) DEFAULT 1,
-          keterangan TEXT NULL,
-          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-      `);
-    } catch (eTableSesi) {}
-
-    // Ubah kolom kategori menjadi VARCHAR agar bebas simpan jenis kegiatan tanpa batasan ENUM
-    try {
-      await pool.query(
-        `ALTER TABLE kegiatan_sesi MODIFY COLUMN kategori VARCHAR(100) DEFAULT 'Shalat Berjamaah'`,
-      );
-    } catch (eModKat) {}
-
-    // Pastikan kolom-kolom baru ada di kegiatan_sesi
-    try {
-      const [sesiCols] = await pool.query(`
-        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
-        WHERE TABLE_NAME = 'kegiatan_sesi' AND TABLE_SCHEMA = DATABASE()
-      `);
-      const sColNames = (sesiCols || []).map((c) =>
-        c.COLUMN_NAME.toLowerCase(),
-      );
-      if (!sColNames.includes("tipe_peserta")) {
-        try {
-          await pool.query(
-            `ALTER TABLE kegiatan_sesi ADD COLUMN tipe_peserta VARCHAR(100) DEFAULT 'Wajib Semua Santri'`,
-          );
-        } catch (e) {}
-      }
-      if (!sColNames.includes("target_gender")) {
-        try {
-          await pool.query(
-            `ALTER TABLE kegiatan_sesi ADD COLUMN target_gender VARCHAR(50) DEFAULT 'Semua'`,
-          );
-        } catch (e) {}
-      }
-      if (!sColNames.includes("target_tipe_santri")) {
-        try {
-          await pool.query(
-            `ALTER TABLE kegiatan_sesi ADD COLUMN target_tipe_santri VARCHAR(50) DEFAULT 'Semua'`,
-          );
-        } catch (e) {}
-      }
-      if (!sColNames.includes("peserta_santri_ids")) {
-        try {
-          await pool.query(
-            `ALTER TABLE kegiatan_sesi ADD COLUMN peserta_santri_ids TEXT NULL`,
-          );
-        } catch (e) {}
-      }
-      if (!sColNames.includes("keterangan")) {
-        try {
-          await pool.query(
-            `ALTER TABLE kegiatan_sesi ADD COLUMN keterangan TEXT NULL`,
-          );
-        } catch (e) {}
-      }
-    } catch (eCols) {}
-
-    // 7. Bersihkan data fake/dummy sesi jika ada
-    try {
-      await pool.query(`
-        DELETE FROM kegiatan_sesi 
-        WHERE kode_sesi IN (
-          'SHLT-SBH', 'SHLT-DZH', 'SHLT-ASH', 'SHLT-MGB', 'SHLT-ISY', 
-          'IBD-DHU', 'KJN-SRG', 'KJN-BDG', 'KJN-THF', 'KJN-TKL', 'KJN-JRM',
-          'MNGJ-01', 'MNGJ-02', 'MNGJ-03', 'MNGJ-04'
-        )
-      `);
-    } catch (eClean) {}
-
-    isAbsensiTablesChecked = true;
-  } catch (err) {
-    console.warn("[ABSENSI DB INIT NOTICE]", err.message);
-  }
+  return ensureAbsensiPromise;
 };
 
 /**
@@ -465,76 +440,132 @@ export const syncActivePerizinanToAbsensi = async () => {
   }
 };
 
+let lastBgSyncAt = 0;
+let isBgSyncRunning = false;
+
 export const getAbsensiFingerprint = async (req, res) => {
+  const tipeParam = (req.query.tipe || req.query.type || "").toLowerCase(); // 'berjamaah' | 'kegiatan' | ''
+  const isToday = req.query.today === "true" || req.query.hari_ini === "true";
+  const tanggalParam = req.query.tanggal;
+  const hasDateFilter = Boolean(tanggalParam || isToday);
+  const limitNum = Math.min(
+    Math.max(parseInt(req.query.limit, 10) || (hasDateFilter ? 5000 : 1500), 10),
+    10000,
+  );
+
+  let dateWhere = "";
+  let delDateWhere = "";
+  const params = [];
+  const delParams = [];
+  if (tanggalParam) {
+    dateWhere = "AND aj.tanggal = ?";
+    delDateWhere = "AND tanggal = ?";
+    params.push(tanggalParam);
+    delParams.push(tanggalParam);
+  } else if (isToday) {
+    dateWhere = "AND aj.tanggal = CURDATE()";
+    delDateWhere = "AND tanggal = CURDATE()";
+  }
+
   try {
     await ensureAbsensiTablesAndColumns();
-    // Sinkronisasi santri yang sedang izin pulang / sakit & haid di background non-blocking
-    syncActivePerizinanToAbsensi().catch(() => {});
-    syncActiveHaidToAbsensi().catch(() => {});
 
-    const tipeParam = (req.query.tipe || req.query.type || "").toLowerCase(); // 'berjamaah' | 'kegiatan' | ''
-    const isToday = req.query.today === "true" || req.query.hari_ini === "true";
-    const tanggalParam = req.query.tanggal;
-
-    let dateWhere = "";
-    const params = [];
-    if (tanggalParam) {
-      dateWhere = "AND aj.tanggal = ?";
-      params.push(tanggalParam);
-    } else if (isToday) {
-      dateWhere = "AND aj.tanggal = CURDATE()";
+    // Sinkronisasi santri izin & haid maksimal 1x setiap 60 detik di background non-blocking
+    const nowTs = Date.now();
+    if (!isBgSyncRunning && nowTs - lastBgSyncAt > 60000) {
+      isBgSyncRunning = true;
+      lastBgSyncAt = nowTs;
+      Promise.allSettled([
+        syncActivePerizinanToAbsensi(),
+        syncActiveHaidToAbsensi(),
+      ]).finally(() => {
+        isBgSyncRunning = false;
+      });
     }
 
-    const [rows] = await pool.query(
-      `
-      SELECT aj.id,
-             aj.santri_id,
-             aj.sesi_id,
-             aj.device_id,
-             aj.waktu_scan,
-             aj.status,
-             aj.keterangan,
-             aj.nama_kegiatan,
-             DATE_FORMAT(aj.tanggal, '%Y-%m-%d') as tanggal,
-             aj.status as status_kehadiran,
-             aj.metode_presensi as metode_scan,
-             COALESCE(aj.musyrif_verifikator, aj.nama_ustadz, '') as musyrif_verifikator,
-             COALESCE(aj.nama_ustadz, aj.musyrif_verifikator, '') as nama_ustadz,
-             COALESCE(NULLIF(aj.nama_kegiatan, ''), ks.nama_sesi, 'Kegiatan Santri') as nama_sesi,
-             COALESCE(NULLIF(aj.nama_kegiatan, ''), ks.nama_sesi, 'Kegiatan Santri') as kegiatan,
-             CASE 
-               WHEN COALESCE(aj.nama_kegiatan, ks.nama_sesi, '') REGEXP 'shalat|sholat|subuh|dzuhur|ashar|maghrib|isya|dhuha' THEN 'Berjamaah'
-               WHEN aj.tipe_presensi = 'Kegiatan' THEN 'Kegiatan'
-               WHEN aj.nama_kegiatan IS NOT NULL AND aj.nama_kegiatan != '' THEN 'Kegiatan'
-               ELSE COALESCE(aj.tipe_presensi, 'Berjamaah')
-             END as tipe_presensi,
-             s.nama_santri, s.nis, s.fingerprint_pin, s.tipe_santri,
-             COALESCE(s.jk, a.gender, 'L') as jk,
-             COALESCE(NULLIF(s.nama_kelas, ''), NULLIF(kl.nama_kelas, ''), '-') as nama_kelas,
-             a.nama_asrama, k.nama_kamar,
-             ks.kategori, fd.nama_device
-      FROM absensi_jamaah_mengaji aj
-      JOIN santri s ON aj.santri_id = s.id
-      LEFT JOIN asrama a ON s.asrama_id = a.id
-      LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
-      LEFT JOIN kelas kl ON (s.kelas_id = kl.id)
-      LEFT JOIN kegiatan_sesi ks ON aj.sesi_id = ks.id
-      LEFT JOIN fingerprint_device fd ON aj.device_id = fd.id
-      LEFT JOIN absensi_deleted_logs adl ON (
-        adl.santri_id = aj.santri_id 
-        AND adl.tanggal = aj.tanggal
-        AND (
-          (adl.sesi_id IS NOT NULL AND aj.sesi_id IS NOT NULL AND adl.sesi_id = aj.sesi_id)
-          OR (adl.nama_kegiatan IS NOT NULL AND aj.nama_kegiatan IS NOT NULL AND LOWER(TRIM(adl.nama_kegiatan)) = LOWER(TRIM(aj.nama_kegiatan)))
+    const [[rows], [deletedRows]] = await Promise.all([
+      pool.query(
+        `
+        SELECT aj.id,
+               aj.santri_id,
+               aj.sesi_id,
+               aj.device_id,
+               aj.waktu_scan,
+               aj.status,
+               aj.keterangan,
+               aj.nama_kegiatan,
+               DATE_FORMAT(aj.tanggal, '%Y-%m-%d') as tanggal,
+               aj.status as status_kehadiran,
+               aj.metode_presensi as metode_scan,
+               COALESCE(aj.musyrif_verifikator, aj.nama_ustadz, '') as musyrif_verifikator,
+               COALESCE(aj.nama_ustadz, aj.musyrif_verifikator, '') as nama_ustadz,
+               COALESCE(NULLIF(aj.nama_kegiatan, ''), ks.nama_sesi, 'Kegiatan Santri') as nama_sesi,
+               COALESCE(NULLIF(aj.nama_kegiatan, ''), ks.nama_sesi, 'Kegiatan Santri') as kegiatan,
+               CASE 
+                 WHEN COALESCE(aj.nama_kegiatan, ks.nama_sesi, '') REGEXP 'shalat|sholat|subuh|dzuhur|ashar|maghrib|isya|dhuha' THEN 'Berjamaah'
+                 WHEN aj.tipe_presensi = 'Kegiatan' THEN 'Kegiatan'
+                 WHEN aj.nama_kegiatan IS NOT NULL AND aj.nama_kegiatan != '' THEN 'Kegiatan'
+                 ELSE COALESCE(aj.tipe_presensi, 'Berjamaah')
+               END as tipe_presensi,
+               s.nama_santri, s.nis, s.fingerprint_pin,
+               COALESCE(s.status_santri, 'Mukim') as tipe_santri,
+               COALESCE(s.jk, a.gender, 'L') as jk,
+               COALESCE(NULLIF(s.nama_kelas, ''), NULLIF(kl.nama_kelas, ''), '-') as nama_kelas,
+               a.nama_asrama, k.nama_kamar,
+               ks.kategori, fd.nama_device
+        FROM absensi_jamaah_mengaji aj
+        JOIN santri s ON aj.santri_id = s.id
+        LEFT JOIN asrama a ON s.asrama_id = a.id
+        LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
+        LEFT JOIN kelas kl ON (s.kelas_id = kl.id)
+        LEFT JOIN kegiatan_sesi ks ON aj.sesi_id = ks.id
+        LEFT JOIN fingerprint_device fd ON aj.device_id = fd.id
+        WHERE 1=1 ${dateWhere}
+        ORDER BY aj.tanggal DESC, aj.waktu_scan DESC, aj.id DESC
+        LIMIT ?
+      `,
+        [...params, limitNum],
+      ),
+      pool
+        .query(
+          `
+          SELECT santri_id, DATE_FORMAT(tanggal, '%Y-%m-%d') as tanggal, sesi_id, nama_kegiatan
+          FROM absensi_deleted_logs
+          WHERE 1=1 ${delDateWhere}
+        `,
+          delParams,
         )
-      )
-      WHERE adl.id IS NULL ${dateWhere}
-      ORDER BY aj.tanggal DESC, aj.waktu_scan DESC, aj.id DESC
-    `,
-      params,
-    );
+        .catch(() => [[]]),
+    ]);
 
     let finalRows = rows || [];
+
+    if (deletedRows && deletedRows.length > 0) {
+      const deletedBySesi = new Set();
+      const deletedByNama = new Set();
+      for (const d of deletedRows) {
+        if (d.sesi_id != null) {
+          deletedBySesi.add(`${d.santri_id}__${d.tanggal}__${d.sesi_id}`);
+        }
+        if (d.nama_kegiatan) {
+          deletedByNama.add(
+            `${d.santri_id}__${d.tanggal}__${String(d.nama_kegiatan).trim().toLowerCase()}`,
+          );
+        }
+      }
+      finalRows = finalRows.filter((r) => {
+        if (r.sesi_id != null && deletedBySesi.has(`${r.santri_id}__${r.tanggal}__${r.sesi_id}`)) {
+          return false;
+        }
+        if (
+          r.nama_kegiatan &&
+          deletedByNama.has(`${r.santri_id}__${r.tanggal}__${String(r.nama_kegiatan).trim().toLowerCase()}`)
+        ) {
+          return false;
+        }
+        return true;
+      });
+    }
 
     if (tipeParam === "berjamaah") {
       finalRows = finalRows.filter(
@@ -550,7 +581,8 @@ export const getAbsensiFingerprint = async (req, res) => {
   } catch (err) {
     console.error('[GET ABSENSI FINGERPRINT PRIMARY QUERY FAILED]:', err.message);
     try {
-      const [rows] = await pool.query(`
+      const [rows] = await pool.query(
+        `
         SELECT aj.*, 
                DATE_FORMAT(aj.tanggal, '%Y-%m-%d') as tanggal,
                s.nama_santri, s.nis,
@@ -558,9 +590,23 @@ export const getAbsensiFingerprint = async (req, res) => {
                COALESCE(s.nama_kelas, '') as nama_kelas
         FROM absensi_jamaah_mengaji aj 
         JOIN santri s ON aj.santri_id = s.id 
+        WHERE 1=1 ${dateWhere}
         ORDER BY aj.tanggal DESC, aj.waktu_scan DESC, aj.id DESC
-      `);
-      return sendSuccess(res, "Data absensi berhasil diambil", { data: rows });
+        LIMIT ?
+      `,
+        [...params, limitNum],
+      );
+      let fallbackRows = rows || [];
+      if (tipeParam === "berjamaah") {
+        fallbackRows = fallbackRows.filter(
+          (item) => item.tipe_presensi === "Berjamaah",
+        );
+      } else if (tipeParam === "kegiatan") {
+        fallbackRows = fallbackRows.filter(
+          (item) => item.tipe_presensi === "Kegiatan",
+        );
+      }
+      return sendSuccess(res, "Data absensi berhasil diambil", { data: fallbackRows });
     } catch (e2) {
       return sendError(res, err.message, 500);
     }
