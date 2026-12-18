@@ -893,6 +893,22 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
     fetchNotifikasiWali(newId, false);
   };
 
+  const handleNavigateTab = (targetTab) => {
+    if (targetTab === "mengaji") {
+      setAbsensiSubTab("mengaji");
+      setAbsensiStatusFilter("Semua");
+      setCurrentTab("absensi");
+      return;
+    }
+    if (targetTab === "absensi") {
+      setAbsensiSubTab("berjamaah");
+      setAbsensiStatusFilter("Semua");
+      setCurrentTab("absensi");
+      return;
+    }
+    setCurrentTab(targetTab);
+  };
+
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
     if (!passwordForm.password_baru) {
@@ -1427,7 +1443,7 @@ export default function PortalWaliSantri({ onLogout, customSantriId }) {
             unreadNotifCount={unreadNotifCount}
             activePengumumanCount={pengumumanAktifList.length}
             onOpenPengumumanModal={() => setIsPengumumanModalOpen(true)}
-            onNavigateTab={setCurrentTab}
+            onNavigateTab={handleNavigateTab}
             handleLogoutAction={handleLogoutAction}
           />
         )}

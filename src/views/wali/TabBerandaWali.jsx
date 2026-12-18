@@ -1023,6 +1023,18 @@ const TabBerandaWali = ({
               <span style={menuLabelStyle}>Berjamaah</span>
             </div>
 
+            {/* 3b. Presensi Mengaji */}
+            <div onClick={() => onNavigateTab('mengaji')} style={menuCardStyle}>
+              <div style={{
+                ...squircleIconStyle,
+                background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                boxShadow: '0 6px 16px -2px rgba(99, 102, 241, 0.38)'
+              }}>
+                <BookOpen size={23} strokeWidth={2.3} color="#ffffff" />
+              </div>
+              <span style={menuLabelStyle}>Mengaji</span>
+            </div>
+
             {/* 4. Perizinan Pulang */}
             <div onClick={() => onNavigateTab('perizinan')} style={menuCardStyle}>
               <div style={{

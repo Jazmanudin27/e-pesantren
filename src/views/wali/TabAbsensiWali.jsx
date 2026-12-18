@@ -7,6 +7,10 @@ import {
 
 export default function TabAbsensiWali({
   presensi = [],
+  absensiStatusFilter: propStatusFilter,
+  setAbsensiStatusFilter: propSetStatusFilter,
+  absensiSubTab: propSubTab,
+  setAbsensiSubTab: propSetSubTab,
   absensiTglDari,
   setAbsensiTglDari,
   absensiTglSampai,
@@ -14,8 +18,12 @@ export default function TabAbsensiWali({
   getCurrentMonthRange,
   onBack
 }) {
-  const [absensiSubTab, setAbsensiSubTab] = useState('berjamaah'); // 'berjamaah' | 'mengaji'
-  const [absensiStatusFilter, setAbsensiStatusFilter] = useState('Semua');
+  const [localSubTab, setLocalSubTab] = useState('berjamaah');
+  const [localStatusFilter, setLocalStatusFilter] = useState('Semua');
+  const absensiSubTab = propSubTab ?? localSubTab;
+  const setAbsensiSubTab = propSetSubTab ?? setLocalSubTab;
+  const absensiStatusFilter = propStatusFilter ?? localStatusFilter;
+  const setAbsensiStatusFilter = propSetStatusFilter ?? setLocalStatusFilter;
 
   const isMengaji = (r) => {
     const tipe = String(r.tipe_presensi || '').toLowerCase();
@@ -59,15 +67,6 @@ export default function TabAbsensiWali({
 
   const listBerjamaah = dateFilteredPresensi.filter(r => !isMengaji(r));
   const listMengaji = dateFilteredPresensi.filter(r => isMengaji(r));
-
-  // Otomatis arahkan ke tab yang memiliki data jika tab berjamaah masih 0 tetapi mengaji sudah ada isinya
-  useEffect(() => {
-    if (listBerjamaah.length === 0 && listMengaji.length > 0 && absensiSubTab === 'berjamaah') {
-      setAbsensiSubTab('mengaji');
-    } else if (listMengaji.length === 0 && listBerjamaah.length > 0 && absensiSubTab === 'mengaji') {
-      setAbsensiSubTab('berjamaah');
-    }
-  }, [listBerjamaah.length, listMengaji.length]);
 
   const currentList = absensiSubTab === 'berjamaah' ? listBerjamaah : listMengaji;
 

@@ -235,6 +235,19 @@ export const getWaliSantriData = async (req, res) => {
 
     // 4. Data Presensi Berjamaah & Mengaji (Fingerprint / Wajah AI / QR / Manual)
     let presensiJamaah = [];
+    const { tgl_dari, tgl_sampai } = req.query;
+    const absDateConds = [];
+    const absDateParams = [];
+    if (tgl_dari) {
+      absDateConds.push('AND a.tanggal >= ?');
+      absDateParams.push(String(tgl_dari).slice(0, 10));
+    }
+    if (tgl_sampai) {
+      absDateConds.push('AND a.tanggal <= ?');
+      absDateParams.push(String(tgl_sampai).slice(0, 10));
+    }
+    const absDateSql = absDateConds.join(' ');
+
     try {
       const absSql = `
         SELECT 
@@ -264,15 +277,21 @@ export const getWaliSantriData = async (req, res) => {
         FROM absensi_jamaah_mengaji a
         LEFT JOIN kegiatan_sesi ks ON a.sesi_id = ks.id
         WHERE a.santri_id = ?
+          ${absDateSql}
           AND NOT EXISTS (
             SELECT 1 FROM absensi_deleted_logs adl 
-            WHERE adl.santri_id = a.santri_id AND adl.tanggal = a.tanggal
+            WHERE adl.santri_id = a.santri_id 
+              AND adl.tanggal = a.tanggal
+              AND (
+                (adl.sesi_id IS NOT NULL AND a.sesi_id IS NOT NULL AND adl.sesi_id = a.sesi_id)
+                OR (adl.nama_kegiatan IS NOT NULL AND a.nama_kegiatan IS NOT NULL AND LOWER(TRIM(adl.nama_kegiatan)) = LOWER(TRIM(a.nama_kegiatan)))
+              )
           )
         ORDER BY a.tanggal DESC, a.waktu_scan DESC, a.id DESC
-        LIMIT 100
+        LIMIT 500
       `;
 
-      const [absRows] = await pool.query(absSql, [santriId]);
+      const [absRows] = await pool.query(absSql, [santriId, ...absDateParams]);
       presensiJamaah = absRows || [];
     } catch (e) {
       try {
@@ -284,10 +303,10 @@ export const getWaliSantriData = async (req, res) => {
             COALESCE(NULLIF(TRIM(a.nama_kegiatan), ''), 'Presensi Santri') as nama_sesi,
             COALESCE(NULLIF(TRIM(a.tipe_presensi), ''), 'Berjamaah') as tipe_presensi
           FROM absensi_jamaah_mengaji a
-          WHERE a.santri_id = ?
+          WHERE a.santri_id = ? ${absDateSql}
           ORDER BY a.tanggal DESC, a.id DESC
-          LIMIT 100
-        `, [santriId]);
+          LIMIT 500
+        `, [santriId, ...absDateParams]);
         presensiJamaah = fallbackRows || [];
       } catch (e2) {
         presensiJamaah = [];
