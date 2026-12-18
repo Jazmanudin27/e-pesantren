@@ -126,6 +126,7 @@ export const syncActiveHaidToAbsensi = async () => {
       JOIN santri s ON sh.santri_id = s.id
       WHERE sh.status = 'aktif'
         AND LOWER(COALESCE(s.jk, '')) IN ('p', 'perempuan', 'putri', 'akhwat')
+        AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
     `).catch(() => [[]]);
 
     if (!activeHaids || activeHaids.length === 0) return;
@@ -228,7 +229,10 @@ export const getSantriwatiHaidList = async (req, res) => {
 
     const { search = '', tab = 'semua', kelas_id, asrama_id } = req.query;
 
-    const where = [`LOWER(COALESCE(s.jk, '')) IN ('p', 'perempuan', 'putri', 'akhwat')`];
+    const where = [
+      `LOWER(COALESCE(s.jk, '')) IN ('p', 'perempuan', 'putri', 'akhwat')`,
+      `(s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')`
+    ];
     const params = [];
 
     if (search && String(search).trim() !== '') {
@@ -289,6 +293,7 @@ export const getSantriwatiHaidList = async (req, res) => {
       FROM santri s
       LEFT JOIN santri_haid sh ON s.id = sh.santri_id AND sh.status = 'aktif'
       WHERE LOWER(COALESCE(s.jk, '')) IN ('p', 'perempuan', 'putri', 'akhwat')
+        AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
     `);
 
     return sendSuccess(res, 'Data Haid Santriwati berhasil dimuat', {

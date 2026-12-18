@@ -2,7 +2,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import pool from '../config/database.js';
-import { getAllSantri, createSantri, updateSantri, deleteSantri, importSantri } from '../controllers/santri.controller.js';
+import { getAllSantri, createSantri, updateSantri, updateSantriStatus, deleteSantri, importSantri } from '../controllers/santri.controller.js';
 
 const router = express.Router();
 
@@ -54,6 +54,8 @@ const getSantriColumns = async () => {
   return santriColsCache;
 };
 
+const ACTIVE_SANTRI_SQL = "(s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')";
+
 router.get('/', getAllSantri);
 
 // 1. Endpoint Cepat: Ambil semua santri yang memiliki face_descriptor di MySQL (Hanya Biometrik Vektor, Tanpa Base64 Foto)
@@ -61,7 +63,7 @@ router.get('/with-face', async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     const [rows] = await pool.query(
-      "SELECT id, nis, nama_santri, face_descriptor FROM santri WHERE face_descriptor IS NOT NULL AND face_descriptor != ''"
+      "SELECT id, nis, nama_santri, face_descriptor FROM santri WHERE face_descriptor IS NOT NULL AND face_descriptor != '' AND (status IS NULL OR TRIM(status) = '' OR LOWER(TRIM(status)) = 'aktif')"
     );
     const cleaned = rows.map(r => {
       let desc = r.face_descriptor;
@@ -130,6 +132,7 @@ router.get('/for-face-registration', async (req, res) => {
       FROM santri s
       ${asramaJoin}
       ${kelasJoin}
+      WHERE ${ACTIVE_SANTRI_SQL}
       ORDER BY s.id ASC
     `);
     return res.json({ success: true, total: rows.length, data: rows });
@@ -152,6 +155,7 @@ router.get('/photos-without-descriptor', async (req, res) => {
       FROM santri s
       WHERE (s.foto IS NOT NULL AND s.foto != '')
         AND (s.face_descriptor IS NULL OR s.face_descriptor = '' OR s.face_descriptor = '[]')
+        AND ${ACTIVE_SANTRI_SQL}
       ORDER BY s.id ASC
     `);
     return res.json({ success: true, total: rows.length, data: rows });
@@ -232,11 +236,11 @@ router.get('/for-presensi', async (req, res) => {
       ? "LEFT JOIN kamar_kobong k ON s.kamar_id = k.id"
       : "";
 
-    let whereClause = "";
+    const whereParts = [ACTIVE_SANTRI_SQL];
     const params = [];
     if (kelas_id) {
       if (hasKelasId) {
-        whereClause = "WHERE s.kelas_id = ?";
+        whereParts.push("s.kelas_id = ?");
         params.push(kelas_id);
       }
     } else if (kelas && kelas !== 'Semua' && String(kelas).trim() !== '') {
@@ -251,9 +255,10 @@ router.get('/for-presensi', async (req, res) => {
         params.push(qKls);
       }
       if (conds.length > 0) {
-        whereClause = `WHERE (${conds.join(" OR ")})`;
+        whereParts.push(`(${conds.join(" OR ")})`);
       }
     }
+    const whereClause = `WHERE ${whereParts.join(" AND ")}`;
 
     const [rows] = await pool.query(`
       SELECT 
@@ -318,11 +323,11 @@ router.get('/by-kelas/:kelas', async (req, res) => {
     const kamarJoin = hasKamarId ? "LEFT JOIN kamar_kobong k ON s.kamar_id = k.id" : "";
 
     const isNumericId = /^\d+$/.test(qKls);
-    let whereClause = "";
+    const whereParts = [ACTIVE_SANTRI_SQL];
     const params = [];
 
     if (isNumericId && hasKelasId) {
-      whereClause = "WHERE s.kelas_id = ?";
+      whereParts.push("s.kelas_id = ?");
       params.push(Number(qKls));
     } else {
       const conds = [];
@@ -334,8 +339,11 @@ router.get('/by-kelas/:kelas', async (req, res) => {
         conds.push("kl.nama_kelas = ?");
         params.push(qKls);
       }
-      whereClause = conds.length > 0 ? `WHERE (${conds.join(" OR ")})` : "";
+      if (conds.length > 0) {
+        whereParts.push(`(${conds.join(" OR ")})`);
+      }
     }
+    const whereClause = `WHERE ${whereParts.join(" AND ")}`;
 
     const [rows] = await pool.query(`
       SELECT 
@@ -528,6 +536,7 @@ router.post('/:id/face-descriptor', async (req, res) => {
     return res.status(500).json({ success: false, error: err.message });
   }
 });
+router.patch('/:id/status', updateSantriStatus);
 router.put('/:id', updateSantri);
 router.delete('/:id', deleteSantri);
 

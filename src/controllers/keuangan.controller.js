@@ -2938,7 +2938,7 @@ export const generateAutoTagihanAdmin = async (req, res) => {
     if (!activeKompId) {
       let totalGenerated = 0;
       if (!santri_id) {
-        const [allSantri] = await connection.query('SELECT id FROM santri ORDER BY id ASC');
+        const [allSantri] = await connection.query("SELECT id FROM santri WHERE (status IS NULL OR TRIM(status) = '' OR LOWER(TRIM(status)) = 'aktif') ORDER BY id ASC");
         for (const s of allSantri) {
           totalGenerated += await ensureAutoTagihanForSantri(s.id, connection);
         }
@@ -3038,7 +3038,7 @@ export const generateAutoTagihanAdmin = async (req, res) => {
       LEFT JOIN asrama a ON s.asrama_id = a.id
       LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
       LEFT JOIN sekolah sk ON s.sekolah_id = sk.id
-      WHERE 1=1
+      WHERE (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
     `;
     const queryParams = [];
 
@@ -3874,13 +3874,14 @@ export const getSantriKasirSearch = async (req, res) => {
       LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
       LEFT JOIN sekolah sk ON s.sekolah_id = sk.id
       LEFT JOIN kelas kl ON s.kelas_id = kl.id
+      WHERE (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
     `;
     const params = [];
 
     if (q && String(q).trim() !== '') {
       const term = `%${String(q).trim()}%`;
       querySql += `
-        WHERE (
+        AND (
           s.nama_santri LIKE ? OR 
           s.nis LIKE ? OR 
           s.nisn LIKE ? OR 

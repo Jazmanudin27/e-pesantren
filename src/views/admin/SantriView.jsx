@@ -38,7 +38,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Camera,
-  CameraOff
+  CameraOff,
+  Power
 } from 'lucide-react';
 import { showConfirm, toastSuccess, showError } from '../../utils/alert.util';
 import SearchableSelect from '../../components/SearchableSelect';
@@ -483,6 +484,7 @@ export default function SantriView() {
           tingkat: targetTingkat,
           tahun: targetTahun,
           status: targetStatus,
+          include_inactive: 'true',
           sekolah: targetSekolah !== 'Semua Sekolah' ? targetSekolah : undefined
         }
       });
@@ -731,6 +733,27 @@ export default function SantriView() {
     }
   };
 
+  const handleToggleStatus = async (row) => {
+    const isAktif = !row.status || String(row.status).trim().toLowerCase() === 'aktif';
+    const nextStatus = isAktif ? 'Nonaktif' : 'Aktif';
+    const ok = await showConfirm(
+      isAktif ? 'Nonaktifkan Santri' : 'Aktifkan Santri',
+      isAktif
+        ? `Nonaktifkan "${row.nama_santri}"? Santri tidak akan muncul di semua form inputan, presensi, dan tagihan baru.`
+        : `Aktifkan kembali "${row.nama_santri}"?`,
+      isAktif ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan',
+      'Batal'
+    );
+    if (!ok) return;
+    try {
+      await axios.patch(`/api/santri/${row.id}/status`, { status: nextStatus });
+      fetchSantri();
+      toastSuccess(`Status "${row.nama_santri}" diubah menjadi ${nextStatus}.`);
+    } catch (err) {
+      showError('Gagal Ubah Status', err.response?.data?.message || err.message);
+    }
+  };
+
   const handleDelete = async (id, nama) => {
     const ok = await showConfirm('Hapus Santri', `Yakin ingin menghapus data santri "${nama}"?`, 'Ya, Hapus', 'Batal');
     if (ok) {
@@ -892,6 +915,13 @@ export default function SantriView() {
           <Users size={14} /> Santri Putri / Girls ({stats.totalGirls || 0})
         </button>
         <button 
+          className={`tab-btn ${activeFilterTab === 'nonaktif' ? 'active' : ''}`}
+          onClick={() => { setActiveFilterTab('nonaktif'); setPage(1); }}
+          style={activeFilterTab === 'nonaktif' ? { background: '#dc2626', color: '#ffffff' } : { color: '#dc2626', borderColor: '#fecaca' }}
+        >
+          <Power size={14} /> Nonaktif ({stats.totalNonaktif || 0})
+        </button>
+        <button 
           className={`tab-btn ${activeFilterTab === 'alumni' ? 'active' : ''}`}
           onClick={() => { setActiveFilterTab('alumni'); setPage(1); }}
         >
@@ -932,7 +962,7 @@ export default function SantriView() {
           value={filterStatus}
           onChange={(val) => { setFilterStatus(val || 'Semua Status'); setPage(1); }}
           placeholder="Semua Status"
-          options={['Semua Status', 'Aktif', 'Alumni', 'Boyong']}
+          options={['Semua Status', 'Aktif', 'Nonaktif', 'Alumni', 'Boyong']}
         />
         <SearchableSelect 
           style={{ minWidth: '140px', flex: '1 1 130px', maxWidth: '190px' }}
@@ -1108,9 +1138,25 @@ export default function SantriView() {
                         )}
                       </td>
                       <td className="td-center">
-                        <span className={`badge ${row.status_santri === 'Mukim' ? 'badge-success' : 'badge-warning'}`}>
-                          {row.status_santri || 'Mukim'}
-                        </span>
+                        {(() => {
+                          const st = row.status || 'Aktif';
+                          const stLower = String(st).trim().toLowerCase();
+                          const badgeStyle = stLower === 'aktif'
+                            ? { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }
+                            : stLower === 'nonaktif'
+                              ? { background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5' }
+                              : { background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' };
+                          return (
+                            <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                              <span className="badge" style={{ ...badgeStyle, fontWeight: 800, fontSize: '0.68rem' }}>
+                                {st}
+                              </span>
+                              <span style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>
+                                {row.status_santri || 'Mukim'}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="td-center">
                         <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', justifyContent: 'center' }}>
@@ -1121,6 +1167,24 @@ export default function SantriView() {
                           >
                             <Eye size={13} />
                           </button>
+                          {(() => {
+                            const isAktif = !row.status || String(row.status).trim().toLowerCase() === 'aktif';
+                            return (
+                              <button
+                                type="button"
+                                className="btn-action"
+                                onClick={() => handleToggleStatus(row)}
+                                title={isAktif ? 'Nonaktifkan Santri' : 'Aktifkan Kembali Santri'}
+                                style={{
+                                  background: isAktif ? '#fff7ed' : '#dcfce7',
+                                  color: isAktif ? '#c2410c' : '#15803d',
+                                  border: isAktif ? '1px solid #fed7aa' : '1px solid #86efac'
+                                }}
+                              >
+                                <Power size={13} />
+                              </button>
+                            );
+                          })()}
                           <button 
                             className="btn-action btn-action-edit"
                             onClick={() => openEditForm(row)}
@@ -1849,8 +1913,10 @@ export default function SantriView() {
                           <SearchableSelect
                             options={[
                               { value: 'Aktif', label: 'Aktif' },
+                              { value: 'Nonaktif', label: 'Nonaktif' },
                               { value: 'Alumni', label: 'Alumni' },
-                              { value: 'Boyong', label: 'Boyong' }
+                              { value: 'Boyong', label: 'Boyong' },
+                              { value: 'Mutasi', label: 'Mutasi' }
                             ]}
                             value={formData.status}
                             onChange={(val) => setFormData({ ...formData, status: val })}

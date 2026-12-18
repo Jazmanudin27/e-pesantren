@@ -6,7 +6,7 @@ export const getAsramaAndKamar = async (req, res) => {
     const [asramaRows] = await pool.query(`
       SELECT a.id, a.kode_asrama, a.nama_asrama, a.gender, a.lokasi_gedung, a.pembina_asatidz_id, a.created_at,
              ast.nama_asatidz as pembina,
-             (SELECT COUNT(*) FROM santri s WHERE s.asrama_id = a.id) as total_santri,
+             (SELECT COUNT(*) FROM santri s WHERE s.asrama_id = a.id AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')) as total_santri,
              (SELECT COUNT(*) FROM kamar_kobong k WHERE k.asrama_id = a.id) as total_kamar
       FROM asrama a
       LEFT JOIN asatidz ast ON a.pembina_asatidz_id = ast.id
@@ -15,7 +15,7 @@ export const getAsramaAndKamar = async (req, res) => {
 
     const [kamarRows] = await pool.query(`
       SELECT k.*, a.nama_asrama, a.gender as asrama_gender,
-             (SELECT COUNT(*) FROM santri s WHERE s.kamar_id = k.id) as terisi
+             (SELECT COUNT(*) FROM santri s WHERE s.kamar_id = k.id AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')) as terisi
       FROM kamar_kobong k
       JOIN asrama a ON k.asrama_id = a.id
       ORDER BY k.asrama_id ASC, k.id ASC

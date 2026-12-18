@@ -123,7 +123,7 @@ export const getTabunganList = async (req, res) => {
     const offset = (pageNum - 1) * limitNum;
 
     // Conditions
-    const where = ["(s.status IS NULL OR s.status NOT IN ('Alumni', 'Boyong'))"];
+    const where = ["(s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')"];
     const params = [];
 
     if (search && String(search).trim() !== '') {

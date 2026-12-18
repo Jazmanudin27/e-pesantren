@@ -267,7 +267,7 @@ export const getSantriIkhwanByKelas = async (req, res) => {
         AND ev.kategori_id = ? 
         AND ev.tanggal = ?
       WHERE ${targetGender === 'P' ? "(s.jk = 'P' OR UPPER(s.jk) LIKE 'P%')" : "(s.jk = 'L' OR UPPER(s.jk) LIKE 'L%' OR s.jk IS NULL OR s.jk = '')"}
-        AND (s.status IS NULL OR s.status = '' OR s.status = 'Aktif' OR s.status_santri = 'Mukim' OR s.status_santri = 'Kalong')
+        AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
     `;
     const params = [kategori_id || 0, tgl];
 
@@ -316,7 +316,7 @@ export const getSantriIkhwanByKelas = async (req, res) => {
           AND ev.kategori_id = ? 
           AND ev.tanggal = ?
         WHERE ${targetGender === 'P' ? "(s.jk = 'P' OR UPPER(s.jk) LIKE 'P%')" : "(s.jk = 'L' OR UPPER(s.jk) LIKE 'L%' OR s.jk IS NULL OR s.jk = '')"}
-          AND (s.status IS NULL OR s.status = '' OR s.status = 'Aktif' OR s.status_santri = 'Mukim' OR s.status_santri = 'Kalong')
+          AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
         ORDER BY s.nama_santri ASC
       `;
       const [retryRows] = await pool.query(safeSql, [kategori_id || 0, tgl]);

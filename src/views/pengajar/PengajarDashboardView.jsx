@@ -17,6 +17,9 @@ import {
   Fingerprint,
   Settings,
   Smile,
+  Users,
+  Heart,
+  DoorOpen,
 } from "lucide-react";
 import { showConfirm, toastSuccess } from "../../utils/alert.util";
 import PengajarAbsenMengaji from "./PengajarAbsenMengaji";
@@ -25,7 +28,9 @@ import PengajarLaporanBerjamaah from "./PengajarLaporanBerjamaah";
 import PengajarTeguranView from "./PengajarTeguranView";
 import PengajarPraktekView from "./PengajarPraktekView";
 import PengajarPerkembanganView from "./PengajarPerkembanganView";
-import OwnerLaporanSantri from "../owner/OwnerLaporanSantri";
+import MobileSantri from "../mobile/MobileSantri";
+import MobileHaid from "../mobile/MobileHaid";
+import MobileIzin from "../mobile/MobileIzin";
 import PengajarSettingsView from "./PengajarSettingsView";
 import MobileDaftarWajah from "../mobile/MobileDaftarWajah";
 import { stopAllActiveCameraStreams } from "../../utils/cameraCleanup.util";
@@ -78,6 +83,8 @@ const PENGAJAR_TABS = new Set([
   "perkembangan",
   "daftar-wajah",
   "santri",
+  "haid",
+  "perizinan",
   "settings",
   "profil",
 ]);
@@ -1096,6 +1103,60 @@ export default function PengajarDashboardView({ onLogout }) {
                     </div>
                     <span style={menuLabelStyle}>Daftar Wajah</span>
                   </div>
+
+                  {/* 7. Data Santri */}
+                  <div
+                    onClick={() => setActiveTab("santri")}
+                    style={menuCardStyle}
+                  >
+                    <div
+                      style={{
+                        ...squircleIconStyle,
+                        background:
+                          "linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)",
+                        boxShadow: "0 6px 16px -2px rgba(14, 165, 233, 0.38)",
+                      }}
+                    >
+                      <Users size={23} strokeWidth={2.3} color="#ffffff" />
+                    </div>
+                    <span style={menuLabelStyle}>Data Santri</span>
+                  </div>
+
+                  {/* 8. Haid Santriwati */}
+                  <div
+                    onClick={() => setActiveTab("haid")}
+                    style={menuCardStyle}
+                  >
+                    <div
+                      style={{
+                        ...squircleIconStyle,
+                        background:
+                          "linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)",
+                        boxShadow: "0 6px 16px -2px rgba(244, 63, 94, 0.38)",
+                      }}
+                    >
+                      <Heart size={23} strokeWidth={2.3} color="#ffffff" />
+                    </div>
+                    <span style={menuLabelStyle}>Haid</span>
+                  </div>
+
+                  {/* 9. Perizinan Santri */}
+                  <div
+                    onClick={() => setActiveTab("perizinan")}
+                    style={menuCardStyle}
+                  >
+                    <div
+                      style={{
+                        ...squircleIconStyle,
+                        background:
+                          "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                        boxShadow: "0 6px 16px -2px rgba(245, 158, 11, 0.38)",
+                      }}
+                    >
+                      <DoorOpen size={23} strokeWidth={2.3} color="#ffffff" />
+                    </div>
+                    <span style={menuLabelStyle}>Perizinan</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1179,7 +1240,9 @@ export default function PengajarDashboardView({ onLogout }) {
                     "Laporan Perkembangan Santri"}
                   {activeTab === "daftar-wajah" &&
                     "Pendaftaran Wajah Santri AI"}
-                  {activeTab === "santri" && "Data & Demografi Santri"}
+                  {activeTab === "santri" && "Data Santri"}
+                  {activeTab === "haid" && "Pencatatan Haid Santriwati"}
+                  {activeTab === "perizinan" && "Perizinan Santri"}
                   {(activeTab === "settings" || activeTab === "profil") &&
                     "Pengaturan Akun Pengajar"}
                 </span>
@@ -1198,6 +1261,9 @@ export default function PengajarDashboardView({ onLogout }) {
                   activeTab === "teguran" ||
                   activeTab === "praktek" ||
                   activeTab === "daftar-wajah" ||
+                  activeTab === "santri" ||
+                  activeTab === "haid" ||
+                  activeTab === "perizinan" ||
                   activeTab === "settings" ||
                   activeTab === "profil"
                     ? 0
@@ -1216,7 +1282,9 @@ export default function PengajarDashboardView({ onLogout }) {
               {activeTab === "praktek" && <PengajarPraktekView />}
               {activeTab === "perkembangan" && <PengajarPerkembanganView />}
               {activeTab === "daftar-wajah" && <MobileDaftarWajah />}
-              {activeTab === "santri" && <OwnerLaporanSantri />}
+              {activeTab === "santri" && <MobileSantri />}
+              {activeTab === "haid" && <MobileHaid />}
+              {activeTab === "perizinan" && <MobileIzin />}
               {(activeTab === "settings" || activeTab === "profil") && (
                 <PengajarSettingsView onLogout={onLogout} />
               )}

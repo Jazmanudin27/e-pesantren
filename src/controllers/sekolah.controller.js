@@ -358,9 +358,9 @@ export const getDaftarSekolah = async (req, res) => {
     const [rows] = await pool.query(`
       SELECT 
         s.*,
-        (SELECT COUNT(*) FROM santri sn WHERE sn.sekolah_id = s.id) as total_santri,
-        (SELECT COUNT(*) FROM santri sn WHERE sn.sekolah_id = s.id AND sn.jk = 'L') as total_santri_putra,
-        (SELECT COUNT(*) FROM santri sn WHERE sn.sekolah_id = s.id AND sn.jk = 'P') as total_santri_putri
+        (SELECT COUNT(*) FROM santri sn WHERE sn.sekolah_id = s.id AND (sn.status IS NULL OR TRIM(sn.status) = '' OR LOWER(TRIM(sn.status)) = 'aktif')) as total_santri,
+        (SELECT COUNT(*) FROM santri sn WHERE sn.sekolah_id = s.id AND sn.jk = 'L' AND (sn.status IS NULL OR TRIM(sn.status) = '' OR LOWER(TRIM(sn.status)) = 'aktif')) as total_santri_putra,
+        (SELECT COUNT(*) FROM santri sn WHERE sn.sekolah_id = s.id AND sn.jk = 'P' AND (sn.status IS NULL OR TRIM(sn.status) = '' OR LOWER(TRIM(sn.status)) = 'aktif')) as total_santri_putri
       FROM sekolah s
       ORDER BY s.id ASC
     `);
@@ -589,7 +589,7 @@ export const generateTagihanAwalMasukSekolah = async (req, res) => {
       SELECT s.id, s.nama_santri, s.nis, s.nama_sekolah, s.tingkat_sekolah, sk.jenjang
       FROM santri s
       LEFT JOIN sekolah sk ON s.sekolah_id = sk.id
-      WHERE 1=1
+      WHERE (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
     `;
     const params = [];
     if (santri_id) {

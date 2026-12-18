@@ -77,7 +77,7 @@ export const getKelas = async (req, res) => {
         COALESCE(k.mustahiq, '') as mustahiq,
         COALESCE(k.munawwib, '') as munawwib,
         COALESCE(k.tingkat, '') as tingkat,
-        (SELECT COUNT(*) FROM santri s WHERE s.nama_kelas = k.nama_kelas OR s.kelas_id = k.id) as total_santri
+        (SELECT COUNT(*) FROM santri s WHERE (s.nama_kelas = k.nama_kelas OR s.kelas_id = k.id) AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')) as total_santri
       FROM kelas k 
       ORDER BY k.id ASC
     `);

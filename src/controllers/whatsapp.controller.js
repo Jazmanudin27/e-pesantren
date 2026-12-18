@@ -149,7 +149,7 @@ export const getTunggakanList = async (req, res) => {
   try {
     const { periode_bulan, kelas_id, search } = req.query;
 
-    let whereClause = "WHERE t.status IN ('Belum Dibayar', 'Dicicil', 'Sebagian') AND t.sisa_tagihan > 0";
+    let whereClause = "WHERE t.status IN ('Belum Dibayar', 'Dicicil', 'Sebagian') AND t.sisa_tagihan > 0 AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')";
     const params = [];
 
     if (periode_bulan && periode_bulan !== 'Semua') {
@@ -236,7 +236,7 @@ export const broadcastTagihan = async (req, res) => {
         GROUP_CONCAT(CONCAT('- ', t.judul_tagihan, ' (', t.periode_bulan, '): Rp ', FORMAT(t.sisa_tagihan, 0, 'id_ID')) SEPARATOR '\n') as rincian_tagihan
       FROM santri s
       JOIN keuangan_tagihan t ON s.id = t.santri_id
-      WHERE s.id IN (?) AND t.status IN ('Belum Dibayar', 'Dicicil', 'Sebagian') AND t.sisa_tagihan > 0
+      WHERE s.id IN (?) AND t.status IN ('Belum Dibayar', 'Dicicil', 'Sebagian') AND t.sisa_tagihan > 0 AND (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
       GROUP BY s.id, s.nis, s.nama_santri, s.nama_kelas, s.nama_wali, s.no_wa_wali
     `, [santri_ids]);
 

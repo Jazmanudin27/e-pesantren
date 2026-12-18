@@ -28,6 +28,7 @@ import {
   Filter,
   Eye,
   Lock,
+  Power,
 } from "lucide-react";
 import { showConfirm, toastSuccess, showError } from "../../utils/alert.util";
 import MobileLoadingState from "../../components/MobileLoadingState";
@@ -119,8 +120,8 @@ export default function MobileSantri() {
       setLoading(true);
       const url =
         isAsramaUser && userAsramaId
-          ? `/api/santri?all=true&compact=true&without_photo=true&asrama_id=${userAsramaId}`
-          : "/api/santri?all=true&compact=true&without_photo=true";
+          ? `/api/santri?all=true&compact=true&without_photo=true&include_inactive=true&asrama_id=${userAsramaId}`
+          : "/api/santri?all=true&compact=true&without_photo=true&include_inactive=true";
       const res = await axios.get(url);
       if (res.data && res.data.success && Array.isArray(res.data.data)) {
         let list = res.data.data;
@@ -362,6 +363,26 @@ export default function MobileSantri() {
     }
   };
 
+  const handleToggleStatus = async (s) => {
+    const isAktif = !s.status || String(s.status).trim().toLowerCase() === "aktif";
+    const nextStatus = isAktif ? "Nonaktif" : "Aktif";
+    const nama = s.nama_santri || s.nama || "Santri";
+    const confirmed = await showConfirm(
+      isAktif ? "Nonaktifkan Santri" : "Aktifkan Santri",
+      isAktif
+        ? `Nonaktifkan "${nama}"? Santri tidak akan muncul di semua form inputan, presensi, dan tagihan baru.`
+        : `Aktifkan kembali "${nama}"?`,
+    );
+    if (!confirmed) return;
+    try {
+      await axios.patch(`/api/santri/${s.id}/status`, { status: nextStatus });
+      fetchSantri();
+      toastSuccess(`Status "${nama}" diubah menjadi ${nextStatus}.`);
+    } catch (err) {
+      showError("Gagal Ubah Status", err.response?.data?.message || err.message);
+    }
+  };
+
   const handleDelete = async (id, nama) => {
     const confirmed = await showConfirm(
       "Konfirmasi Hapus",
@@ -523,7 +544,7 @@ export default function MobileSantri() {
             {g === "Semua" ? "Semua Gender" : g === "L" ? "👨 Ikhwan" : "🧕 Akhwat"}
           </button>
         ))}
-        {["Semua", "Aktif", "Boyong", "Alumni"].map((st) => (
+        {["Semua", "Aktif", "Nonaktif", "Boyong", "Alumni"].map((st) => (
           <button
             key={st}
             onClick={() => setFilterStatus(st)}
@@ -578,6 +599,8 @@ export default function MobileSantri() {
             const statusSantri = s.status_santri || "Mukim";
             const statusAktif = s.status || "Aktif";
             const isL = String(s.jk || "L").toUpperCase().startsWith("L");
+            const isAktif = statusAktif.toLowerCase() === "aktif";
+            const isNonaktif = statusAktif.toLowerCase() === "nonaktif";
             const asrama = s.nama_asrama || "Asrama";
             const kamar = s.nama_kamar || "Kamar";
             const kelas = s.nama_kelas || "-";
@@ -588,10 +611,10 @@ export default function MobileSantri() {
               <div
                 key={s.id}
                 style={{
-                  background: "#ffffff",
+                  background: isNonaktif ? "#fffafb" : "#ffffff",
                   borderRadius: "16px",
                   padding: "14px",
-                  border: "1px solid #e2e8f0",
+                  border: isNonaktif ? "1px solid #fecaca" : isAktif ? "1px solid #e2e8f0" : "1px solid #fde68a",
                   boxShadow: "0 2px 5px rgba(0,0,0,0.03)",
                   cursor: "pointer",
                 }}
@@ -705,7 +728,30 @@ export default function MobileSantri() {
                   </div>
 
                   {/* Actions CRUD */}
-                  <div style={{ display: "flex", gap: "6px" }}>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleStatus(s);
+                      }}
+                      style={{
+                        background: isAktif ? "#fff7ed" : "#dcfce7",
+                        color: isAktif ? "#c2410c" : "#15803d",
+                        border: isAktif ? "1px solid #fed7aa" : "1px solid #86efac",
+                        padding: "5px 9px",
+                        borderRadius: "8px",
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "4px",
+                      }}
+                      title={isAktif ? "Nonaktifkan Santri" : "Aktifkan Santri"}
+                    >
+                      <Power size={13} /> {isAktif ? "Nonaktif" : "Aktifkan"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleOpenDetail(s)}
@@ -1053,6 +1099,7 @@ export default function MobileSantri() {
                           style={{ width: "100%", padding: "10px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "0.82rem", boxSizing: "border-box" }}
                         >
                           <option value="Aktif">Aktif</option>
+                          <option value="Nonaktif">Nonaktif</option>
                           <option value="Alumni">Alumni / Lulus</option>
                           <option value="Boyong">Boyong / Berhenti</option>
                           <option value="Mutasi">Mutasi / Pindah</option>

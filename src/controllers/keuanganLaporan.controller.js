@@ -20,6 +20,7 @@ export const getLaporanFilterOptions = async (req, res) => {
         FROM santri s
         LEFT JOIN sekolah sk ON s.sekolah_id = sk.id
         LEFT JOIN asrama a ON s.asrama_id = a.id
+        WHERE (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
         ORDER BY s.nama_santri ASC
         LIMIT 2000
       `).catch(() => [[]])

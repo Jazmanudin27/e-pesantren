@@ -13,6 +13,17 @@ const hashPassword2y = (plain) => {
 };
 
 let hasCheckedFaceDescriptorCol = false;
+let hasEnsuredStatusCol = false;
+
+const ACTIVE_SANTRI_COND = "(s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')";
+
+const ensureSantriStatusCol = async () => {
+  if (hasEnsuredStatusCol) return;
+  try {
+    await pool.query("ALTER TABLE santri MODIFY COLUMN status VARCHAR(30) NOT NULL DEFAULT 'Aktif'");
+  } catch (e) {}
+  hasEnsuredStatusCol = true;
+};
 
 export const getAllSantri = async (req, res) => {
   try {
@@ -46,7 +57,8 @@ export const getAllSantri = async (req, res) => {
       without_photo = 'false',
       with_photo = 'false',
       include_photo = 'false',
-      compact = 'false'
+      compact = 'false',
+      include_inactive = 'false'
     } = req.query;
 
     const pageNum = Math.max(1, parseInt(page) || 1);
@@ -82,6 +94,10 @@ export const getAllSantri = async (req, res) => {
       whereConditions.push("s.status_santri = 'Kalong'");
     } else if (tab === 'alumni') {
       whereConditions.push("s.status IN ('Alumni', 'Boyong')");
+    } else if (tab === 'nonaktif') {
+      whereConditions.push("LOWER(TRIM(COALESCE(s.status, ''))) = 'nonaktif'");
+    } else if (tab === 'aktif') {
+      whereConditions.push(ACTIVE_SANTRI_COND);
     } else if (tab === 'has_fingerprint') {
       whereConditions.push(`(
         s.id IN (SELECT santri_id FROM santri_fingerprint_templates WHERE template_data IS NOT NULL AND template_data != '') 
@@ -110,9 +126,16 @@ export const getAllSantri = async (req, res) => {
     }
 
     // Status filter
-    if (status && status !== 'Semua Status') {
-      whereConditions.push("s.status = ?");
-      params.push(status);
+    const includeInactive = include_inactive === 'true' || include_inactive === '1';
+    if (status && status !== 'Semua Status' && status !== 'Semua') {
+      if (String(status).trim().toLowerCase() === 'aktif') {
+        whereConditions.push(ACTIVE_SANTRI_COND);
+      } else {
+        whereConditions.push("LOWER(TRIM(COALESCE(s.status, ''))) = LOWER(?)");
+        params.push(String(status).trim());
+      }
+    } else if (!includeInactive && tab !== 'alumni' && tab !== 'nonaktif') {
+      whereConditions.push(ACTIVE_SANTRI_COND);
     }
 
     // Tingkat filter
@@ -260,7 +283,9 @@ export const getAllSantri = async (req, res) => {
         COALESCE(SUM(CASE WHEN jk = 'P' THEN 1 ELSE 0 END), 0) as totalGirls,
         COALESCE(SUM(CASE WHEN status_santri = 'Mukim' THEN 1 ELSE 0 END), 0) as totalMukim,
         COALESCE(SUM(CASE WHEN status_santri = 'Kalong' THEN 1 ELSE 0 END), 0) as totalKalong,
-        COALESCE(SUM(CASE WHEN status IN ('Alumni', 'Boyong') THEN 1 ELSE 0 END), 0) as totalAlumni
+        COALESCE(SUM(CASE WHEN status IN ('Alumni', 'Boyong') THEN 1 ELSE 0 END), 0) as totalAlumni,
+        COALESCE(SUM(CASE WHEN status IS NULL OR TRIM(status) = '' OR LOWER(TRIM(status)) = 'aktif' THEN 1 ELSE 0 END), 0) as totalAktif,
+        COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(status, ''))) = 'nonaktif' THEN 1 ELSE 0 END), 0) as totalNonaktif
       FROM santri
     `);
 
@@ -296,6 +321,8 @@ export const getAllSantri = async (req, res) => {
       totalMukim: statsRows[0]?.totalMukim || 0,
       totalKalong: statsRows[0]?.totalKalong || 0,
       totalAlumni: statsRows[0]?.totalAlumni || 0,
+      totalAktif: statsRows[0]?.totalAktif || 0,
+      totalNonaktif: statsRows[0]?.totalNonaktif || 0,
       totalWithFingerprint,
       totalWithoutFingerprint,
       totalWithPhoto,
@@ -338,6 +365,7 @@ export const createSantri = async (req, res) => {
     const finalFoto = foto || foto_santri || null;
 
     // Pastikan kolom-kolom baru tersedia di database secara dinamis
+    await ensureSantriStatusCol();
     try {
       await pool.query("ALTER TABLE santri ADD COLUMN tempat_lahir VARCHAR(100) NULL AFTER jk");
     } catch (e1) {}
@@ -421,6 +449,7 @@ export const updateSantri = async (req, res) => {
     const finalFoto = foto || foto_santri;
 
     // Pastikan kolom-kolom baru tersedia di database secara dinamis
+    await ensureSantriStatusCol();
     try {
       await pool.query("ALTER TABLE santri ADD COLUMN tempat_lahir VARCHAR(100) NULL AFTER jk");
     } catch (e1) {}
@@ -497,6 +526,30 @@ export const updateSantri = async (req, res) => {
     return sendSuccess(res, 'Data santri berhasil diperbarui');
   } catch (err) {
     return sendError(res, err.message, 500);
+  }
+};
+
+export const updateSantriStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rawStatus = String(req.body?.status || '').trim();
+    const allowed = ['Aktif', 'Nonaktif', 'Alumni', 'Boyong', 'Mutasi'];
+    const matched = allowed.find((a) => a.toLowerCase() === rawStatus.toLowerCase());
+    if (!matched) {
+      return sendError(res, 'Status tidak valid. Pilih: Aktif, Nonaktif, Alumni, Boyong, atau Mutasi.', 400);
+    }
+    await ensureSantriStatusCol();
+    const [existing] = await pool.query('SELECT id, nama_santri FROM santri WHERE id = ? LIMIT 1', [id]);
+    if (!existing || existing.length === 0) {
+      return sendError(res, 'Data santri tidak ditemukan', 404);
+    }
+    await pool.query('UPDATE santri SET status = ? WHERE id = ?', [matched, id]);
+    return sendSuccess(res, `Status santri "${existing[0].nama_santri}" berhasil diubah menjadi ${matched}`, {
+      id: Number(id),
+      status: matched
+    });
+  } catch (err) {
+    return sendError(res, `Gagal mengubah status santri: ${err.message}`, 500);
   }
 };
 

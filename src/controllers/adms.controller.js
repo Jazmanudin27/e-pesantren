@@ -602,8 +602,7 @@ export const queuePushSantriToDevice = async (req, res) => {
     let query = `
       SELECT id, nis, nama_santri, fingerprint_pin, jk 
       FROM santri 
-      WHERE (status = 'Aktif' OR status IS NULL OR status = '')
-        AND (status NOT IN ('Alumni', 'Boyong'))
+      WHERE (status IS NULL OR TRIM(status) = '' OR LOWER(TRIM(status)) = 'aktif')
     `;
     const params = [];
     if (santri_id) {
@@ -1161,8 +1160,7 @@ export const registerAllUnregisteredToDevice = async (req, res) => {
         `
       SELECT s.id, s.nis, s.nama_santri, s.fingerprint_pin 
       FROM santri s
-      WHERE (s.status = 'Aktif' OR s.status IS NULL OR s.status = '')
-        AND (s.status NOT IN ('Alumni', 'Boyong'))
+      WHERE (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
         ${genderFilter}
         AND s.id NOT IN (
           SELECT santri_id FROM fingerprint_device_users WHERE sn_device = ? AND status = 'ENROLLED'
@@ -1179,8 +1177,7 @@ export const registerAllUnregisteredToDevice = async (req, res) => {
           `
         SELECT s.id, s.nis, s.nama_santri, s.fingerprint_pin 
         FROM santri s
-        WHERE (s.status = 'Aktif' OR s.status IS NULL OR s.status = '')
-          AND (s.status NOT IN ('Alumni', 'Boyong'))
+        WHERE (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
           AND s.id NOT IN (
             SELECT santri_id FROM fingerprint_device_users WHERE sn_device = ? AND status = 'ENROLLED'
           )
@@ -1351,7 +1348,7 @@ export const deleteAlumniFromDevice = async (req, res) => {
     let query = `
       SELECT id, nis, nama_santri, fingerprint_pin, jk 
       FROM santri 
-      WHERE status IN ('Alumni', 'Boyong')
+      WHERE status IS NOT NULL AND TRIM(status) != '' AND LOWER(TRIM(status)) != 'aktif'
     `;
 
     const [alumniList] = await pool.query(query);
