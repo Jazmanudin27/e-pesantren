@@ -126,6 +126,8 @@ export default function SantriView() {
   // Modal Detail State
   const [selectedSantri, setSelectedSantri] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [detailNewPassword, setDetailNewPassword] = useState('');
+  const [savingDetailPassword, setSavingDetailPassword] = useState(false);
 
   // Modal Cetak Barcode & Kartu Santri State
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
@@ -548,12 +550,37 @@ export default function SantriView() {
 
   const openDetail = (santri) => {
     setSelectedSantri(santri);
+    setDetailNewPassword('');
     setIsModalOpen(true);
   };
 
   const closeModal = () => {
     setIsModalOpen(false);
     setSelectedSantri(null);
+    setDetailNewPassword('');
+  };
+
+  const handleUpdateDetailPassword = async () => {
+    if (!selectedSantri?.id) return;
+    const pwd = String(detailNewPassword || '').trim();
+    if (pwd.length < 4) {
+      showError('Password Terlalu Pendek', 'Password baru minimal 4 karakter.');
+      return;
+    }
+    setSavingDetailPassword(true);
+    try {
+      const res = await axios.patch(`/api/santri/${selectedSantri.id}/password`, { password: pwd });
+      if (res.data?.success) {
+        setDetailNewPassword('');
+        toastSuccess(`Password akun "${selectedSantri.nama_santri}" berhasil diperbarui.`);
+      } else {
+        showError('Gagal', res.data?.message || 'Gagal memperbarui password.');
+      }
+    } catch (err) {
+      showError('Gagal Update Password', err.response?.data?.message || err.message);
+    } finally {
+      setSavingDetailPassword(false);
+    }
   };
 
   const openAddForm = () => {
@@ -630,7 +657,7 @@ export default function SantriView() {
       tingkat_sekolah: santri.tingkat_sekolah || 'Kelas 7',
       foto: santri.foto || santri.foto_santri || '',
       username: santri.username || santri.nisn || santri.nis || '',
-      password: '******'
+      password: ''
     });
     setIsFormOpen(true);
   };
@@ -707,7 +734,9 @@ export default function SantriView() {
         }
       } else {
         const payload = { ...formData };
-        delete payload.password; // Password tidak boleh diubah saat edit data santri
+        if (!payload.password || !String(payload.password).trim() || String(payload.password).includes('*')) {
+          delete payload.password;
+        }
         const res = await axios.put(`/api/santri/${formData.id}`, payload);
         if (res.data && res.data.success) {
           fetchSantri();
@@ -1599,6 +1628,45 @@ export default function SantriView() {
                       <span style={{ color: '#64748b' }}>Password</span>
                       <strong style={{ color: '#059669', letterSpacing: '0.1em' }}>******</strong>
                     </div>
+                    <div style={{ marginTop: '4px', paddingTop: '8px', borderTop: '1px dashed #bae6fd' }}>
+                      <span style={{ color: '#0369a1', fontSize: '0.68rem', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+                        Update Password Baru
+                      </span>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <input
+                          type="text"
+                          placeholder="Password baru (min. 4)"
+                          value={detailNewPassword}
+                          onChange={(e) => setDetailNewPassword(e.target.value)}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            padding: '5px 8px',
+                            borderRadius: '6px',
+                            border: '1px solid #7dd3fc',
+                            background: '#ffffff',
+                            fontSize: '0.75rem'
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={savingDetailPassword}
+                          onClick={handleUpdateDetailPassword}
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: '6px',
+                            border: 'none',
+                            background: savingDetailPassword ? '#94a3b8' : '#0284c7',
+                            color: '#ffffff',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            cursor: savingDetailPassword ? 'not-allowed' : 'pointer'
+                          }}
+                        >
+                          {savingDetailPassword ? '...' : 'Simpan'}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2265,30 +2333,18 @@ export default function SantriView() {
                       <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '2px' }}>
                         PASSWORD WALI
                       </label>
-                      {formMode === 'edit' ? (
-                        <>
-                          <input
-                            type="password"
-                            disabled
-                            readOnly
-                            placeholder="******"
-                            className="filter-select"
-                            style={{ width: '100%', padding: '6px 8px', background: '#f1f5f9', color: '#64748b', fontSize: '0.82rem', cursor: 'not-allowed' }}
-                            value="******"
-                          />
-                          <div style={{ fontSize: '0.65rem', color: '#64748b', marginTop: '2px' }}>
-                            🔒 Password dienkripsi (******) & tidak diubah saat edit data santri.
-                          </div>
-                        </>
-                      ) : (
-                        <input
-                          type="text"
-                          placeholder="Default: 123456"
-                          className="filter-select"
-                          style={{ width: '100%', padding: '6px 8px', background: '#ffffff', fontSize: '0.82rem' }}
-                          value={formData.password}
-                          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        />
+                      <input
+                        type="text"
+                        placeholder={formMode === 'edit' ? 'Kosongkan jika tidak ganti' : 'Default: 123456'}
+                        className="filter-select"
+                        style={{ width: '100%', padding: '6px 8px', background: '#ffffff', fontSize: '0.82rem' }}
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      />
+                      {formMode === 'edit' && (
+                        <div style={{ fontSize: '0.65rem', color: '#64748b', marginTop: '2px' }}>
+                          Kosongkan jika tidak ingin mengubah password.
+                        </div>
                       )}
                     </div>
 

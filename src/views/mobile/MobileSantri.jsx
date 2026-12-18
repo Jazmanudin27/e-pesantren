@@ -55,10 +55,36 @@ export default function MobileSantri() {
   // Modal Detail / Show Santri State
   const [selectedDetailSantri, setSelectedDetailSantri] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [detailNewPassword, setDetailNewPassword] = useState("");
+  const [savingDetailPassword, setSavingDetailPassword] = useState(false);
 
   const handleOpenDetail = (santri) => {
     setSelectedDetailSantri(santri);
+    setDetailNewPassword("");
     setIsDetailModalOpen(true);
+  };
+
+  const handleUpdateDetailPassword = async () => {
+    if (!selectedDetailSantri?.id) return;
+    const pwd = String(detailNewPassword || "").trim();
+    if (pwd.length < 4) {
+      showError("Password Terlalu Pendek", "Password baru minimal 4 karakter.");
+      return;
+    }
+    setSavingDetailPassword(true);
+    try {
+      const res = await axios.patch(`/api/santri/${selectedDetailSantri.id}/password`, { password: pwd });
+      if (res.data?.success) {
+        setDetailNewPassword("");
+        toastSuccess("Berhasil!", `Password "${selectedDetailSantri.nama_santri || "Santri"}" berhasil diperbarui.`);
+      } else {
+        showError("Gagal", res.data?.message || "Gagal memperbarui password.");
+      }
+    } catch (err) {
+      showError("Gagal Update Password", err.response?.data?.message || err.message);
+    } finally {
+      setSavingDetailPassword(false);
+    }
   };
 
   const initialForm = {
@@ -241,7 +267,7 @@ export default function MobileSantri() {
       fingerprint_pin: santri.fingerprint_pin || "",
       rfid_card_uid: santri.rfid_card_uid || "",
       username: santri.username || santri.nisn || santri.nis || "",
-      password: "******",
+      password: "",
     });
     setIsModalOpen(true);
   };
@@ -332,8 +358,8 @@ export default function MobileSantri() {
           : null,
     };
 
-    if (formMode === "edit") {
-      delete payload.password; // Password tidak boleh diubah saat edit santri
+    if (formMode === "edit" && (!payload.password || payload.password.includes("*"))) {
+      delete payload.password;
     }
 
     try {
@@ -1375,28 +1401,17 @@ export default function MobileSantri() {
                           <label style={{ fontSize: "0.68rem", fontWeight: 700, color: "#334155", display: "block", marginBottom: "2px" }}>
                             PASSWORD
                           </label>
-                          {formMode === "edit" ? (
-                            <>
-                              <input
-                                type="password"
-                                disabled
-                                readOnly
-                                placeholder="******"
-                                value="******"
-                                style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f1f5f9", color: "#64748b", fontSize: "0.78rem", boxSizing: "border-box", cursor: "not-allowed" }}
-                              />
-                              <span style={{ fontSize: "0.62rem", color: "#64748b", display: "block", marginTop: "2px" }}>
-                                🔒 Password terenkripsi (******) & tidak diubah saat edit santri.
-                              </span>
-                            </>
-                          ) : (
-                            <input
-                              type="text"
-                              placeholder="Default: 123456"
-                              value={formData.password}
-                              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                              style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "0.78rem", boxSizing: "border-box" }}
-                            />
+                          <input
+                            type="text"
+                            placeholder={formMode === "edit" ? "Kosongkan jika tidak ganti" : "Default: 123456"}
+                            value={formData.password}
+                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                            style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "0.78rem", boxSizing: "border-box" }}
+                          />
+                          {formMode === "edit" && (
+                            <span style={{ fontSize: "0.62rem", color: "#64748b", display: "block", marginTop: "2px" }}>
+                              Kosongkan jika tidak ingin mengubah password.
+                            </span>
                           )}
                         </div>
                       </div>
@@ -1742,6 +1757,47 @@ export default function MobileSantri() {
                     <strong style={{ color: "#059669", fontSize: "0.85rem", letterSpacing: "2px" }}>
                       ******
                     </strong>
+                  </div>
+                </div>
+                <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px dashed #bfdbfe" }}>
+                  <span style={{ color: "#1e40af", fontSize: "0.68rem", fontWeight: 700, display: "block", marginBottom: "5px" }}>
+                    Update Password Baru:
+                  </span>
+                  <div style={{ display: "flex", gap: "6px" }}>
+                    <input
+                      type="text"
+                      placeholder="Ketik password baru (min. 4 karakter)..."
+                      value={detailNewPassword}
+                      onChange={(e) => setDetailNewPassword(e.target.value)}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        padding: "8px 10px",
+                        borderRadius: "8px",
+                        border: "1px solid #93c5fd",
+                        background: "#ffffff",
+                        fontSize: "0.78rem",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={savingDetailPassword}
+                      onClick={handleUpdateDetailPassword}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: "8px",
+                        border: "none",
+                        background: savingDetailPassword ? "#94a3b8" : "#1d4ed8",
+                        color: "#ffffff",
+                        fontSize: "0.76rem",
+                        fontWeight: 700,
+                        cursor: savingDetailPassword ? "not-allowed" : "pointer",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {savingDetailPassword ? "..." : "Simpan"}
+                    </button>
                   </div>
                 </div>
               </div>

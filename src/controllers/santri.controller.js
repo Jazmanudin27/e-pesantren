@@ -553,6 +553,28 @@ export const updateSantriStatus = async (req, res) => {
   }
 };
 
+export const updateSantriPassword = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rawPassword = String(req.body?.password || '').trim();
+    if (!rawPassword || rawPassword.length < 4) {
+      return sendError(res, 'Password baru minimal 4 karakter', 400);
+    }
+    if (rawPassword.includes('*')) {
+      return sendError(res, 'Password tidak valid', 400);
+    }
+    const [existing] = await pool.query('SELECT id, nama_santri FROM santri WHERE id = ? LIMIT 1', [id]);
+    if (!existing || existing.length === 0) {
+      return sendError(res, 'Data santri tidak ditemukan', 404);
+    }
+    const hashed = hashPassword2y(rawPassword);
+    await pool.query('UPDATE santri SET password = ? WHERE id = ?', [hashed, id]);
+    return sendSuccess(res, `Password akun "${existing[0].nama_santri}" berhasil diperbarui`);
+  } catch (err) {
+    return sendError(res, `Gagal memperbarui password: ${err.message}`, 500);
+  }
+};
+
 export const deleteSantri = async (req, res) => {
   try {
     const { id } = req.params;

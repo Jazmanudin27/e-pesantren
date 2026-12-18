@@ -2,7 +2,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import pool from '../config/database.js';
-import { getAllSantri, createSantri, updateSantri, updateSantriStatus, deleteSantri, importSantri } from '../controllers/santri.controller.js';
+import { getAllSantri, createSantri, updateSantri, updateSantriStatus, updateSantriPassword, deleteSantri, importSantri } from '../controllers/santri.controller.js';
 
 const router = express.Router();
 
@@ -537,6 +537,7 @@ router.post('/:id/face-descriptor', async (req, res) => {
   }
 });
 router.patch('/:id/status', updateSantriStatus);
+router.patch('/:id/password', updateSantriPassword);
 router.put('/:id', updateSantri);
 router.delete('/:id', deleteSantri);
 
