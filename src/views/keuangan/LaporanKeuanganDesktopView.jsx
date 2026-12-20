@@ -158,19 +158,48 @@ const getPeriodHeadingLabel = (dari, sampai) => {
   return 'PERIODE TERPILIH';
 };
 
+const MATRIKS_TA_COLORS = [
+  '#1F3864',
+  '#2F5597',
+  '#385723',
+  '#7F6000',
+  '#4A235A',
+  '#1B4F72'
+];
+
+const BULAN_TA_SHORT = [
+  '',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun'
+];
+
 /**
  * Generator HTML Tabel Laporan Formal (Header Biru Tua #0b4c7c + Sub-Header Grouped + Border Tipis)
  */
 const buildReportTableHtml = (kategori, data, filterInfo) => {
-  const { dari, sampai, sekolah, metode } = filterInfo;
+  const { dari, sampai, sekolah, metode, format, tahunAjaran } = filterInfo;
   const periodeStr =
-    dari && sampai
-      ? `${formatDateId(dari)} s/d ${formatDateId(sampai)}`
-      : dari
-      ? `Mulai ${formatDateId(dari)}`
-      : sampai
-      ? `Sampai ${formatDateId(sampai)}`
-      : 'Semua Periode';
+    format === 'matriks_ta'
+      ? tahunAjaran && tahunAjaran !== 'Semua'
+        ? `TAHUN PELAJARAN ${tahunAjaran} (Ke-1 Juli s.d. Ke-12 Juni)`
+        : `LINTAS TAHUN PELAJARAN${(data.matriksTahunAjaran?.tahunAjaranList || []).length > 0 ? ` (${data.matriksTahunAjaran.tahunAjaranList[0]} s.d. ${data.matriksTahunAjaran.tahunAjaranList[data.matriksTahunAjaran.tahunAjaranList.length - 1]})` : ''}`
+      : dari && sampai
+        ? `${formatDateId(dari)} s/d ${formatDateId(sampai)}`
+        : dari
+          ? `Mulai ${formatDateId(dari)}`
+          : sampai
+            ? `Sampai ${formatDateId(sampai)}`
+            : 'Semua Periode';
 
   const periodColTitle = getPeriodHeadingLabel(dari, sampai);
 
@@ -180,7 +209,109 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
   let tfootHtml = '';
   let colCount = 8;
 
-  if (kategori === 'rekap_santri') {
+  if (kategori === 'rekap_santri' && format === 'matriks_ta') {
+    reportTitle = 'REKAP PEMBAYARAN IURAN MAKAN PER SANTRI (LINTAS TAHUN PELAJARAN)';
+    const matriks = data.matriksTahunAjaran || { tahunAjaranList: [], rows: [] };
+    const taList = matriks.tahunAjaranList || [];
+    const rows = matriks.rows || [];
+    colCount = 3 + taList.length * 12 + 3;
+
+    const topGroupHeaders = taList
+      .map((ta, idx) => {
+        const bg = MATRIKS_TA_COLORS[idx % MATRIKS_TA_COLORS.length];
+        return `<th colspan="12" style="background:${bg};color:#ffffff;">TAHUN PELAJARAN ${escapeHtml(ta)}</th>`;
+      })
+      .join('');
+
+    const subHeaders = taList
+      .map((ta, idx) => {
+        const bg = MATRIKS_TA_COLORS[idx % MATRIKS_TA_COLORS.length];
+        return Array.from({ length: 12 }, (_, i) => {
+          const ke = i + 1;
+          return `<th title="${BULAN_TA_SHORT[ke]}" style="background:${bg};color:#ffffff;">Ke-${ke}</th>`;
+        }).join('');
+      })
+      .join('');
+
+    theadHtml = `
+      <tr>
+        <th rowspan="2" style="background:#17202A;color:#ffffff;">ID</th>
+        <th rowspan="2" style="background:#17202A;color:#ffffff;min-width:170px;">NAMA SANTRI (SISTEM)</th>
+        <th rowspan="2" style="background:#17202A;color:#ffffff;">THN MASUK</th>
+        ${topGroupHeaders}
+        <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:95px;">TOTAL LUNAS (Rp)</th>
+        <th rowspan="2" style="background:#1E7E34;color:#ffffff;min-width:95px;">BELUM BAYAR (Rp)</th>
+        <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:95px;">TOTAL (Rp)</th>
+      </tr>
+      <tr>
+        ${subHeaders}
+      </tr>
+    `;
+
+    const colSums = {};
+    let grandLunas = 0;
+    let grandBelum = 0;
+    let grandTotal = 0;
+
+    tbodyHtml = rows
+      .map((r, rIdx) => {
+        const isZebra = rIdx % 2 === 1;
+        const rowBgCls = isZebra ? 'mz' : '';
+        grandLunas += Number(r.total_lunas || 0);
+        grandBelum += Number(r.total_belum_lunas || 0);
+        grandTotal += Number(r.total_nominal || 0);
+
+        const cellsHtml = taList
+          .map((ta) =>
+            Array.from({ length: 12 }, (_, i) => {
+              const ke = i + 1;
+              const ck = `${ta}|${ke}`;
+              const cell = r.cells?.[ck];
+              if (!cell || !cell.n) {
+                return `<td class="${rowBgCls}"></td>`;
+              }
+              colSums[ck] = (colSums[ck] || 0) + Number(cell.n || 0);
+              const cls = cell.u ? 'mu' : rowBgCls;
+              return `<td class="num ${cls}">${formatAngka(cell.n)}</td>`;
+            }).join('')
+          )
+          .join('');
+
+        return `
+          <tr>
+            <td class="tc ${rowBgCls}">${r.santri_id}</td>
+            <td class="bold nw ${rowBgCls}">${escapeHtml(r.nama_santri)}</td>
+            <td class="tc ${rowBgCls}">${escapeHtml(r.tahun_masuk || '')}</td>
+            ${cellsHtml}
+            <td class="num bold ${rowBgCls}">${formatAngka(r.total_lunas, true)}</td>
+            <td class="num bold ${Number(r.total_belum_lunas || 0) > 0 ? 'mu' : rowBgCls}">${formatAngka(r.total_belum_lunas, true)}</td>
+            <td class="num bold ${rowBgCls}">${formatAngka(r.total_nominal, true)}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    if (rows.length > 0) {
+      const footColSumsHtml = taList
+        .map((ta) =>
+          Array.from({ length: 12 }, (_, i) => {
+            const ck = `${ta}|${i + 1}`;
+            return `<td class="num">${formatAngka(colSums[ck] || 0, true)}</td>`;
+          }).join('')
+        )
+        .join('');
+
+      tfootHtml = `
+        <tr class="total-row">
+          <td colspan="3" class="tr">TOTAL KESELURUHAN (${rows.length} SANTRI)</td>
+          ${footColSumsHtml}
+          <td class="num">${formatAngka(grandLunas)}</td>
+          <td class="num">${formatAngka(grandBelum)}</td>
+          <td class="num">${formatAngka(grandTotal)}</td>
+        </tr>
+      `;
+    }
+  } else if (kategori === 'rekap_santri') {
     reportTitle = 'REKAP PEMBAYARAN PER SANTRI';
     const rows = data.rekapPerSantri || [];
     colCount = 9;
@@ -600,7 +731,8 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
 
   const filterChips = [];
   if (sekolah && sekolah !== 'Semua') filterChips.push(`SEKOLAH : ${sekolah}`);
-  if (metode && metode !== 'Semua') filterChips.push(`METODE : ${metode}`);
+  if (format !== 'matriks_ta' && metode && metode !== 'Semua') filterChips.push(`METODE : ${metode}`);
+  if (format === 'matriks_ta') filterChips.push('HIJAU = TAGIHAN BELUM DIBAYAR • PUTIH/ABU = LUNAS');
 
   return {
     reportTitle,
@@ -838,21 +970,24 @@ export default function LaporanKeuanganDesktopView() {
   const [metode, setMetode] = useState('Semua');
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [formatLap, setFormatLap] = useState('standar');
+  const [tahunAjaran, setTahunAjaran] = useState('Semua');
 
   const [santriList, setSantriList] = useState([]);
+  const [tahunAjaranList, setTahunAjaranList] = useState([]);
 
   const [loading, setLoading] = useState(false);
 
-  // Muat opsi dropdown nyata (Santri) dari DB
+  // Muat opsi dropdown nyata (Santri & Tahun Ajaran) dari DB
   useEffect(() => {
     axios
       .get('/api/keuangan/admin/laporan-filter-options')
       .then((res) => {
         if (res.data?.success && res.data.data) {
           setSantriList(res.data.data.santriList || []);
+          setTahunAjaranList(res.data.data.tahunAjaranList || []);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const activeKategoriObj = useMemo(
@@ -912,11 +1047,29 @@ export default function LaporanKeuanganDesktopView() {
     if (selectedKategori === 'rekap_santri') {
       return [
         { value: 'standar', label: 'Santri dengan Pembayaran', keywords: 'standar bayar' },
-        { value: 'semua_santri', label: 'Semua Santri (Termasuk Rp 0)', keywords: 'semua nol 0' }
+        { value: 'semua_santri', label: 'Semua Santri (Termasuk Rp 0)', keywords: 'semua nol 0' },
+        { value: 'matriks_ta', label: 'Matriks Iuran Bulanan (Lintas Tahun Ajaran)', keywords: 'matriks excel tahun ajaran pelajaran iuran makan' }
       ];
     }
     return [{ value: 'standar', label: 'Standar (Tabel Lengkap)', keywords: 'standar tabel' }];
   }, [selectedKategori]);
+
+  const tahunAjaranOptions = useMemo(() => {
+    const defaults = ['2021-2022', '2022-2023', '2023-2024', '2024-2025', '2025-2026', '2026-2027'];
+    const merged = Array.from(new Set([...(tahunAjaranList.length > 0 ? tahunAjaranList : defaults)])).sort((a, b) =>
+      a.localeCompare(b)
+    );
+    return [
+      { value: 'Semua', label: `Semua Tahun Ajaran (${merged.length} TA)`, keywords: 'semua all lintas' },
+      ...merged.map((ta) => ({
+        value: ta,
+        label: `Tahun Pelajaran ${ta}`,
+        keywords: `${ta} ta tahun pelajaran ajaran`
+      }))
+    ];
+  }, [tahunAjaranList]);
+
+  const isMatriksTaMode = selectedKategori === 'rekap_santri' && formatLap === 'matriks_ta';
 
   const handleSelectPreset = (key) => {
     setPreset(key);
@@ -937,7 +1090,8 @@ export default function LaporanKeuanganDesktopView() {
           santri_id: santriId,
           metode,
           status: statusFilter,
-          format: formatLap
+          format: formatLap,
+          tahun_ajaran: tahunAjaran
         }
       });
       if (res.data?.success && res.data.data) {
@@ -951,13 +1105,13 @@ export default function LaporanKeuanganDesktopView() {
     } finally {
       setLoading(false);
     }
-  }, [selectedKategori, dari, sampai, sekolah, santriId, metode, statusFilter, formatLap]);
+  }, [selectedKategori, dari, sampai, sekolah, santriId, metode, statusFilter, formatLap, tahunAjaran]);
 
   const openPrintWindow = (dataObj, existingWin = null) => {
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
       selectedKategori,
       dataObj,
-      { dari, sampai, sekolah, metode }
+      { dari, sampai, sekolah, metode, format: formatLap, tahunAjaran }
     );
 
     const win = existingWin || window.open('', '_blank');
@@ -977,27 +1131,28 @@ export default function LaporanKeuanganDesktopView() {
       font-family: Arial, Helvetica, sans-serif;
       color: #0f172a;
       background: #ffffff;
-      margin: 18px 22px;
-      font-size: 11px;
+      margin: ${isMatriksTaMode ? '10px 12px' : '18px 22px'};
+      font-size: ${isMatriksTaMode ? '9.5px' : '11px'};
     }
     .doc-title {
-      font-size: 14px;
+      font-size: ${isMatriksTaMode ? '13px' : '14px'};
       font-weight: 800;
       text-transform: uppercase;
       margin: 0;
       color: #0f172a;
     }
     .doc-sub {
-      font-size: 11px;
+      font-size: ${isMatriksTaMode ? '10px' : '11px'};
       font-weight: 700;
-      margin: 3px 0 10px;
+      margin: 3px 0 8px;
       color: #1e293b;
       text-transform: uppercase;
     }
     .rpt-table {
-      width: 100%;
+      width: ${isMatriksTaMode ? 'max-content' : '100%'};
+      min-width: 100%;
       border-collapse: collapse;
-      font-size: 11px;
+      font-size: ${isMatriksTaMode ? '9.5px' : '11px'};
     }
     .rpt-table th {
       background: #0b4c7c;
@@ -1005,39 +1160,47 @@ export default function LaporanKeuanganDesktopView() {
       font-weight: 700;
       text-transform: uppercase;
       text-align: center;
-      padding: 6px 8px;
+      padding: ${isMatriksTaMode ? '4px 5px' : '6px 8px'};
       border: 1px solid #1e3a5f;
-      font-size: 10.5px;
+      font-size: ${isMatriksTaMode ? '9px' : '10.5px'};
       letter-spacing: 0.2px;
+      white-space: nowrap;
     }
     .rpt-table td {
-      border: 1px solid #475569;
-      padding: 4.5px 7px;
+      border: 1px solid ${isMatriksTaMode ? '#cbd5e1' : '#475569'};
+      padding: ${isMatriksTaMode ? '3px 5px' : '4.5px 7px'};
       color: #0f172a;
       vertical-align: middle;
     }
     .rpt-table tbody tr:nth-child(even) {
       background: #f8fafc;
     }
+    .rpt-table td.mz { background: #f8f9f9; }
+    .rpt-table td.mu { background: #c6efce; color: #006100; }
+    .rpt-table td.num { text-align: right; white-space: nowrap; }
+    .rpt-table td.nw { white-space: nowrap; }
     .rpt-table tfoot .total-row td {
-      background: #e2e8f0;
+      background: #d9e1f2;
       font-weight: 800;
       border-top: 2px solid #0f172a;
-      padding: 6px 7px;
+      padding: ${isMatriksTaMode ? '5px 5px' : '6px 7px'};
     }
     .tc { text-align: center; }
     .tr { text-align: right; }
     .bold { font-weight: 700; }
     .mono { font-family: Consolas, monospace; font-size: 10.5px; }
+    .legend { font-size: 10px; margin-bottom: 6px; display: flex; gap: 12px; align-items: center; }
+    .sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #64748b; vertical-align: middle; margin-right: 4px; }
     @media print {
-      body { margin: 8px 10px; }
-      @page { size: landscape; margin: 10mm; }
+      body { margin: 6px; }
+      @page { size: landscape; margin: ${isMatriksTaMode ? '5mm' : '10mm'}; }
     }
   </style>
 </head>
 <body>
   <div class="doc-title">${escapeHtml(reportTitle)} — PONDOK PESANTREN NURUL WAFA</div>
   <div class="doc-sub">PERIODE : ${escapeHtml(periodeStr)}${filterSubline ? ` &nbsp;|&nbsp; ${escapeHtml(filterSubline)}` : ''}</div>
+  ${isMatriksTaMode ? '<div class="legend"><span><i class="sw" style="background:#c6efce;"></i>Belum Dibayar / Tagihan</span><span><i class="sw" style="background:#ffffff;"></i>Lunas</span></div>' : ''}
 
   ${tableHtml}
 </body>
@@ -1073,7 +1236,7 @@ export default function LaporanKeuanganDesktopView() {
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
       selectedKategori,
       data,
-      { dari, sampai, sekolah, metode }
+      { dari, sampai, sekolah, metode, format: formatLap, tahunAjaran }
     );
 
     const xlsHtml = `
@@ -1081,10 +1244,14 @@ export default function LaporanKeuanganDesktopView() {
       <head>
         <meta charset="utf-8" />
         <style>
-          table { border-collapse: collapse; font-family: Arial; font-size: 11pt; }
-          th { background: #0b4c7c; color: #ffffff; font-weight: bold; border: 1px solid #334155; padding: 6px; text-align: center; }
-          td { border: 1px solid #64748b; padding: 5px; }
-          .total-row td { background: #e2e8f0; font-weight: bold; }
+          table { border-collapse: collapse; font-family: Arial; font-size: ${isMatriksTaMode ? '9.5pt' : '11pt'}; }
+          th { background: #0b4c7c; color: #ffffff; font-weight: bold; border: 1px solid #334155; padding: ${isMatriksTaMode ? '4px 6px' : '6px'}; text-align: center; }
+          td { border: 1px solid #94a3b8; padding: ${isMatriksTaMode ? '3px 5px' : '5px'}; }
+          td.mz { background: #f8f9f9; }
+          td.mu { background: #c6efce; color: #006100; }
+          td.num { text-align: right; mso-number-format:"\\#\\,\\#\\#0"; }
+          td.nw { white-space: nowrap; }
+          .total-row td { background: #d9e1f2; font-weight: bold; border-top: 2px solid #17202a; }
           .tr { text-align: right; }
           .tc { text-align: center; }
           .bold { font-weight: bold; }
@@ -1102,7 +1269,9 @@ export default function LaporanKeuanganDesktopView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `laporan-${selectedKategori}-${dari || 'all'}_${sampai || 'all'}.xls`;
+    a.download = isMatriksTaMode
+      ? `rekap-matriks-iuran-TA-${tahunAjaran === 'Semua' ? 'semua' : tahunAjaran}.xls`
+      : `laporan-${selectedKategori}-${dari || 'all'}_${sampai || 'all'}.xls`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1112,7 +1281,7 @@ export default function LaporanKeuanganDesktopView() {
 
   const showDimSekolah = ['rekap_santri', 'pembayaran', 'per_pos', 'piutang', 'tabungan'].includes(selectedKategori);
   const showDimSantri = ['rekap_santri', 'pembayaran', 'piutang', 'tabungan', 'infak'].includes(selectedKategori);
-  const showMetodeFilter = ['rekap_santri', 'pembayaran', 'kas_besar', 'per_pos', 'tabungan', 'infak'].includes(selectedKategori);
+  const showMetodeFilter = !isMatriksTaMode && ['rekap_santri', 'pembayaran', 'kas_besar', 'per_pos', 'tabungan', 'infak'].includes(selectedKategori);
   const showStatusFilter = ['pembayaran', 'setoran', 'infak'].includes(selectedKategori);
 
   const compactLabelStyle = {
@@ -1211,6 +1380,7 @@ export default function LaporanKeuanganDesktopView() {
                   onClick={() => {
                     setSelectedKategori(item.key);
                     setStatusFilter('Semua');
+                    setFormatLap('standar');
                   }}
                   style={{
                     width: '100%',
@@ -1282,34 +1452,58 @@ export default function LaporanKeuanganDesktopView() {
               </p>
             </div>
 
-            {/* Preset Periode Cepat */}
-            <div style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: '2px', background: '#f1f5f9', padding: '3px', borderRadius: '7px', flexWrap: 'wrap' }}>
-              {[
-                { key: 'hari_ini', label: 'Hari Ini' },
-                { key: 'bulan_ini', label: 'Bulan Ini' },
-                { key: 'bulan_lalu', label: 'Bulan Lalu' },
-                { key: 'tahun_ini', label: 'Tahun Ini' },
-                { key: 'semua', label: 'Semua' }
-              ].map((p) => (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => handleSelectPreset(p.key)}
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: '5px',
-                    border: 'none',
-                    background: preset === p.key ? '#0b4c7c' : 'transparent',
-                    color: preset === p.key ? '#ffffff' : '#475569',
-                    fontSize: '0.67rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+            {/* Preset Periode Cepat (berubah ke Tahun Ajaran saat mode Matriks) */}
+            {isMatriksTaMode ? (
+              <div style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: '2px', background: '#f1f5f9', padding: '3px', borderRadius: '7px', flexWrap: 'wrap' }}>
+                {['Semua', ...tahunAjaranOptions.slice(1).slice(-3).map((o) => o.value)].map((taVal) => (
+                  <button
+                    key={taVal}
+                    type="button"
+                    onClick={() => setTahunAjaran(taVal)}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '5px',
+                      border: 'none',
+                      background: tahunAjaran === taVal ? '#0b4c7c' : 'transparent',
+                      color: tahunAjaran === taVal ? '#ffffff' : '#475569',
+                      fontSize: '0.67rem',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {taVal === 'Semua' ? 'Semua TA' : taVal}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: '2px', background: '#f1f5f9', padding: '3px', borderRadius: '7px', flexWrap: 'wrap' }}>
+                {[
+                  { key: 'hari_ini', label: 'Hari Ini' },
+                  { key: 'bulan_ini', label: 'Bulan Ini' },
+                  { key: 'bulan_lalu', label: 'Bulan Lalu' },
+                  { key: 'tahun_ini', label: 'Tahun Ini' },
+                  { key: 'semua', label: 'Semua' }
+                ].map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => handleSelectPreset(p.key)}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '5px',
+                      border: 'none',
+                      background: preset === p.key ? '#0b4c7c' : 'transparent',
+                      color: preset === p.key ? '#ffffff' : '#475569',
+                      fontSize: '0.67rem',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Form Ke Bawah Semua (Kecuali Dari & Sampai Tanggal Dibagi 2) */}
@@ -1373,7 +1567,33 @@ export default function LaporanKeuanganDesktopView() {
               />
             </div>
 
-            {selectedKategori !== 'piutang' && (
+            {isMatriksTaMode && (
+              <div>
+                <label style={compactLabelStyle}>
+                  <Calendar size={12} color="#0b4c7c" /> Tahun Ajaran
+                </label>
+                <SearchableSelect
+                  value={tahunAjaran}
+                  onChange={setTahunAjaran}
+                  options={tahunAjaranOptions}
+                  placeholder="Semua Tahun Ajaran"
+                  searchPlaceholder="Cari tahun ajaran..."
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '5px', fontSize: '0.66rem', color: '#475569' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#c6efce', border: '1px solid #86efac', display: 'inline-block' }} />
+                    Hijau = Belum Dibayar
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#ffffff', border: '1px solid #cbd5e1', display: 'inline-block' }} />
+                    Putih/Abu = Lunas
+                  </span>
+                  <span>Ke-1..12 = Juli..Juni</span>
+                </div>
+              </div>
+            )}
+
+            {selectedKategori !== 'piutang' && !isMatriksTaMode && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <div>
                   <label style={compactLabelStyle}>

@@ -2,13 +2,64 @@ import pool from '../config/database.js';
 import { sendSuccess, sendError } from '../utils/response.util.js';
 import { getRingkasanKantongKas } from './keuangan.controller.js';
 
+const BULAN_INDEX_MAP = {
+  januari: 1,
+  februari: 2,
+  maret: 3,
+  april: 4,
+  mei: 5,
+  juni: 6,
+  juli: 7,
+  agustus: 8,
+  september: 9,
+  oktober: 10,
+  november: 11,
+  desember: 12
+};
+
+/**
+ * Parse periode_bulan (mis. "Juli 2021") atau jatuh_tempo menjadi { taKey, taStart, ke }
+ * dengan siklus Tahun Ajaran Indonesia: Ke-1 = Juli s.d. Ke-12 = Juni.
+ */
+const parsePeriodeToTahunAjaran = (periodeBulan = '', jatuhTempo = null) => {
+  const raw = String(periodeBulan || '').trim().toLowerCase();
+  let bulanNum = 0;
+  let tahun = 0;
+
+  if (raw) {
+    const m = raw.match(/([a-z]+)\s+(\d{4})/);
+    if (m && BULAN_INDEX_MAP[m[1]]) {
+      bulanNum = BULAN_INDEX_MAP[m[1]];
+      tahun = parseInt(m[2], 10);
+    }
+  }
+
+  if ((!bulanNum || !tahun) && jatuhTempo) {
+    const d = new Date(jatuhTempo);
+    if (!Number.isNaN(d.getTime())) {
+      bulanNum = d.getMonth() + 1;
+      tahun = d.getFullYear();
+    }
+  }
+
+  if (!bulanNum || !tahun || tahun < 2000 || tahun > 2100) return null;
+
+  const taStart = bulanNum >= 7 ? tahun : tahun - 1;
+  const ke = bulanNum >= 7 ? bulanNum - 6 : bulanNum + 6;
+  return {
+    taKey: `${taStart}-${taStart + 1}`,
+    taStart,
+    ke
+  };
+};
+
 /**
  * GET /api/keuangan/admin/laporan-filter-options
- * Mengambil opsi filter nyata dari database: daftar asrama & daftar santri.
+ * Mengambil opsi filter nyata dari database: daftar asrama, daftar santri, dan daftar tahun ajaran.
  */
 export const getLaporanFilterOptions = async (req, res) => {
   try {
-    const [asramaRes, santriRes] = await Promise.all([
+    const [asramaRes, santriRes, periodeRes] = await Promise.all([
       pool.query('SELECT id, nama_asrama FROM asrama ORDER BY nama_asrama ASC').catch(() => [[]]),
       pool.query(`
         SELECT
@@ -23,12 +74,26 @@ export const getLaporanFilterOptions = async (req, res) => {
         WHERE (s.status IS NULL OR TRIM(s.status) = '' OR LOWER(TRIM(s.status)) = 'aktif')
         ORDER BY s.nama_santri ASC
         LIMIT 2000
+      `).catch(() => [[]]),
+      pool.query(`
+        SELECT DISTINCT periode_bulan, YEAR(jatuh_tempo) AS thn_jt, MONTH(jatuh_tempo) AS bln_jt
+        FROM keuangan_tagihan
+        WHERE kategori = 'Bulanan'
       `).catch(() => [[]])
     ]);
 
+    const taSet = new Set();
+    for (const row of periodeRes?.[0] || []) {
+      const jtFallback = row.thn_jt && row.bln_jt ? `${row.thn_jt}-${String(row.bln_jt).padStart(2, '0')}-10` : null;
+      const parsed = parsePeriodeToTahunAjaran(row.periode_bulan, jtFallback);
+      if (parsed) taSet.add(parsed.taKey);
+    }
+    const tahunAjaranList = Array.from(taSet).sort((a, b) => a.localeCompare(b));
+
     return sendSuccess(res, 'Opsi filter laporan berhasil dimuat', {
       asramaList: asramaRes?.[0] || [],
-      santriList: santriRes?.[0] || []
+      santriList: santriRes?.[0] || [],
+      tahunAjaranList
     });
   } catch (err) {
     return sendError(res, `Gagal memuat opsi filter laporan: ${err.message}`, 500);
@@ -50,7 +115,8 @@ export const getLaporanKeuanganLengkap = async (req, res) => {
       asrama = 'Semua',
       santri_id = '',
       status = 'Semua',
-      format = 'standar'
+      format = 'standar',
+      tahun_ajaran = 'Semua'
     } = req.query;
 
     const cleanDari = String(dari || '').trim().slice(0, 10);
@@ -61,6 +127,7 @@ export const getLaporanKeuanganLengkap = async (req, res) => {
     const cleanSantriId = String(santri_id || '').trim();
     const cleanStatus = String(status || 'Semua').trim();
     const cleanFormat = String(format || 'standar').trim();
+    const cleanTahunAjaran = String(tahun_ajaran || 'Semua').trim();
 
     const appendSantriDimFilters = (whereArr, paramsArr, aliasSantri = 's', aliasSekolah = 'sk', aliasAsrama = 'a') => {
       if (cleanSekolah && cleanSekolah !== 'Semua') {
@@ -734,6 +801,123 @@ export const getLaporanKeuanganLengkap = async (req, res) => {
       nominal: Math.round(Number(r.nominal || 0))
     }));
 
+    // 12. Mode Matriks Iuran Bulanan Lintas Tahun Pelajaran (format === 'matriks_ta')
+    let matriksTahunAjaran = null;
+    if (cleanFormat === 'matriks_ta') {
+      const matriksTagihanRes = await pool.query(
+        `SELECT
+           t.santri_id,
+           t.periode_bulan,
+           t.jatuh_tempo,
+           t.total_tagihan,
+           t.sudah_dibayar,
+           t.sisa_tagihan,
+           t.status
+         FROM keuangan_tagihan t
+         JOIN santri s ON t.santri_id = s.id
+         LEFT JOIN sekolah sk ON s.sekolah_id = sk.id
+         LEFT JOIN asrama a ON s.asrama_id = a.id
+         WHERE t.kategori = 'Bulanan' AND ${santriWhereSql}`,
+        santriParams
+      ).catch(() => [[]]);
+
+      const allTaSet = new Set();
+      const firstYearBySantri = new Map();
+      const cellMapBySantri = new Map();
+
+      for (const row of matriksTagihanRes?.[0] || []) {
+        const parsed = parsePeriodeToTahunAjaran(row.periode_bulan, row.jatuh_tempo);
+        if (!parsed) continue;
+
+        const sid = String(row.santri_id);
+        const prevFirst = firstYearBySantri.get(sid);
+        if (!prevFirst || parsed.taStart < prevFirst) {
+          firstYearBySantri.set(sid, parsed.taStart);
+        }
+
+        if (cleanTahunAjaran && cleanTahunAjaran !== 'Semua' && parsed.taKey !== cleanTahunAjaran) {
+          continue;
+        }
+
+        allTaSet.add(parsed.taKey);
+        if (!cellMapBySantri.has(sid)) cellMapBySantri.set(sid, {});
+        const sCells = cellMapBySantri.get(sid);
+        const cellKey = `${parsed.taKey}|${parsed.ke}`;
+
+        const nomTotal = Math.round(Number(row.total_tagihan || 0));
+        const nomBayar = Math.round(Number(row.sudah_dibayar || 0));
+        const nomSisa = Math.round(Number(row.sisa_tagihan || 0));
+        const isUnpaidRow = nomSisa > 0 || String(row.status || '').toLowerCase() !== 'lunas';
+
+        if (!sCells[cellKey]) {
+          sCells[cellKey] = {
+            nominal: nomTotal,
+            lunas: nomBayar,
+            sisa: nomSisa,
+            belum_lunas: isUnpaidRow && nomTotal > 0 ? 1 : 0
+          };
+        } else {
+          sCells[cellKey].nominal += nomTotal;
+          sCells[cellKey].lunas += nomBayar;
+          sCells[cellKey].sisa += nomSisa;
+          if (isUnpaidRow && nomTotal > 0) sCells[cellKey].belum_lunas = 1;
+        }
+      }
+
+      const taList =
+        cleanTahunAjaran && cleanTahunAjaran !== 'Semua'
+          ? [cleanTahunAjaran]
+          : Array.from(allTaSet).sort((a, b) => a.localeCompare(b));
+
+      const matriksRows = (santriMasterRes?.[0] || [])
+        .map((s) => {
+          const sid = String(s.santri_id);
+          const sCells = cellMapBySantri.get(sid) || {};
+          let totalSemua = 0;
+          let totalLunas = 0;
+          let totalBelumLunas = 0;
+          const cellsOut = {};
+
+          for (const ta of taList) {
+            for (let ke = 1; ke <= 12; ke++) {
+              const cellKey = `${ta}|${ke}`;
+              const c = sCells[cellKey];
+              if (c && c.nominal > 0) {
+                cellsOut[cellKey] = {
+                  n: c.nominal,
+                  u: c.belum_lunas ? 1 : 0
+                };
+                totalSemua += c.nominal;
+                if (c.belum_lunas) {
+                  totalBelumLunas += c.sisa > 0 ? c.sisa : c.nominal;
+                  if (c.lunas > 0) totalLunas += c.lunas;
+                } else {
+                  totalLunas += c.nominal;
+                }
+              }
+            }
+          }
+
+          return {
+            santri_id: s.santri_id,
+            nis: s.nis || '-',
+            nama_santri: s.nama_santri || '-',
+            nama_sekolah: s.nama_sekolah || '-',
+            tahun_masuk: firstYearBySantri.get(sid) || '',
+            cells: cellsOut,
+            total_nominal: totalSemua,
+            total_lunas: totalLunas,
+            total_belum_lunas: totalBelumLunas
+          };
+        })
+        .filter((r) => cleanSantriId || r.total_nominal > 0 || cleanTahunAjaran === 'Semua');
+
+      matriksTahunAjaran = {
+        tahunAjaranList: taList,
+        rows: matriksRows
+      };
+    }
+
     return sendSuccess(res, 'Laporan keuangan berhasil dimuat', {
       filter: {
         dari: cleanDari,
@@ -743,7 +927,8 @@ export const getLaporanKeuanganLengkap = async (req, res) => {
         asrama: cleanAsrama,
         santri_id: cleanSantriId,
         status: cleanStatus,
-        format: cleanFormat
+        format: cleanFormat,
+        tahun_ajaran: cleanTahunAjaran
       },
       ringkasan,
       kantong,
@@ -752,6 +937,7 @@ export const getLaporanKeuanganLengkap = async (req, res) => {
       rekapPengeluaranKategori,
       rekapSekolah: rekapSekolahRows,
       rekapPerSantri,
+      matriksTahunAjaran,
       daftarTransaksiMasuk,
       daftarPengeluaran,
       daftarKasBesar,
