@@ -1452,10 +1452,10 @@ export default function LaporanKeuanganDesktopView() {
               </p>
             </div>
 
-            {/* Preset Periode Cepat (berubah ke Tahun Ajaran saat mode Matriks) */}
+            {/* Preset Periode Cepat (tampilkan semua Tahun Ajaran saat mode Matriks) */}
             {isMatriksTaMode ? (
               <div style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: '2px', background: '#f1f5f9', padding: '3px', borderRadius: '7px', flexWrap: 'wrap' }}>
-                {['Semua', ...tahunAjaranOptions.slice(1).slice(-3).map((o) => o.value)].map((taVal) => (
+                {['Semua', ...tahunAjaranOptions.slice(1).map((o) => o.value)].map((taVal) => (
                   <button
                     key={taVal}
                     type="button"
