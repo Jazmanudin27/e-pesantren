@@ -240,7 +240,7 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
         <th rowspan="2" style="background:#17202A;color:#ffffff;">THN MASUK</th>
         ${topGroupHeaders}
         <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:95px;">TOTAL LUNAS (Rp)</th>
-        <th rowspan="2" style="background:#1E7E34;color:#ffffff;min-width:95px;">BELUM BAYAR (Rp)</th>
+        <th rowspan="2" style="background:#991B1B;color:#ffffff;min-width:95px;">BELUM BAYAR (Rp)</th>
         <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:95px;">TOTAL (Rp)</th>
       </tr>
       <tr>
@@ -732,7 +732,7 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
   const filterChips = [];
   if (sekolah && sekolah !== 'Semua') filterChips.push(`SEKOLAH : ${sekolah}`);
   if (format !== 'matriks_ta' && metode && metode !== 'Semua') filterChips.push(`METODE : ${metode}`);
-  if (format === 'matriks_ta') filterChips.push('HIJAU = TAGIHAN BELUM DIBAYAR • PUTIH/ABU = LUNAS');
+  if (format === 'matriks_ta') filterChips.push('MERAH = TAGIHAN BELUM DIBAYAR • PUTIH/ABU = LUNAS');
 
   return {
     reportTitle,
@@ -1176,7 +1176,7 @@ export default function LaporanKeuanganDesktopView() {
       background: #f8fafc;
     }
     .rpt-table td.mz { background: #f8f9f9; }
-    .rpt-table td.mu { background: #c6efce; color: #006100; }
+    .rpt-table td.mu { background: #ffc7ce; color: #9c0006; }
     .rpt-table td.num { text-align: right; white-space: nowrap; }
     .rpt-table td.nw { white-space: nowrap; }
     .rpt-table tfoot .total-row td {
@@ -1200,7 +1200,7 @@ export default function LaporanKeuanganDesktopView() {
 <body>
   <div class="doc-title">${escapeHtml(reportTitle)} — PONDOK PESANTREN NURUL WAFA</div>
   <div class="doc-sub">PERIODE : ${escapeHtml(periodeStr)}${filterSubline ? ` &nbsp;|&nbsp; ${escapeHtml(filterSubline)}` : ''}</div>
-  ${isMatriksTaMode ? '<div class="legend"><span><i class="sw" style="background:#c6efce;"></i>Belum Dibayar / Tagihan</span><span><i class="sw" style="background:#ffffff;"></i>Lunas</span></div>' : ''}
+  ${isMatriksTaMode ? '<div class="legend"><span><i class="sw" style="background:#ffc7ce;border-color:#fca5a5;"></i>Belum Dibayar / Tagihan</span><span><i class="sw" style="background:#ffffff;"></i>Lunas</span></div>' : ''}
 
   ${tableHtml}
 </body>
@@ -1248,7 +1248,7 @@ export default function LaporanKeuanganDesktopView() {
           th { background: #0b4c7c; color: #ffffff; font-weight: bold; border: 1px solid #334155; padding: ${isMatriksTaMode ? '4px 6px' : '6px'}; text-align: center; }
           td { border: 1px solid #94a3b8; padding: ${isMatriksTaMode ? '3px 5px' : '5px'}; }
           td.mz { background: #f8f9f9; }
-          td.mu { background: #c6efce; color: #006100; }
+          td.mu { background: #ffc7ce; color: #9c0006; }
           td.num { text-align: right; mso-number-format:"\\#\\,\\#\\#0"; }
           td.nw { white-space: nowrap; }
           .total-row td { background: #d9e1f2; font-weight: bold; border-top: 2px solid #17202a; }
@@ -1581,8 +1581,8 @@ export default function LaporanKeuanganDesktopView() {
                 />
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '5px', fontSize: '0.66rem', color: '#475569' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#c6efce', border: '1px solid #86efac', display: 'inline-block' }} />
-                    Hijau = Belum Dibayar
+                    <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#ffc7ce', border: '1px solid #fca5a5', display: 'inline-block' }} />
+                    Merah = Belum Dibayar
                   </span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#ffffff', border: '1px solid #cbd5e1', display: 'inline-block' }} />
