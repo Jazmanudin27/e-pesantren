@@ -42,6 +42,14 @@ const KATEGORI_LAPORAN = [
     bg: '#dbeafe'
   },
   {
+    key: 'matriks_ta',
+    title: 'Matriks Iuran Bulanan',
+    desc: 'Rekap lintas tahun pelajaran (Ke-1..12)',
+    icon: Calendar,
+    color: '#991b1b',
+    bg: '#fee2e2'
+  },
+  {
     key: 'kas_besar',
     title: 'Kas Besar & Buku Kas',
     desc: 'Mutasi kas tunai, bank & pengeluaran',
@@ -189,7 +197,7 @@ const BULAN_TA_SHORT = [
 const buildReportTableHtml = (kategori, data, filterInfo) => {
   const { dari, sampai, sekolah, metode, format, tahunAjaran } = filterInfo;
   const periodeStr =
-    format === 'matriks_ta'
+    kategori === 'matriks_ta' || format === 'matriks_ta'
       ? tahunAjaran && tahunAjaran !== 'Semua'
         ? `TAHUN PELAJARAN ${tahunAjaran} (Ke-1 Juli s.d. Ke-12 Juni)`
         : `LINTAS TAHUN PELAJARAN${(data.matriksTahunAjaran?.tahunAjaranList || []).length > 0 ? ` (${data.matriksTahunAjaran.tahunAjaranList[0]} s.d. ${data.matriksTahunAjaran.tahunAjaranList[data.matriksTahunAjaran.tahunAjaranList.length - 1]})` : ''}`
@@ -209,7 +217,7 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
   let tfootHtml = '';
   let colCount = 8;
 
-  if (kategori === 'rekap_santri' && format === 'matriks_ta') {
+  if (kategori === 'matriks_ta') {
     reportTitle = 'REKAP PEMBAYARAN IURAN MAKAN PER SANTRI (LINTAS TAHUN PELAJARAN)';
     const matriks = data.matriksTahunAjaran || { tahunAjaranList: [], rows: [] };
     const taList = matriks.tahunAjaranList || [];
@@ -731,8 +739,8 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
 
   const filterChips = [];
   if (sekolah && sekolah !== 'Semua') filterChips.push(`SEKOLAH : ${sekolah}`);
-  if (format !== 'matriks_ta' && metode && metode !== 'Semua') filterChips.push(`METODE : ${metode}`);
-  if (format === 'matriks_ta') filterChips.push('MERAH = TAGIHAN BELUM DIBAYAR • PUTIH/ABU = LUNAS');
+  if (kategori !== 'matriks_ta' && metode && metode !== 'Semua') filterChips.push(`METODE : ${metode}`);
+  if (kategori === 'matriks_ta') filterChips.push('MERAH = TAGIHAN BELUM DIBAYAR • PUTIH/ABU = LUNAS');
 
   return {
     reportTitle,
@@ -1047,8 +1055,7 @@ export default function LaporanKeuanganDesktopView() {
     if (selectedKategori === 'rekap_santri') {
       return [
         { value: 'standar', label: 'Santri dengan Pembayaran', keywords: 'standar bayar' },
-        { value: 'semua_santri', label: 'Semua Santri (Termasuk Rp 0)', keywords: 'semua nol 0' },
-        { value: 'matriks_ta', label: 'Matriks Iuran Bulanan (Lintas Tahun Ajaran)', keywords: 'matriks excel tahun ajaran pelajaran iuran makan' }
+        { value: 'semua_santri', label: 'Semua Santri (Termasuk Rp 0)', keywords: 'semua nol 0' }
       ];
     }
     return [{ value: 'standar', label: 'Standar (Tabel Lengkap)', keywords: 'standar tabel' }];
@@ -1069,7 +1076,7 @@ export default function LaporanKeuanganDesktopView() {
     ];
   }, [tahunAjaranList]);
 
-  const isMatriksTaMode = selectedKategori === 'rekap_santri' && formatLap === 'matriks_ta';
+  const isMatriksTaMode = selectedKategori === 'matriks_ta';
 
   const handleSelectPreset = (key) => {
     setPreset(key);
@@ -1090,7 +1097,7 @@ export default function LaporanKeuanganDesktopView() {
           santri_id: santriId,
           metode,
           status: statusFilter,
-          format: formatLap,
+          format: isMatriksTaMode ? 'matriks_ta' : formatLap,
           tahun_ajaran: tahunAjaran
         }
       });
@@ -1105,7 +1112,7 @@ export default function LaporanKeuanganDesktopView() {
     } finally {
       setLoading(false);
     }
-  }, [selectedKategori, dari, sampai, sekolah, santriId, metode, statusFilter, formatLap, tahunAjaran]);
+  }, [selectedKategori, isMatriksTaMode, dari, sampai, sekolah, santriId, metode, statusFilter, formatLap, tahunAjaran]);
 
   const openPrintWindow = (dataObj, existingWin = null) => {
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
@@ -1279,8 +1286,8 @@ export default function LaporanKeuanganDesktopView() {
     toastSuccess('File Excel (.xls) berhasil diunduh');
   };
 
-  const showDimSekolah = ['rekap_santri', 'pembayaran', 'per_pos', 'piutang', 'tabungan'].includes(selectedKategori);
-  const showDimSantri = ['rekap_santri', 'pembayaran', 'piutang', 'tabungan', 'infak'].includes(selectedKategori);
+  const showDimSekolah = ['rekap_santri', 'pembayaran', 'matriks_ta', 'per_pos', 'piutang', 'tabungan'].includes(selectedKategori);
+  const showDimSantri = ['rekap_santri', 'pembayaran', 'matriks_ta', 'piutang', 'tabungan', 'infak'].includes(selectedKategori);
   const showMetodeFilter = !isMatriksTaMode && ['rekap_santri', 'pembayaran', 'kas_besar', 'per_pos', 'tabungan', 'infak'].includes(selectedKategori);
   const showStatusFilter = ['pembayaran', 'setoran', 'infak'].includes(selectedKategori);
 
@@ -1553,19 +1560,21 @@ export default function LaporanKeuanganDesktopView() {
               </div>
             )}
 
-            <div>
-              <label style={compactLabelStyle}>
-                <CheckCircle2 size={12} color="#0b4c7c" />
-                {showStatusFilter ? 'Status Transaksi' : 'Format Laporan'}
-              </label>
-              <SearchableSelect
-                value={showStatusFilter ? statusFilter : formatLap}
-                onChange={showStatusFilter ? setStatusFilter : setFormatLap}
-                options={statusOrFormatOptions}
-                placeholder="Pilih..."
-                searchPlaceholder={showStatusFilter ? 'Cari status...' : 'Cari format...'}
-              />
-            </div>
+            {!isMatriksTaMode && (
+              <div>
+                <label style={compactLabelStyle}>
+                  <CheckCircle2 size={12} color="#0b4c7c" />
+                  {showStatusFilter ? 'Status Transaksi' : 'Format Laporan'}
+                </label>
+                <SearchableSelect
+                  value={showStatusFilter ? statusFilter : formatLap}
+                  onChange={showStatusFilter ? setStatusFilter : setFormatLap}
+                  options={statusOrFormatOptions}
+                  placeholder="Pilih..."
+                  searchPlaceholder={showStatusFilter ? 'Cari status...' : 'Cari format...'}
+                />
+              </div>
+            )}
 
             {isMatriksTaMode && (
               <div>

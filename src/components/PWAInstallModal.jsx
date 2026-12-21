@@ -186,19 +186,31 @@ export default function PWAInstallModal() {
 
   return (
     <>
-      {/* FLOATING ACTION PILL ELEGAN DI POJOK KANAN ATAS (SAAT MODAL DITUTUP) */}
+      {/* FLOATING ACTION PILL ELEGAN (DIPINDAH KE KANAN BAWAH AGAR TIDAK MENUTUPI HEADER / LOGOUT) */}
       {!isOpen && (
-        <button
-          onClick={() => {
-            setShowChromeManualGuide(false);
-            setIsOpen(true);
-          }}
-          style={{
-            position: 'fixed',
-            top: '12px',
-            right: '12px',
-            zIndex: 850,
-            background: 'linear-gradient(135deg, #064e3b 0%, #0d766e 55%, #059669 100%)',
+        <>
+          <style>{`
+            .pwa-floating-install-btn {
+              position: fixed;
+              bottom: 18px;
+              right: 18px;
+              z-index: 700;
+            }
+            @media (max-width: 767px) {
+              .pwa-floating-install-btn {
+                bottom: 78px;
+                right: 12px;
+              }
+            }
+          `}</style>
+          <button
+            className="pwa-floating-install-btn"
+            onClick={() => {
+              setShowChromeManualGuide(false);
+              setIsOpen(true);
+            }}
+            style={{
+              background: 'linear-gradient(135deg, #064e3b 0%, #0d766e 55%, #059669 100%)',
             color: '#ffffff',
             border: '1.5px solid rgba(167, 243, 208, 0.55)',
             boxShadow: '0 6px 20px rgba(6, 78, 59, 0.42), 0 0 0 3px rgba(16, 185, 129, 0.14)',
@@ -243,6 +255,7 @@ export default function PWAInstallModal() {
           <span>Install Aplikasi</span>
           <Download size={12} strokeWidth={2.8} color="#a7f3d0" />
         </button>
+        </>
       )}
 
       {/* POPUP MODAL INSTALL APLIKASI (DESAIN LUXURY EMERALD & PROPORSIONAL) */}
