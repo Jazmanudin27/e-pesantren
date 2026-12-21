@@ -1,5 +1,5 @@
 import React from 'react';
-import { Eye, EyeOff, AlertTriangle, Wallet } from 'lucide-react';
+import { Eye, EyeOff, Wallet, Heart } from 'lucide-react';
 
 export default function CardKasMasuk({
   summary,
@@ -92,8 +92,11 @@ export default function CardKasMasuk({
           </span>
         </div>
 
-        {/* Sub-Statistik (Tabungan Santri) */}
+        {/* 2 Kolom Sub-Statistik (Tabungan & Infak) */}
         <div style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: "8px",
           paddingTop: "6px",
           borderTop: "1px solid #f1f5f9"
         }}>
@@ -112,7 +115,26 @@ export default function CardKasMasuk({
               <span>Tabungan Santri</span>
             </div>
             <div style={{ fontSize: "0.88rem", fontWeight: 900, color: "#0d9488", marginTop: "2px" }}>
-              {showBalance ? formatRp(saldoTabunganTotal || 0) : "Rp ••••••"}
+              {showBalance ? formatRp(saldoTabunganTotal || summary.dana_titipan_tabungan || 0) : "Rp ••••••"}
+            </div>
+          </div>
+
+          <div
+            onClick={() => onChangeTab("infak")}
+            style={{
+              background: "#fdf2f8",
+              padding: "8px 10px",
+              borderRadius: "12px",
+              border: "1px solid #fbcfe8",
+              cursor: "pointer"
+            }}
+          >
+            <div style={{ fontSize: "0.64rem", color: "#9d174d", fontWeight: 800, display: "flex", alignItems: "center", gap: "4px" }}>
+              <Heart size={11} color="#db2777" />
+              <span>Infak &amp; Donasi</span>
+            </div>
+            <div style={{ fontSize: "0.88rem", fontWeight: 900, color: "#db2777", marginTop: "2px" }}>
+              {showBalance ? formatRp(summary.dana_infak_donasi || 0) : "Rp ••••••"}
             </div>
           </div>
         </div>
