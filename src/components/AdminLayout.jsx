@@ -1256,7 +1256,96 @@ export default function AdminLayout() {
 
     return (
       <nav className="sidebar-menu">
-        {!isPureBendahara && (
+        {/* Menu Flat & Rapi Khusus Admin Keuangan (tanpa dropdown & tanpa Siklus SPP) */}
+        {isPureBendahara ? (
+          <>
+            <button
+              className={`nav-link ${activeTab === "dashboard-keuangan" ? "active" : ""}`}
+              onClick={() => handleTabClick("dashboard-keuangan")}
+            >
+              <div className="nav-link-left">
+                <LayoutDashboard size={15} style={{ color: "#34d399" }} />
+                <span>Dashboard Keuangan</span>
+              </div>
+            </button>
+
+            <div
+              className="menu-category"
+              style={{ color: "#94a3b8", fontWeight: 800 }}
+            >
+              KEUANGAN
+            </div>
+
+            <button
+              className={`nav-link ${activeTab === "keuangan-admin" || activeTab === "keuangan" ? "active" : ""}`}
+              onClick={() => handleTabClick("keuangan-admin")}
+            >
+              <div className="nav-link-left">
+                <CreditCard size={15} style={{ color: "#10b981" }} />
+                <span>Kasir SPP</span>
+              </div>
+            </button>
+
+            <button
+              className={`nav-link ${activeTab === "transfer-manual" || activeTab === "approval-transfer" ? "active" : ""}`}
+              onClick={() => handleTabClick("transfer-manual")}
+            >
+              <div className="nav-link-left">
+                <FileCheck2 size={15} style={{ color: "#34d399" }} />
+                <span>Transfer Manual</span>
+              </div>
+              {renderNavBadge(notifCounts.transfer_pending, "#ef4444")}
+            </button>
+
+            <button
+              className={`nav-link ${activeTab === "setoran-kas" || activeTab === "setoran" ? "active" : ""}`}
+              onClick={() => handleTabClick("setoran-kas")}
+            >
+              <div className="nav-link-left">
+                <Scale size={15} style={{ color: "#0d9488" }} />
+                <span>Setoran Kas</span>
+              </div>
+              {renderNavBadge(notifCounts.setoran_pending, "#f59e0b")}
+            </button>
+
+            <button
+              className={`nav-link ${activeTab === "tabungan-santri" || activeTab === "tabungan" ? "active" : ""}`}
+              onClick={() => handleTabClick("tabungan-santri")}
+            >
+              <div className="nav-link-left">
+                <HeartHandshake size={15} style={{ color: "#10b981" }} />
+                <span>Tabungan</span>
+              </div>
+            </button>
+
+            <button
+              className={`nav-link ${activeTab === "laporan-infak" || activeTab === "infak" ? "active" : ""}`}
+              onClick={() => handleTabClick("laporan-infak")}
+            >
+              <div className="nav-link-left">
+                <FileText size={15} style={{ color: "#f59e0b" }} />
+                <span>Infak</span>
+              </div>
+            </button>
+
+            <div
+              className="menu-category"
+              style={{ color: "#94a3b8", fontWeight: 800 }}
+            >
+              LAPORAN
+            </div>
+
+            <button
+              className={`nav-link ${activeTab === "laporan-keuangan" ? "active" : ""}`}
+              onClick={() => handleTabClick("laporan-keuangan")}
+            >
+              <div className="nav-link-left">
+                <BarChart3 size={15} style={{ color: "#10b981" }} />
+                <span>Laporan Keuangan</span>
+              </div>
+            </button>
+          </>
+        ) : (
           <>
             {/* 1. Dashboard */}
             <button
@@ -1268,6 +1357,18 @@ export default function AdminLayout() {
                 <span>Dashboard</span>
               </div>
             </button>
+
+            {canAccessKeuangan(currentUser) && (
+              <button
+                className={`nav-link ${activeTab === "dashboard-keuangan" ? "active" : ""}`}
+                onClick={() => handleTabClick("dashboard-keuangan")}
+              >
+                <div className="nav-link-left">
+                  <LayoutDashboard size={15} style={{ color: "#34d399" }} />
+                  <span>Dashboard Keuangan</span>
+                </div>
+              </button>
+            )}
 
             {/* 2. DATA MASTER */}
             <button
@@ -1457,8 +1558,6 @@ export default function AdminLayout() {
                 </button>
               </div>
             )}
-          </>
-        )}
 
         {/* 7. KEUANGAN */}
         {canAccessKeuangan(currentUser) && (
@@ -1488,21 +1587,6 @@ export default function AdminLayout() {
 
             {isKeuanganOpen && (
               <div className="nav-submenu">
-                <button
-                  className={`nav-sublink ${activeTab === "dashboard-keuangan" ? "active" : ""}`}
-                  onClick={() => handleTabClick("dashboard-keuangan")}
-                >
-                  <LayoutDashboard
-                    size={13}
-                    style={{
-                      marginRight: "6px",
-                      color: "#34d399",
-                      flexShrink: 0,
-                    }}
-                  />
-                  <span>Dashboard Keuangan</span>
-                </button>
-
                 <button
                   className={`nav-sublink ${activeTab === "keuangan-admin" || activeTab === "keuangan" ? "active" : ""}`}
                   onClick={() => handleTabClick("keuangan-admin")}
@@ -1594,31 +1678,12 @@ export default function AdminLayout() {
                   />
                   <span>Laporan</span>
                 </button>
-
-                {isPureBendahara && (
-                  <button
-                    className={`nav-sublink ${["siklus-spp", "setting-siklus-spp", "jatuh-tempo-spp"].includes(activeTab) ? "active" : ""}`}
-                    onClick={() => handleTabClick("siklus-spp")}
-                  >
-                    <Calendar
-                      size={13}
-                      style={{
-                        marginRight: "6px",
-                        color: "#38bdf8",
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span>Siklus &amp; Jatuh Tempo SPP</span>
-                  </button>
-                )}
               </div>
             )}
           </>
         )}
 
-        {/* 8. SETTINGS (disembunyikan untuk Admin Keuangan murni) */}
-        {!isPureBendahara && (
-          <>
+        {/* 8. SETTINGS */}
             <div
               className="menu-category"
               style={{ color: "#94a3b8", fontWeight: 800 }}
