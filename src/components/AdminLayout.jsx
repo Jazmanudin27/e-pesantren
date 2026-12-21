@@ -274,13 +274,16 @@ export default function AdminLayout() {
     }
   };
 
-  // Auto-switch tab ke Keuangan jika login sebagai Bendahara & tab masih dashboard
+  const isAllowedKeuanganTab = (tab) =>
+    isKeuanganTab(tab) ||
+    ["siklus-spp", "setting-siklus-spp", "jatuh-tempo-spp"].includes(tab);
+
+  // Auto-switch & kunci akses tab ke Keuangan saja jika login sebagai Admin Keuangan / Bendahara
   useEffect(() => {
     if (isPureBendahara) {
       setDesktopModuleFilter("keuangan");
       setIsKeuanganOpen(true);
-      const hash = window.location.hash.replace("#", "");
-      if (!hash || hash === "dashboard") {
+      if (!activeTab || !isAllowedKeuanganTab(activeTab)) {
         setActiveTab("keuangan-admin");
         window.location.hash = "#keuangan-admin";
       }
@@ -293,7 +296,7 @@ export default function AdminLayout() {
         window.location.hash = "#dashboard";
       }
     }
-  }, [currentUser]);
+  }, [currentUser, activeTab]);
 
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
   const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState(false);
@@ -1164,9 +1167,10 @@ export default function AdminLayout() {
         },
       ].filter(
         (item) =>
-          item.label.toLowerCase().includes(q) ||
-          item.cat.toLowerCase().includes(q) ||
-          item.tab.toLowerCase().includes(q),
+          (!isPureBendahara || isAllowedKeuanganTab(item.tab)) &&
+          (item.label.toLowerCase().includes(q) ||
+            item.cat.toLowerCase().includes(q) ||
+            item.tab.toLowerCase().includes(q)),
       );
 
       return (
@@ -1239,204 +1243,208 @@ export default function AdminLayout() {
 
     return (
       <nav className="sidebar-menu">
-        {/* 1. Dashboard */}
-        <button
-          className={`nav-link ${activeTab === "dashboard" ? "active" : ""}`}
-          onClick={() => handleTabClick("dashboard")}
-        >
-          <div className="nav-link-left">
-            <LayoutDashboard size={15} style={{ color: "#0284c7" }} />
-            <span>Dashboard</span>
-          </div>
-        </button>
-
-        {/* 2. DATA MASTER */}
-        <button
-          className={`nav-link has-dropdown ${isMasterActive ? "active" : ""}`}
-          onClick={() => setIsMasterOpen(!isMasterOpen)}
-        >
-          <div className="nav-link-left">
-            <Database size={15} style={{ color: "#38bdf8" }} />
-            <span>Data Master</span>
-          </div>
-          <ChevronDown
-            size={13}
-            className={`nav-chevron ${isMasterOpen ? "open" : ""}`}
-          />
-        </button>
-
-        {isMasterOpen && (
-          <div className="nav-submenu">
+        {!isPureBendahara && (
+          <>
+            {/* 1. Dashboard */}
             <button
-              className={`nav-sublink ${activeTab === "master-santri" ? "active" : ""}`}
-              onClick={() => handleTabClick("master-santri")}
+              className={`nav-link ${activeTab === "dashboard" ? "active" : ""}`}
+              onClick={() => handleTabClick("dashboard")}
             >
-              <Users size={13} style={{ marginRight: "6px" }} />
-              <span>Data Santri</span>
+              <div className="nav-link-left">
+                <LayoutDashboard size={15} style={{ color: "#0284c7" }} />
+                <span>Dashboard</span>
+              </div>
             </button>
 
+            {/* 2. DATA MASTER */}
             <button
-              className={`nav-sublink ${activeTab === "master-asrama" ? "active" : ""}`}
-              onClick={() => handleTabClick("master-asrama")}
+              className={`nav-link has-dropdown ${isMasterActive ? "active" : ""}`}
+              onClick={() => setIsMasterOpen(!isMasterOpen)}
             >
-              <Building size={13} style={{ marginRight: "6px" }} />
-              <span>Asrama</span>
-            </button>
-
-            <button
-              className={`nav-sublink ${activeTab === "master-kelas" ? "active" : ""}`}
-              onClick={() => handleTabClick("master-kelas")}
-            >
-              <GraduationCap size={13} style={{ marginRight: "6px" }} />
-              <span>Kelas</span>
-            </button>
-
-            <button
-              className={`nav-sublink ${activeTab === "master-asatidz" ? "active" : ""}`}
-              onClick={() => handleTabClick("master-asatidz")}
-            >
-              <Users size={13} style={{ marginRight: "6px" }} />
-              <span>Asatidz</span>
-            </button>
-
-            <button
-              className={`nav-sublink ${activeTab === "master-materi" ? "active" : ""}`}
-              onClick={() => handleTabClick("master-materi")}
-            >
-              <BookOpen
+              <div className="nav-link-left">
+                <Database size={15} style={{ color: "#38bdf8" }} />
+                <span>Data Master</span>
+              </div>
+              <ChevronDown
                 size={13}
-                style={{ marginRight: "6px", color: "#059669" }}
+                className={`nav-chevron ${isMasterOpen ? "open" : ""}`}
               />
-              <span>Kegiatan</span>
             </button>
 
+            {isMasterOpen && (
+              <div className="nav-submenu">
+                <button
+                  className={`nav-sublink ${activeTab === "master-santri" ? "active" : ""}`}
+                  onClick={() => handleTabClick("master-santri")}
+                >
+                  <Users size={13} style={{ marginRight: "6px" }} />
+                  <span>Data Santri</span>
+                </button>
+
+                <button
+                  className={`nav-sublink ${activeTab === "master-asrama" ? "active" : ""}`}
+                  onClick={() => handleTabClick("master-asrama")}
+                >
+                  <Building size={13} style={{ marginRight: "6px" }} />
+                  <span>Asrama</span>
+                </button>
+
+                <button
+                  className={`nav-sublink ${activeTab === "master-kelas" ? "active" : ""}`}
+                  onClick={() => handleTabClick("master-kelas")}
+                >
+                  <GraduationCap size={13} style={{ marginRight: "6px" }} />
+                  <span>Kelas</span>
+                </button>
+
+                <button
+                  className={`nav-sublink ${activeTab === "master-asatidz" ? "active" : ""}`}
+                  onClick={() => handleTabClick("master-asatidz")}
+                >
+                  <Users size={13} style={{ marginRight: "6px" }} />
+                  <span>Asatidz</span>
+                </button>
+
+                <button
+                  className={`nav-sublink ${activeTab === "master-materi" ? "active" : ""}`}
+                  onClick={() => handleTabClick("master-materi")}
+                >
+                  <BookOpen
+                    size={13}
+                    style={{ marginRight: "6px", color: "#059669" }}
+                  />
+                  <span>Kegiatan</span>
+                </button>
+
+                <button
+                  className={`nav-sublink ${activeTab === "setting-shalat" || activeTab === "setting-kegiatan" || activeTab === "master-kegiatan" ? "active" : ""}`}
+                  onClick={() => handleTabClick("setting-shalat")}
+                >
+                  <CalendarCheck
+                    size={13}
+                    style={{ marginRight: "6px", color: "#0284c7" }}
+                  />
+                  <span>Setting Shalat</span>
+                </button>
+              </div>
+            )}
+
+            {/* 3. Absensi Santri */}
             <button
-              className={`nav-sublink ${activeTab === "setting-shalat" || activeTab === "setting-kegiatan" || activeTab === "master-kegiatan" ? "active" : ""}`}
-              onClick={() => handleTabClick("setting-shalat")}
+              className={`nav-link has-dropdown ${isAbsensiActive ? "active" : ""}`}
+              onClick={() => setIsAbsensiOpen(!isAbsensiOpen)}
             >
-              <CalendarCheck
+              <div className="nav-link-left">
+                <Fingerprint size={15} style={{ color: "#0284c7" }} />
+                <span>Absensi Santri</span>
+              </div>
+              <ChevronDown
                 size={13}
-                style={{ marginRight: "6px", color: "#0284c7" }}
+                className={`nav-chevron ${isAbsensiOpen ? "open" : ""}`}
               />
-              <span>Setting Shalat</span>
             </button>
-          </div>
-        )}
 
-        {/* 3. Absensi Santri */}
-        <button
-          className={`nav-link has-dropdown ${isAbsensiActive ? "active" : ""}`}
-          onClick={() => setIsAbsensiOpen(!isAbsensiOpen)}
-        >
-          <div className="nav-link-left">
-            <Fingerprint size={15} style={{ color: "#0284c7" }} />
-            <span>Absensi Santri</span>
-          </div>
-          <ChevronDown
-            size={13}
-            className={`nav-chevron ${isAbsensiOpen ? "open" : ""}`}
-          />
-        </button>
+            {isAbsensiOpen && (
+              <div className="nav-submenu">
+                <button
+                  className={`nav-sublink ${["absensi-berjamaah", "presensi-berjamaah", "presensi"].includes(activeTab) ? "active" : ""}`}
+                  onClick={() => handleTabClick("absensi-berjamaah")}
+                >
+                  <Fingerprint
+                    size={13}
+                    style={{ marginRight: "6px", color: "#0284c7" }}
+                  />
+                  <span>Absensi Berjamaah</span>
+                </button>
 
-        {isAbsensiOpen && (
-          <div className="nav-submenu">
+                <button
+                  className={`nav-sublink ${["absensi-mengaji", "presensi-kegiatan"].includes(activeTab) ? "active" : ""}`}
+                  onClick={() => handleTabClick("absensi-mengaji")}
+                >
+                  <BookOpen
+                    size={13}
+                    style={{ marginRight: "6px", color: "#059669" }}
+                  />
+                  <span>Absensi Mengaji</span>
+                </button>
+
+                <button
+                  className={`nav-sublink ${["haid-santriwati", "haid"].includes(activeTab) ? "active" : ""}`}
+                  onClick={() => handleTabClick("haid-santriwati")}
+                >
+                  <Heart
+                    size={13}
+                    style={{ marginRight: "6px", color: "#ec4899" }}
+                  />
+                  <span>Haid Santriwati</span>
+                </button>
+              </div>
+            )}
+
+            {/* 4. Perizinan Santri */}
             <button
-              className={`nav-sublink ${["absensi-berjamaah", "presensi-berjamaah", "presensi"].includes(activeTab) ? "active" : ""}`}
-              onClick={() => handleTabClick("absensi-berjamaah")}
+              className={`nav-link ${activeTab === "perizinan" ? "active" : ""}`}
+              onClick={() => handleTabClick("perizinan")}
             >
-              <Fingerprint
-                size={13}
-                style={{ marginRight: "6px", color: "#0284c7" }}
-              />
-              <span>Absensi Berjamaah</span>
+              <div className="nav-link-left">
+                <DoorOpen size={15} style={{ color: "#f59e0b" }} />
+                <span>Perizinan Santri</span>
+              </div>
+              {renderNavBadge(notifCounts.perizinan_pending, "#ef4444")}
             </button>
 
+            {/* 5. Tata Tertib & Ta'zir */}
             <button
-              className={`nav-sublink ${["absensi-mengaji", "presensi-kegiatan"].includes(activeTab) ? "active" : ""}`}
-              onClick={() => handleTabClick("absensi-mengaji")}
+              className={`nav-link ${activeTab === "tata-tertib" ? "active" : ""}`}
+              onClick={() => handleTabClick("tata-tertib")}
             >
-              <BookOpen
-                size={13}
-                style={{ marginRight: "6px", color: "#059669" }}
-              />
-              <span>Absensi Mengaji</span>
+              <div className="nav-link-left">
+                <ShieldAlert size={15} style={{ color: "#ef4444" }} />
+                <span>Tata Tertib &amp; Ta'zir</span>
+              </div>
             </button>
 
+            {/* 6. Pengembangan */}
             <button
-              className={`nav-sublink ${["haid-santriwati", "haid"].includes(activeTab) ? "active" : ""}`}
-              onClick={() => handleTabClick("haid-santriwati")}
+              className={`nav-link has-dropdown ${isPengembanganActive ? "active" : ""}`}
+              onClick={() => setIsPengembanganOpen(!isPengembanganOpen)}
             >
-              <Heart
+              <div className="nav-link-left">
+                <BookOpen size={15} style={{ color: "#0284c7" }} />
+                <span>Pengembangan</span>
+              </div>
+              <ChevronDown
                 size={13}
-                style={{ marginRight: "6px", color: "#ec4899" }}
+                className={`nav-chevron ${isPengembanganOpen ? "open" : ""}`}
               />
-              <span>Haid Santriwati</span>
-            </button>
-          </div>
-        )}
-
-        {/* 4. Perizinan Santri */}
-        <button
-          className={`nav-link ${activeTab === "perizinan" ? "active" : ""}`}
-          onClick={() => handleTabClick("perizinan")}
-        >
-          <div className="nav-link-left">
-            <DoorOpen size={15} style={{ color: "#f59e0b" }} />
-            <span>Perizinan Santri</span>
-          </div>
-          {renderNavBadge(notifCounts.perizinan_pending, "#ef4444")}
-        </button>
-
-        {/* 5. Tata Tertib & Ta'zir */}
-        <button
-          className={`nav-link ${activeTab === "tata-tertib" ? "active" : ""}`}
-          onClick={() => handleTabClick("tata-tertib")}
-        >
-          <div className="nav-link-left">
-            <ShieldAlert size={15} style={{ color: "#ef4444" }} />
-            <span>Tata Tertib &amp; Ta'zir</span>
-          </div>
-        </button>
-
-        {/* 6. Pengembangan */}
-        <button
-          className={`nav-link has-dropdown ${isPengembanganActive ? "active" : ""}`}
-          onClick={() => setIsPengembanganOpen(!isPengembanganOpen)}
-        >
-          <div className="nav-link-left">
-            <BookOpen size={15} style={{ color: "#0284c7" }} />
-            <span>Pengembangan</span>
-          </div>
-          <ChevronDown
-            size={13}
-            className={`nav-chevron ${isPengembanganOpen ? "open" : ""}`}
-          />
-        </button>
-
-        {isPengembanganOpen && (
-          <div className="nav-submenu">
-            <button
-              className={`nav-sublink ${activeTab === "perkembangan-santri-laki" || activeTab === "perkembangan-ikhwan" ? "active" : ""}`}
-              onClick={() => handleTabClick("perkembangan-santri-laki")}
-            >
-              <Users
-                size={13}
-                style={{ marginRight: "6px", color: "#0284c7" }}
-              />
-              <span>Pengembangan (L)</span>
             </button>
 
-            <button
-              className={`nav-sublink ${activeTab === "perkembangan-santri-perempuan" || activeTab === "perkembangan-santriwati" || activeTab === "perkembangan-akhwat" ? "active" : ""}`}
-              onClick={() => handleTabClick("perkembangan-santri-perempuan")}
-            >
-              <Users
-                size={13}
-                style={{ marginRight: "6px", color: "#db2777" }}
-              />
-              <span>Pengembangan (P)</span>
-            </button>
-          </div>
+            {isPengembanganOpen && (
+              <div className="nav-submenu">
+                <button
+                  className={`nav-sublink ${activeTab === "perkembangan-santri-laki" || activeTab === "perkembangan-ikhwan" ? "active" : ""}`}
+                  onClick={() => handleTabClick("perkembangan-santri-laki")}
+                >
+                  <Users
+                    size={13}
+                    style={{ marginRight: "6px", color: "#0284c7" }}
+                  />
+                  <span>Pengembangan (L)</span>
+                </button>
+
+                <button
+                  className={`nav-sublink ${activeTab === "perkembangan-santri-perempuan" || activeTab === "perkembangan-santriwati" || activeTab === "perkembangan-akhwat" ? "active" : ""}`}
+                  onClick={() => handleTabClick("perkembangan-santri-perempuan")}
+                >
+                  <Users
+                    size={13}
+                    style={{ marginRight: "6px", color: "#db2777" }}
+                  />
+                  <span>Pengembangan (P)</span>
+                </button>
+              </div>
+            )}
+          </>
         )}
 
         {/* 7. KEUANGAN */}
@@ -1558,145 +1566,166 @@ export default function AdminLayout() {
                   />
                   <span>Laporan</span>
                 </button>
+
+                {isPureBendahara && (
+                  <button
+                    className={`nav-sublink ${["siklus-spp", "setting-siklus-spp", "jatuh-tempo-spp"].includes(activeTab) ? "active" : ""}`}
+                    onClick={() => handleTabClick("siklus-spp")}
+                  >
+                    <Calendar
+                      size={13}
+                      style={{
+                        marginRight: "6px",
+                        color: "#38bdf8",
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>Siklus &amp; Jatuh Tempo SPP</span>
+                  </button>
+                )}
               </div>
             )}
           </>
         )}
 
-        {/* 8. SETTINGS */}
-        <div
-          className="menu-category"
-          style={{ color: "#94a3b8", fontWeight: 800 }}
-        >
-          SETTINGS
-        </div>
-
-        {/* Settings Dropdown Accordion */}
-        <button
-          className={`nav-link has-dropdown ${isSettingsActive ? "active" : ""}`}
-          onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-        >
-          <div className="nav-link-left">
-            <Settings size={15} style={{ color: "#94a3b8" }} />
-            <span>Settings</span>
-          </div>
-          <div
-            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-          >
-            {renderNavBadge(notifCounts.settings_total, "#ef4444")}
-            <ChevronDown
-              size={13}
-              className={`nav-chevron ${isSettingsOpen ? "open" : ""}`}
-            />
-          </div>
-        </button>
-
-        {isSettingsOpen && (
-          <div className="nav-submenu">
-            {/* Kelola Pengguna */}
-            <button
-              className={`nav-sublink ${activeTab === "manajemen-user" || activeTab === "users" ? "active" : ""}`}
-              onClick={() => handleTabClick("manajemen-user")}
+        {/* 8. SETTINGS (disembunyikan untuk Admin Keuangan murni) */}
+        {!isPureBendahara && (
+          <>
+            <div
+              className="menu-category"
+              style={{ color: "#94a3b8", fontWeight: 800 }}
             >
-              <UserCog size={13} style={{ marginRight: "6px" }} />
-              <span>Kelola Pengguna (Users)</span>
-            </button>
+              SETTINGS
+            </div>
 
-            {/* Pesan Wali Santri */}
+            {/* Settings Dropdown Accordion */}
             <button
-              className={`nav-sublink ${isChatModalOpen ? "active" : ""}`}
-              onClick={() => handleTabClick("pesan-komunikasi")}
+              className={`nav-link has-dropdown ${isSettingsActive ? "active" : ""}`}
+              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
             >
-              <MessageSquare
-                size={13}
-                style={{ marginRight: "6px", color: "#0d9488" }}
-              />
-              <span>Pesan Wali Santri</span>
-              {renderNavBadge(notifCounts.pesan_unread, "#ef4444")}
-            </button>
-
-            {/* Informasi & Pengumuman */}
-            <button
-              className={`nav-sublink ${["informasi-kegiatan", "berita-pesantren", "pengumuman"].includes(activeTab) ? "active" : ""}`}
-              onClick={() => handleTabClick("informasi-kegiatan")}
-            >
-              <Bell
-                size={13}
-                style={{ marginRight: "6px", color: "#f59e0b" }}
-              />
-              <span>Informasi &amp; Pengumuman</span>
-            </button>
-
-            {/* Mesin Fingerprint (ADMS) */}
-            <button
-              className={`nav-sublink ${activeTab === "master-device" ? "active" : ""}`}
-              onClick={() => handleTabClick("master-device")}
-            >
-              <HardDrive
-                size={13}
-                style={{ marginRight: "6px", color: "#a855f7" }}
-              />
-              <span>Mesin Fingerprint (ADMS)</span>
-            </button>
-
-            {/* Siklus & Jatuh Tempo SPP */}
-            {canAccessKeuangan(currentUser) && (
-              <button
-                className={`nav-sublink ${["siklus-spp", "setting-siklus-spp", "jatuh-tempo-spp"].includes(activeTab) ? "active" : ""}`}
-                onClick={() => handleTabClick("siklus-spp")}
+              <div className="nav-link-left">
+                <Settings size={15} style={{ color: "#94a3b8" }} />
+                <span>Settings</span>
+              </div>
+              <div
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
               >
-                <Calendar
+                {renderNavBadge(notifCounts.settings_total, "#ef4444")}
+                <ChevronDown
                   size={13}
-                  style={{ marginRight: "6px", color: "#0284c7" }}
+                  className={`nav-chevron ${isSettingsOpen ? "open" : ""}`}
                 />
-                <span>Siklus &amp; Jatuh Tempo SPP</span>
-              </button>
+              </div>
+            </button>
+
+            {isSettingsOpen && (
+              <div className="nav-submenu">
+                {/* Kelola Pengguna */}
+                <button
+                  className={`nav-sublink ${activeTab === "manajemen-user" || activeTab === "users" ? "active" : ""}`}
+                  onClick={() => handleTabClick("manajemen-user")}
+                >
+                  <UserCog size={13} style={{ marginRight: "6px" }} />
+                  <span>Kelola Pengguna (Users)</span>
+                </button>
+
+                {/* Pesan Wali Santri */}
+                <button
+                  className={`nav-sublink ${isChatModalOpen ? "active" : ""}`}
+                  onClick={() => handleTabClick("pesan-komunikasi")}
+                >
+                  <MessageSquare
+                    size={13}
+                    style={{ marginRight: "6px", color: "#0d9488" }}
+                  />
+                  <span>Pesan Wali Santri</span>
+                  {renderNavBadge(notifCounts.pesan_unread, "#ef4444")}
+                </button>
+
+                {/* Informasi & Pengumuman */}
+                <button
+                  className={`nav-sublink ${["informasi-kegiatan", "berita-pesantren", "pengumuman"].includes(activeTab) ? "active" : ""}`}
+                  onClick={() => handleTabClick("informasi-kegiatan")}
+                >
+                  <Bell
+                    size={13}
+                    style={{ marginRight: "6px", color: "#f59e0b" }}
+                  />
+                  <span>Informasi &amp; Pengumuman</span>
+                </button>
+
+                {/* Mesin Fingerprint (ADMS) */}
+                <button
+                  className={`nav-sublink ${activeTab === "master-device" ? "active" : ""}`}
+                  onClick={() => handleTabClick("master-device")}
+                >
+                  <HardDrive
+                    size={13}
+                    style={{ marginRight: "6px", color: "#a855f7" }}
+                  />
+                  <span>Mesin Fingerprint (ADMS)</span>
+                </button>
+
+                {/* Siklus & Jatuh Tempo SPP */}
+                {canAccessKeuangan(currentUser) && (
+                  <button
+                    className={`nav-sublink ${["siklus-spp", "setting-siklus-spp", "jatuh-tempo-spp"].includes(activeTab) ? "active" : ""}`}
+                    onClick={() => handleTabClick("siklus-spp")}
+                  >
+                    <Calendar
+                      size={13}
+                      style={{ marginRight: "6px", color: "#0284c7" }}
+                    />
+                    <span>Siklus &amp; Jatuh Tempo SPP</span>
+                  </button>
+                )}
+
+                {/* Status & Maintenance Role */}
+                <button
+                  className={`nav-sublink ${["maintenance-setting", "setting-maintenance", "maintenance"].includes(activeTab) ? "active" : ""}`}
+                  onClick={() => handleTabClick("maintenance-setting")}
+                >
+                  <Wrench
+                    size={13}
+                    style={{ marginRight: "6px", color: "#ef4444" }}
+                  />
+                  <span>Status &amp; Maintenance Role</span>
+                </button>
+              </div>
             )}
 
-            {/* Status & Maintenance Role */}
-            <button
-              className={`nav-sublink ${["maintenance-setting", "setting-maintenance", "maintenance"].includes(activeTab) ? "active" : ""}`}
-              onClick={() => handleTabClick("maintenance-setting")}
+            {/* 8. Laporan */}
+            <div
+              className="menu-category"
+              style={{ color: "#94a3b8", fontWeight: 800 }}
             >
-              <Wrench
-                size={13}
-                style={{ marginRight: "6px", color: "#ef4444" }}
-              />
-              <span>Status &amp; Maintenance Role</span>
-            </button>
-          </div>
-        )}
-
-        {/* 8. Laporan */}
-        <div
-          className="menu-category"
-          style={{ color: "#94a3b8", fontWeight: 800 }}
-        >
-          Laporan
-        </div>
-
-        {/* Laporan Perkembangan */}
-        <button
-          className={`nav-link ${activeTab === "laporan-perkembangan" ? "active" : ""}`}
-          onClick={() => handleTabClick("laporan-perkembangan")}
-        >
-          <div className="nav-link-left">
-            <FileText size={15} style={{ color: "#0284c7" }} />
-            <span>Laporan Perkembangan</span>
-          </div>
-        </button>
-
-        {/* Laporan Keuangan */}
-        {canAccessKeuangan(currentUser) && (
-          <button
-            className={`nav-link ${activeTab === "laporan-keuangan" ? "active" : ""}`}
-            onClick={() => handleTabClick("laporan-keuangan")}
-          >
-            <div className="nav-link-left">
-              <BarChart3 size={15} style={{ color: "#10b981" }} />
-              <span>Laporan Keuangan</span>
+              Laporan
             </div>
-          </button>
+
+            {/* Laporan Perkembangan */}
+            <button
+              className={`nav-link ${activeTab === "laporan-perkembangan" ? "active" : ""}`}
+              onClick={() => handleTabClick("laporan-perkembangan")}
+            >
+              <div className="nav-link-left">
+                <FileText size={15} style={{ color: "#0284c7" }} />
+                <span>Laporan Perkembangan</span>
+              </div>
+            </button>
+
+            {/* Laporan Keuangan */}
+            {canAccessKeuangan(currentUser) && (
+              <button
+                className={`nav-link ${activeTab === "laporan-keuangan" ? "active" : ""}`}
+                onClick={() => handleTabClick("laporan-keuangan")}
+              >
+                <div className="nav-link-left">
+                  <BarChart3 size={15} style={{ color: "#10b981" }} />
+                  <span>Laporan Keuangan</span>
+                </div>
+              </button>
+            )}
+          </>
         )}
       </nav>
     );
