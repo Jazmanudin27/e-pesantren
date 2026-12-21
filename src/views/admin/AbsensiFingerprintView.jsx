@@ -97,7 +97,7 @@ export default function AbsensiFingerprintView({ initialType }) {
           if (res2.data && res2.data.success && res2.data.data) {
             fetched = res2.data.data;
           }
-        } catch {}
+        } catch { }
       }
 
       const todayStr = new Date().toISOString().split("T")[0];
@@ -208,8 +208,8 @@ export default function AbsensiFingerprintView({ initialType }) {
         showError(
           "Gagal Menghapus",
           err.response?.data?.message ||
-            err.message ||
-            "Terjadi kesalahan saat menghapus data",
+          err.message ||
+          "Terjadi kesalahan saat menghapus data",
         );
         fetchAbsensi();
       }
@@ -627,13 +627,12 @@ export default function AbsensiFingerprintView({ initialType }) {
                               .startsWith("L")
                               ? "#1d4ed8"
                               : "#be185d",
-                            border: `1px solid ${
-                              String(row.jk || "L")
+                            border: `1px solid ${String(row.jk || "L")
                                 .toUpperCase()
                                 .startsWith("L")
                                 ? "#bfdbfe"
                                 : "#fbcfe8"
-                            }`,
+                              }`,
                             lineHeight: 1.2,
                           }}
                           title={
@@ -714,13 +713,12 @@ export default function AbsensiFingerprintView({ initialType }) {
                           {row.jam_scan || "-"}
                         </span>
                         <span
-                          className={`badge ${
-                            (row.status || "")
+                          className={`badge ${(row.status || "")
                               .toLowerCase()
                               .includes("terlambat")
                               ? "badge-danger"
                               : "badge-success"
-                          }`}
+                            }`}
                           style={{ fontSize: "0.66rem", padding: "2px 6px" }}
                         >
                           {(row.status || "")
@@ -1080,7 +1078,7 @@ export default function AbsensiFingerprintView({ initialType }) {
                 <span style={{ color: "#64748b" }}>Kelas Santri</span>
                 <span style={{ fontWeight: 700, color: "#0f172a" }}>
                   {selectedDetail.nama_kelas &&
-                  selectedDetail.nama_kelas !== "-"
+                    selectedDetail.nama_kelas !== "-"
                     ? selectedDetail.nama_kelas
                     : "Semua Kelas"}
                 </span>
