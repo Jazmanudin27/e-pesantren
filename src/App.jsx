@@ -96,9 +96,9 @@ export default function App() {
       return 'pengajar';
     }
 
-    // 4. Cek apakah user adalah Akun Bendahara / Keuangan di perangkat mobile
+    // 4. Cek apakah user adalah Akun Bendahara / Keuangan di domain/route mobile
     const isBendahara = rMob.includes('bendahara') || rMob.includes('keuangan') || rDesk.includes('bendahara') || rDesk.includes('keuangan');
-    if (isBendahara && (isMobileDomain || hash.startsWith('#mobile') || pathname.startsWith('/mobile') || !hash || hash === '#')) {
+    if (isBendahara && (isMobileDomain || hash.startsWith('#mobile') || pathname.startsWith('/mobile'))) {
       return 'keuangan-mobile';
     }
 
