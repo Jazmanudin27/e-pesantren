@@ -36,7 +36,7 @@ export default function CardKasMasuk({
         {/* Header Row Kartu */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontSize: "0.7rem", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.4px" }}>
-            Total Kas Masuk Sah
+            Uang Masuk Hari Ini
           </div>
           <button
             onClick={() => setShowBalance(!showBalance)}
@@ -69,8 +69,15 @@ export default function CardKasMasuk({
           }}
           title="Klik untuk melihat rincian transaksi kas masuk"
         >
-          <div style={{ fontSize: "1.45rem", fontWeight: 900, color: "#047857", letterSpacing: "-0.4px", lineHeight: 1.1 }}>
-            {showBalance ? formatRp(summary.total_kas_masuk_sah || 0) : "Rp •••••••••••"}
+          <div>
+            <div style={{ fontSize: "1.45rem", fontWeight: 900, color: "#047857", letterSpacing: "-0.4px", lineHeight: 1.1 }}>
+              {showBalance ? formatRp(summary.kas_masuk_hari_ini || 0) : "Rp •••••••••••"}
+            </div>
+            {showBalance && (
+              <div style={{ fontSize: "0.66rem", fontWeight: 600, color: "#64748b", marginTop: "3px" }}>
+                {Number(summary.jumlah_trx_hari_ini || 0)} trx hari ini • Tunai {formatRp(summary.kas_masuk_tunai_hari_ini || 0)} • TF {formatRp(summary.kas_masuk_transfer_hari_ini || 0)}
+              </div>
+            )}
           </div>
           <span style={{
             fontSize: "0.68rem",
@@ -108,7 +115,7 @@ export default function CardKasMasuk({
               <span>Piutang / Tunggakan</span>
             </div>
             <div style={{ fontSize: "0.88rem", fontWeight: 900, color: "#dc2626", marginTop: "2px" }}>
-              {showBalance ? formatRp(summary.total_nominal_tertunggak || 0) : "Rp ••••••"}
+              {showBalance ? formatRp(summary.total_tunggakan ?? summary.total_nominal_tertunggak ?? 0) : "Rp ••••••"}
             </div>
           </div>
 

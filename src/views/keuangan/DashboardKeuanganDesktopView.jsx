@@ -103,7 +103,10 @@ export default function DashboardKeuanganDesktopView({ onNavigate }) {
   const danaTabungan = Number(kantong.dana_titipan_tabungan ?? summary.total_saldo_tabungan ?? 0);
   const danaInfak = Number(kantong.dana_infak_donasi ?? 0);
   const totalPengeluaran = Number(kantong.total_pengeluaran ?? 0);
-  const totalKasMasukSah = Number(summary.total_kas_masuk_sah ?? 0);
+  const kasMasukHariIni = Number(summary.kas_masuk_hari_ini ?? 0);
+  const kasMasukTunaiHariIni = Number(summary.kas_masuk_tunai_hari_ini ?? 0);
+  const kasMasukTransferHariIni = Number(summary.kas_masuk_transfer_hari_ini ?? 0);
+  const jumlahTrxHariIni = Number(summary.jumlah_trx_hari_ini ?? 0);
   const rekeningList = Array.isArray(kantong.rekening_bank_list) ? kantong.rekening_bank_list : [];
 
   const quickActions = [
@@ -238,12 +241,12 @@ export default function DashboardKeuanganDesktopView({ onNavigate }) {
       <div className="top-stats-grid" style={{ marginTop: '14px', marginBottom: '14px' }}>
         <div className="stat-card-colored stat-card-green">
           <div>
-            <div className="stat-colored-title">TOTAL KAS MASUK SAH</div>
+            <div className="stat-colored-title">UANG MASUK HARI INI</div>
             <div className="stat-colored-number" style={{ fontSize: '1.22rem' }}>
-              {loading ? '...' : formatRupiah(totalKasMasukSah)}
+              {loading ? '...' : formatRupiah(kasMasukHariIni)}
             </div>
             <div style={{ fontSize: '0.68rem', opacity: 0.9, marginTop: '2px', fontWeight: 600 }}>
-              {Number(summary.jumlah_tagihan_lunas || 0).toLocaleString('id-ID')} tagihan lunas
+              {jumlahTrxHariIni.toLocaleString('id-ID')} trx • Tunai {formatRupiah(kasMasukTunaiHariIni)} • TF {formatRupiah(kasMasukTransferHariIni)}
             </div>
           </div>
           <div className="stat-colored-icon-box">

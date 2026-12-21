@@ -1779,6 +1779,7 @@ export const getHomeKeuanganSummary = async (req, res) => {
     const [
       [summaryRows],
       [kasMasukRows],
+      [kasMasukHariIniRows],
       [tabunganRows],
       [transaksiTerakhir],
       siklusSpp,
@@ -1797,6 +1798,16 @@ export const getHomeKeuanganSummary = async (req, res) => {
         SELECT COALESCE(SUM(COALESCE(NULLIF(nominal_pokok, 0), total_bayar)), 0) as total_kas_masuk_sah
         FROM keuangan_transaksi_pembayaran
         WHERE status_pembayaran = 'Berhasil'
+      `),
+      pool.query(`
+        SELECT
+          COALESCE(SUM(COALESCE(NULLIF(nominal_pokok, 0), total_bayar)), 0) as kas_masuk_hari_ini,
+          COALESCE(SUM(CASE WHEN metode_pembayaran = 'Tunai' THEN COALESCE(NULLIF(nominal_pokok, 0), total_bayar) ELSE 0 END), 0) as kas_masuk_tunai_hari_ini,
+          COALESCE(SUM(CASE WHEN metode_pembayaran != 'Tunai' THEN COALESCE(NULLIF(nominal_pokok, 0), total_bayar) ELSE 0 END), 0) as kas_masuk_transfer_hari_ini,
+          COUNT(*) as jumlah_trx_hari_ini
+        FROM keuangan_transaksi_pembayaran
+        WHERE status_pembayaran = 'Berhasil'
+          AND DATE(COALESCE(tanggal_bayar, created_at)) = CURDATE()
       `),
       pool.query(`
         SELECT COALESCE(SUM(saldo), 0) as total_saldo_tabungan
@@ -1836,12 +1847,21 @@ export const getHomeKeuanganSummary = async (req, res) => {
 
     const summary = summaryRows[0] || {};
     const kasMasukRiil = kasMasukRows[0]?.total_kas_masuk_sah != null ? Number(kasMasukRows[0].total_kas_masuk_sah) : 0;
+    const hRow = kasMasukHariIniRows[0] || {};
+    const kasMasukHariIni = Number(hRow.kas_masuk_hari_ini || 0);
+    const kasMasukTunaiHariIni = Number(hRow.kas_masuk_tunai_hari_ini || 0);
+    const kasMasukTransferHariIni = Number(hRow.kas_masuk_transfer_hari_ini || 0);
+    const jumlahTrxHariIni = Number(hRow.jumlah_trx_hari_ini || 0);
     const totalTabungan = tabunganRows[0]?.total_saldo_tabungan != null ? Number(tabunganRows[0].total_saldo_tabungan) : 0;
 
     return sendSuccess(res, 'Ringkasan beranda keuangan berhasil dimuat', {
       summary: {
         ...summary,
         total_kas_masuk_sah: kasMasukRiil,
+        kas_masuk_hari_ini: kasMasukHariIni,
+        kas_masuk_tunai_hari_ini: kasMasukTunaiHariIni,
+        kas_masuk_transfer_hari_ini: kasMasukTransferHariIni,
+        jumlah_trx_hari_ini: jumlahTrxHariIni,
         total_saldo_tabungan: totalTabungan,
         tgl_terbit_spp: siklusSpp.tgl_terbit_spp || 5,
         tgl_jatuh_tempo_spp: siklusSpp.tgl_jatuh_tempo_spp || 10,

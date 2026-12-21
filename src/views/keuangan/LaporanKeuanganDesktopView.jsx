@@ -43,7 +43,7 @@ const KATEGORI_LAPORAN = [
   },
   {
     key: 'matriks_ta',
-    title: 'Matriks Iuran Bulanan',
+    title: 'Rekap Pembayaran',
     desc: 'Rekap lintas tahun pelajaran (Ke-1..12)',
     icon: Calendar,
     color: '#991b1b',
