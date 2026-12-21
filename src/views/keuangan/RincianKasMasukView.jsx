@@ -99,6 +99,14 @@ const extractYmd = (val) => {
   return `${y}-${m}-${day}`;
 };
 
+const getTodayYmd = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
 const formatDateId = (val) => {
   if (!val) return "-";
   const d = new Date(val);
@@ -127,10 +135,10 @@ export default function RincianKasMasukView({ onBackToHome, onChangeTab }) {
   const [sekolahMaster, setSekolahMaster] = useState([]);
   const [kelasMaster, setKelasMaster] = useState([]);
 
-  // Filter States
+  // Filter States (default: hari ini)
   const [search, setSearch] = useState("");
-  const [tanggalDari, setTanggalDari] = useState("");
-  const [tanggalSampai, setTanggalSampai] = useState("");
+  const [tanggalDari, setTanggalDari] = useState(getTodayYmd);
+  const [tanggalSampai, setTanggalSampai] = useState(getTodayYmd);
   const [filterSekolah, setFilterSekolah] = useState("semua");
   const [filterKelas, setFilterKelas] = useState("semua");
   const [filterKantongDana, setFilterKantongDana] = useState("semua");
@@ -297,8 +305,9 @@ export default function RincianKasMasukView({ onBackToHome, onChangeTab }) {
   );
 
   const handleResetFilters = () => {
-    setTanggalDari("");
-    setTanggalSampai("");
+    const today = getTodayYmd();
+    setTanggalDari(today);
+    setTanggalSampai(today);
     setFilterSekolah("semua");
     setFilterKelas("semua");
     setFilterKantongDana("semua");
