@@ -92,33 +92,11 @@ export default function CardKasMasuk({
           </span>
         </div>
 
-        {/* 2 Kolom Sub-Statistik (Piutang & Tabungan) */}
+        {/* Sub-Statistik (Tabungan Santri) */}
         <div style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: "8px",
           paddingTop: "6px",
           borderTop: "1px solid #f1f5f9"
         }}>
-          <div
-            onClick={() => onChangeTab("keuangan-tunggakan")}
-            style={{
-              background: "#fef2f2",
-              padding: "8px 10px",
-              borderRadius: "12px",
-              border: "1px solid #fee2e2",
-              cursor: "pointer"
-            }}
-          >
-            <div style={{ fontSize: "0.64rem", color: "#991b1b", fontWeight: 800, display: "flex", alignItems: "center", gap: "4px" }}>
-              <AlertTriangle size={11} color="#dc2626" />
-              <span>Piutang / Tunggakan</span>
-            </div>
-            <div style={{ fontSize: "0.88rem", fontWeight: 900, color: "#dc2626", marginTop: "2px" }}>
-              {showBalance ? formatRp(summary.total_tunggakan ?? summary.total_nominal_tertunggak ?? 0) : "Rp ••••••"}
-            </div>
-          </div>
-
           <div
             onClick={() => onChangeTab("tabungan")}
             style={{
