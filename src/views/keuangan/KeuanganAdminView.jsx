@@ -3727,7 +3727,7 @@ export default function KeuanganAdminView({
                     <th style={{ textAlign: "right" }}>TOTAL DIBAYAR</th>
                     <th className="td-center">STATUS</th>
                     <th>TANGGAL BAYAR</th>
-                    <th className="td-center" style={{ width: "215px" }}>
+                    <th className="td-center" style={{ width: "195px" }}>
                       RINCIAN &amp; AKSI
                     </th>
                   </tr>
@@ -3813,10 +3813,7 @@ export default function KeuanganAdminView({
                                 cursor: "pointer",
                               }}
                             >
-                              <Eye size={13} />
-                              {itemCount > 0
-                                ? `Detail (${itemCount} Pos)`
-                                : "Lihat Detail"}
+                              <Eye size={13} /> Detail
                             </button>
                             {r.status_pembayaran !== "Batal" && (
                               <button

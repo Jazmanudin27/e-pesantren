@@ -61,6 +61,7 @@ import PerizinanView from "../views/admin/PerizinanView";
 import TataTertibView from "../views/admin/TataTertibView";
 import AbsensiFingerprintView from "../views/admin/AbsensiFingerprintView";
 import KeuanganAdminView from "../views/keuangan/KeuanganAdminView";
+import DashboardKeuanganDesktopView from "../views/keuangan/DashboardKeuanganDesktopView";
 import TabunganSantriDesktopView from "../views/keuangan/TabunganSantriDesktopView";
 import LaporanInfakDesktopView from "../views/keuangan/LaporanInfakDesktopView";
 import TransferManualAdminView from "../views/keuangan/TransferManualAdminView";
@@ -136,6 +137,7 @@ export default function AdminLayout() {
   const isLaporanTab = (tab) => ["laporan-presensi"].includes(tab);
   const isKeuanganTab = (tab) =>
     [
+      "dashboard-keuangan",
       "keuangan-admin",
       "keuangan",
       "keuangan-kasir",
@@ -164,7 +166,7 @@ export default function AdminLayout() {
         localStorage.getItem("desktop_session") ||
         sessionStorage.getItem("desktop_session");
       const u = saved ? JSON.parse(saved) : null;
-      if (isPureKeuangan(u)) return "keuangan-admin";
+      if (isPureKeuangan(u)) return "dashboard-keuangan";
     } catch (e) {}
     return "dashboard";
   };
@@ -268,7 +270,7 @@ export default function AdminLayout() {
       localStorage.setItem("desktop_module_filter", filter);
     } catch (e) {}
     if (filter === "keuangan" && !isKeuanganTab(activeTab)) {
-      changeTab("keuangan-admin");
+      changeTab("dashboard-keuangan");
     } else if (filter === "absen" && isKeuanganTab(activeTab)) {
       changeTab("dashboard");
     }
@@ -284,8 +286,8 @@ export default function AdminLayout() {
       setDesktopModuleFilter("keuangan");
       setIsKeuanganOpen(true);
       if (!activeTab || !isAllowedKeuanganTab(activeTab)) {
-        setActiveTab("keuangan-admin");
-        window.location.hash = "#keuangan-admin";
+        setActiveTab("dashboard-keuangan");
+        window.location.hash = "#dashboard-keuangan";
       }
     } else if (isPureAdminAbsen) {
       setDesktopModuleFilter("absen");
@@ -798,6 +800,11 @@ export default function AdminLayout() {
       case "praktek-ibadah":
       case "praktek":
         return <PraktekIbadahView />;
+      case "dashboard-keuangan":
+        if (!canAccessKeuangan(currentUser)) {
+          return null;
+        }
+        return <DashboardKeuanganDesktopView onNavigate={changeTab} />;
       case "keuangan-admin":
       case "keuangan":
       case "keuangan-kasir":
@@ -1128,6 +1135,12 @@ export default function AdminLayout() {
           label: "Laporan Keuangan",
           cat: "Laporan",
           icon: <BarChart3 size={14} style={{ color: "#10b981" }} />,
+        },
+        {
+          tab: "dashboard-keuangan",
+          label: "Dashboard Keuangan",
+          cat: "Keuangan",
+          icon: <LayoutDashboard size={14} style={{ color: "#10b981" }} />,
         },
         {
           tab: "keuangan-admin",
@@ -1475,6 +1488,21 @@ export default function AdminLayout() {
 
             {isKeuanganOpen && (
               <div className="nav-submenu">
+                <button
+                  className={`nav-sublink ${activeTab === "dashboard-keuangan" ? "active" : ""}`}
+                  onClick={() => handleTabClick("dashboard-keuangan")}
+                >
+                  <LayoutDashboard
+                    size={13}
+                    style={{
+                      marginRight: "6px",
+                      color: "#34d399",
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span>Dashboard Keuangan</span>
+                </button>
+
                 <button
                   className={`nav-sublink ${activeTab === "keuangan-admin" || activeTab === "keuangan" ? "active" : ""}`}
                   onClick={() => handleTabClick("keuangan-admin")}
