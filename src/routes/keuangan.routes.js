@@ -7,6 +7,7 @@ import {
   konfirmasiPembayaranBerhasil, 
   getKuitansiPembayaran,
   getRekapKeuanganAdmin,
+  getRekapKeuanganPaginated,
   getHomeKeuanganSummary,
   getKasMasukSahList,
   getTunggakanSppBulananList,
@@ -108,6 +109,8 @@ router.get('/admin/tunggakan-spp', getTunggakanSppBulananList);
 router.get('/tunggakan-spp', getTunggakanSppBulananList);
 router.get('/admin/rekap', getRekapKeuanganAdmin);
 router.get('/rekap', getRekapKeuanganAdmin);
+router.get('/admin/rekap-list', getRekapKeuanganPaginated);
+router.get('/rekap-list', getRekapKeuanganPaginated);
 router.get('/siklus-spp', getSiklusSpp);
 router.post('/siklus-spp', updateSiklusSpp);
 router.get('/admin/siklus-spp', getSiklusSpp);

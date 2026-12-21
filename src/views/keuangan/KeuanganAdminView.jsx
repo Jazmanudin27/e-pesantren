@@ -104,16 +104,29 @@ export default function KeuanganAdminView({
   };
 
   // Data Rekap Global & Master Komponen
+  const REKAP_PAGE_SIZE = 25;
   const [loadingRekap, setLoadingRekap] = useState(false);
   const [dataRekap, setDataRekap] = useState({
     summary: {},
     transaksiTerakhir: [],
+    transaksiPending: [],
     tunggakanSantri: [],
     komponenBiaya: [],
     masterKomponenList: [],
     semuaTagihan: [],
+    tabCounts: { semua: 0, tunggakan: 0, transaksi: 0, pending: 0 },
   });
   const [rekapSearch, setRekapSearch] = useState("");
+  const [rekapPage, setRekapPage] = useState(1);
+  const [rekapRows, setRekapRows] = useState([]);
+  const [rekapPagination, setRekapPagination] = useState({
+    page: 1,
+    limit: REKAP_PAGE_SIZE,
+    totalRecords: 0,
+    totalPages: 1,
+  });
+  const [loadingRekapList, setLoadingRekapList] = useState(false);
+  const [rekapJumpPage, setRekapJumpPage] = useState("");
 
   // Modal Tambah/Edit Tagihan Custom (Full Screen 2 Kolom)
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -324,13 +337,21 @@ export default function KeuanganAdminView({
       setSantriList(sList);
 
       if (resRekap.data?.success && resRekap.data?.data) {
+        const rd = resRekap.data.data;
         setDataRekap({
-          summary: resRekap.data.data.summary || {},
-          transaksiTerakhir: resRekap.data.data.transaksiTerakhir || [],
-          tunggakanSantri: resRekap.data.data.tunggakanSantri || [],
-          komponenBiaya: resRekap.data.data.komponenBiaya || [],
-          masterKomponenList: resRekap.data.data.masterKomponenList || [],
-          semuaTagihan: resRekap.data.data.semuaTagihan || [],
+          summary: rd.summary || {},
+          transaksiTerakhir: rd.transaksiTerakhir || [],
+          transaksiPending: rd.transaksiPending || [],
+          tunggakanSantri: rd.tunggakanSantri || [],
+          komponenBiaya: rd.komponenBiaya || [],
+          masterKomponenList: rd.masterKomponenList || [],
+          semuaTagihan: rd.semuaTagihan || [],
+          tabCounts: rd.tabCounts || {
+            semua: (rd.semuaTagihan || []).length,
+            tunggakan: (rd.tunggakanSantri || []).length,
+            transaksi: (rd.transaksiTerakhir || []).length,
+            pending: (rd.transaksiPending || []).length,
+          },
         });
       }
 
@@ -360,19 +381,81 @@ export default function KeuanganAdminView({
     }
   };
 
+  const fetchRekapList = async (
+    targetTab = rekapTab,
+    targetPage = rekapPage,
+    targetSearch = rekapSearch,
+  ) => {
+    try {
+      setLoadingRekapList(true);
+      const res = await axios.get("/api/keuangan/admin/rekap-list", {
+        params: {
+          tab: targetTab,
+          page: targetPage,
+          limit: REKAP_PAGE_SIZE,
+          search: String(targetSearch || "").trim(),
+        },
+      });
+      if (res.data?.success && res.data?.data) {
+        const payload = res.data.data;
+        const pag = payload.pagination || {
+          page: targetPage,
+          limit: REKAP_PAGE_SIZE,
+          totalRecords: 0,
+          totalPages: 1,
+        };
+        setRekapRows(Array.isArray(payload.rows) ? payload.rows : []);
+        setRekapPagination(pag);
+        if (!String(targetSearch || "").trim()) {
+          setDataRekap((prev) => ({
+            ...prev,
+            tabCounts: {
+              ...(prev.tabCounts || {}),
+              [targetTab]: Number(pag.totalRecords || 0),
+            },
+          }));
+        }
+      }
+    } catch (e) {
+      setRekapRows([]);
+    } finally {
+      setLoadingRekapList(false);
+    }
+  };
+
+  useEffect(() => {
+    if (viewMode !== "rekap") return;
+    const delay = rekapSearch.trim() ? 300 : 0;
+    const timer = setTimeout(() => {
+      fetchRekapList(rekapTab, rekapPage, rekapSearch);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [viewMode, rekapTab, rekapPage, rekapSearch]);
+
   const fetchRekap = async () => {
     try {
       setLoadingRekap(true);
       const res = await axios.get("/api/keuangan/admin/rekap");
       if (res.data?.success) {
+        const rd = res.data.data || {};
         setDataRekap({
-          summary: res.data.data.summary || {},
-          transaksiTerakhir: res.data.data.transaksiTerakhir || [],
-          tunggakanSantri: res.data.data.tunggakanSantri || [],
-          komponenBiaya: res.data.data.komponenBiaya || [],
-          masterKomponenList: res.data.data.masterKomponenList || [],
-          semuaTagihan: res.data.data.semuaTagihan || [],
+          summary: rd.summary || {},
+          transaksiTerakhir: rd.transaksiTerakhir || [],
+          transaksiPending: rd.transaksiPending || [],
+          tunggakanSantri: rd.tunggakanSantri || [],
+          komponenBiaya: rd.komponenBiaya || [],
+          masterKomponenList: rd.masterKomponenList || [],
+          semuaTagihan: rd.semuaTagihan || [],
+          tabCounts: rd.tabCounts || {
+            semua: (rd.semuaTagihan || []).length,
+            tunggakan: (rd.tunggakanSantri || []).length,
+            transaksi: (rd.transaksiTerakhir || []).length,
+            pending: (rd.transaksiPending || []).length,
+          },
         });
+      }
+      if (viewMode === "rekap") {
+        await fetchRekapList(rekapTab, rekapPage, rekapSearch);
       }
     } catch (e) {
     } finally {
@@ -4123,29 +4206,67 @@ export default function KeuanganAdminView({
           <div className="tab-filter-bar">
             <button
               className={`tab-btn ${rekapTab === "semua" ? "active" : ""}`}
-              onClick={() => setRekapTab("semua")}
+              onClick={() => {
+                setRekapTab("semua");
+                setRekapPage(1);
+                setRekapJumpPage("");
+              }}
             >
-              Daftar Semua Tagihan ({dataRekap.semuaTagihan?.length || 0})
+              Daftar Semua Tagihan (
+              {Number(
+                dataRekap.tabCounts?.semua ??
+                  dataRekap.semuaTagihan?.length ??
+                  0,
+              ).toLocaleString("id-ID")}
+              )
             </button>
             <button
               className={`tab-btn ${rekapTab === "tunggakan" ? "active" : ""}`}
-              onClick={() => setRekapTab("tunggakan")}
+              onClick={() => {
+                setRekapTab("tunggakan");
+                setRekapPage(1);
+                setRekapJumpPage("");
+              }}
             >
               Rekap Tunggakan per Santri (
-              {dataRekap.tunggakanSantri?.length || 0})
+              {Number(
+                dataRekap.tabCounts?.tunggakan ??
+                  dataRekap.tunggakanSantri?.length ??
+                  0,
+              ).toLocaleString("id-ID")}
+              )
             </button>
             <button
               className={`tab-btn ${rekapTab === "transaksi" ? "active" : ""}`}
-              onClick={() => setRekapTab("transaksi")}
+              onClick={() => {
+                setRekapTab("transaksi");
+                setRekapPage(1);
+                setRekapJumpPage("");
+              }}
             >
               Log Transaksi &amp; Kuitansi (
-              {dataRekap.transaksiTerakhir?.length || 0})
+              {Number(
+                dataRekap.tabCounts?.transaksi ??
+                  dataRekap.transaksiTerakhir?.length ??
+                  0,
+              ).toLocaleString("id-ID")}
+              )
             </button>
             <button
               className={`tab-btn ${rekapTab === "pending" ? "active" : ""}`}
-              onClick={() => setRekapTab("pending")}
+              onClick={() => {
+                setRekapTab("pending");
+                setRekapPage(1);
+                setRekapJumpPage("");
+              }}
             >
-              Pending Transfer ({dataRekap.transaksiPending?.length || 0})
+              Pending Transfer (
+              {Number(
+                dataRekap.tabCounts?.pending ??
+                  dataRekap.transaksiPending?.length ??
+                  0,
+              ).toLocaleString("id-ID")}
+              )
             </button>
           </div>
 
@@ -4167,7 +4288,11 @@ export default function KeuanganAdminView({
                 type="text"
                 placeholder="Cari santri, NIS, kode tagihan, atau nomor kuitansi..."
                 value={rekapSearch}
-                onChange={(e) => setRekapSearch(e.target.value)}
+                onChange={(e) => {
+                  setRekapSearch(e.target.value);
+                  setRekapPage(1);
+                  setRekapJumpPage("");
+                }}
               />
             </div>
 
@@ -4205,7 +4330,13 @@ export default function KeuanganAdminView({
                 </button>
                 <button
                   type="button"
-                  disabled={(dataRekap.semuaTagihan || []).length === 0}
+                  disabled={
+                    Number(
+                      dataRekap.tabCounts?.semua ??
+                        dataRekap.semuaTagihan?.length ??
+                        0,
+                    ) === 0
+                  }
                   onClick={handleOpenDeleteAllModal}
                   style={{
                     display: "inline-flex",
@@ -4215,14 +4346,22 @@ export default function KeuanganAdminView({
                     borderRadius: "8px",
                     border: "none",
                     background:
-                      (dataRekap.semuaTagihan || []).length === 0
+                      Number(
+                        dataRekap.tabCounts?.semua ??
+                          dataRekap.semuaTagihan?.length ??
+                          0,
+                      ) === 0
                         ? "#fca5a5"
                         : "#dc2626",
                     color: "#ffffff",
                     fontSize: "0.76rem",
                     fontWeight: 700,
                     cursor:
-                      (dataRekap.semuaTagihan || []).length === 0
+                      Number(
+                        dataRekap.tabCounts?.semua ??
+                          dataRekap.semuaTagihan?.length ??
+                          0,
+                      ) === 0
                         ? "not-allowed"
                         : "pointer",
                   }}
@@ -4238,7 +4377,7 @@ export default function KeuanganAdminView({
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: "40px" }}>
+                    <th className="td-center" style={{ width: "54px" }}>
                       NO
                     </th>
                     <th>SANTRI & NIS</th>
@@ -4254,80 +4393,114 @@ export default function KeuanganAdminView({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredSemuaTagihan.map((item, idx) => (
-                    <tr key={item.id || idx}>
-                      <td className="td-center">{idx + 1}</td>
-                      <td>
-                        <div style={{ fontWeight: 700, color: "#0f172a" }}>
-                          {item.nama_santri}
-                        </div>
-                        <div style={{ fontSize: "0.68rem", color: "#0284c7" }}>
-                          NIS: {item.nis}
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 700 }}>
-                          {item.judul_tagihan}
-                        </div>
-                        <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
-                          {item.kode_tagihan} • {item.periode_bulan || "-"}
-                        </div>
-                      </td>
-                      <td className="td-center">
-                        <span
-                          className={`badge ${item.kategori === "Bulanan" ? "badge-info" : "badge-purple"}`}
-                        >
-                          {item.kategori}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: "right", fontWeight: 700 }}>
-                        {formatRupiah(item.total_tagihan)}
-                      </td>
+                  {loadingRekapList ? (
+                    <tr>
                       <td
+                        colSpan={9}
                         style={{
-                          textAlign: "right",
-                          fontWeight: 700,
-                          color: "#059669",
+                          padding: "28px",
+                          textAlign: "center",
+                          color: "#64748b",
                         }}
                       >
-                        {formatRupiah(item.sudah_dibayar)}
-                      </td>
-                      <td
-                        style={{
-                          textAlign: "right",
-                          fontWeight: 800,
-                          color: "#dc2626",
-                        }}
-                      >
-                        {formatRupiah(item.sisa_tagihan)}
-                      </td>
-                      <td className="td-center">
-                        <span
-                          className={`badge ${item.status === "Lunas" ? "badge-success" : item.status === "Cicilan" ? "badge-warning" : "badge-danger"}`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="td-center">
-                        <div style={{ display: "inline-flex", gap: "6px" }}>
-                          <button
-                            className="btn-action btn-action-edit"
-                            onClick={() => openEditTagihan(item)}
-                            title="Edit / Cicil"
-                          >
-                            <Edit3 size={13} />
-                          </button>
-                          <button
-                            className="btn-action btn-action-delete"
-                            onClick={() => handleDeleteTagihan(item)}
-                            title="Hapus"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
+                        Memuat data tagihan...
                       </td>
                     </tr>
-                  ))}
+                  ) : rekapRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={9}
+                        style={{
+                          padding: "28px",
+                          textAlign: "center",
+                          color: "#94a3b8",
+                        }}
+                      >
+                        {rekapSearch.trim()
+                          ? `Tidak ditemukan tagihan untuk "${rekapSearch}".`
+                          : "Belum ada data tagihan."}
+                      </td>
+                    </tr>
+                  ) : (
+                    rekapRows.map((item, idx) => (
+                      <tr key={item.id || idx}>
+                        <td className="td-center">
+                          {(rekapPagination.page - 1) * rekapPagination.limit +
+                            idx +
+                            1}
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                            {item.nama_santri}
+                          </div>
+                          <div style={{ fontSize: "0.68rem", color: "#0284c7" }}>
+                            NIS: {item.nis}
+                          </div>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 700 }}>
+                            {item.judul_tagihan}
+                          </div>
+                          <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
+                            {item.kode_tagihan} • {item.periode_bulan || "-"}
+                          </div>
+                        </td>
+                        <td className="td-center">
+                          <span
+                            className={`badge ${item.kategori === "Bulanan" ? "badge-info" : "badge-purple"}`}
+                          >
+                            {item.kategori}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: "right", fontWeight: 700 }}>
+                          {formatRupiah(item.total_tagihan)}
+                        </td>
+                        <td
+                          style={{
+                            textAlign: "right",
+                            fontWeight: 700,
+                            color: "#059669",
+                          }}
+                        >
+                          {formatRupiah(item.sudah_dibayar)}
+                        </td>
+                        <td
+                          style={{
+                            textAlign: "right",
+                            fontWeight: 800,
+                            color: "#dc2626",
+                          }}
+                        >
+                          {formatRupiah(item.sisa_tagihan)}
+                        </td>
+                        <td className="td-center">
+                          <span
+                            className={`badge ${item.status === "Lunas" ? "badge-success" : item.status === "Cicilan" ? "badge-warning" : "badge-danger"}`}
+                          >
+                            {item.status}
+                          </span>
+                        </td>
+                        <td className="td-center">
+                          <div style={{ display: "inline-flex", gap: "6px" }}>
+                            <button
+                              className="btn-action btn-action-edit"
+                              onClick={() => openEditTagihan(item)}
+                              title="Edit / Cicil"
+                            >
+                              <Edit3 size={13} />
+                            </button>
+                            <button
+                              className="btn-action btn-action-delete"
+                              onClick={() => handleDeleteTagihan(item)}
+                              title="Hapus"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             )}
@@ -4336,7 +4509,7 @@ export default function KeuanganAdminView({
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: "40px" }}>
+                    <th className="td-center" style={{ width: "54px" }}>
                       NO
                     </th>
                     <th>NAMA SANTRI & NIS</th>
@@ -4348,62 +4521,96 @@ export default function KeuanganAdminView({
                   </tr>
                 </thead>
                 <tbody>
-                  {(dataRekap.tunggakanSantri || []).map((item, idx) => (
-                    <tr key={item.santri_id || idx}>
-                      <td className="td-center">{idx + 1}</td>
-                      <td>
-                        <div style={{ fontWeight: 700 }}>
-                          {item.nama_santri}
-                        </div>
-                        <div style={{ fontSize: "0.68rem", color: "#0284c7" }}>
-                          NIS: {item.nis}
-                        </div>
-                      </td>
-                      <td>{item.nama_asrama || "-"}</td>
+                  {loadingRekapList ? (
+                    <tr>
                       <td
+                        colSpan={7}
                         style={{
-                          textAlign: "right",
-                          fontWeight: 700,
-                          color: "#d97706",
+                          padding: "28px",
+                          textAlign: "center",
+                          color: "#64748b",
                         }}
                       >
-                        {formatRupiah(item.tunggakan_bulanan)}
-                      </td>
-                      <td
-                        style={{
-                          textAlign: "right",
-                          fontWeight: 700,
-                          color: "#0284c7",
-                        }}
-                      >
-                        {formatRupiah(item.tunggakan_biaya_masuk)}
-                      </td>
-                      <td
-                        style={{
-                          textAlign: "right",
-                          fontWeight: 800,
-                          color: "#dc2626",
-                        }}
-                      >
-                        {formatRupiah(item.total_tunggakan)}
-                      </td>
-                      <td className="td-center">
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          onClick={() => {
-                            setSelectedSantriId(String(item.santri_id));
-                            setSantriSearchText(
-                              `${item.nama_santri} (${item.nis})`,
-                            );
-                            setViewMode("kasir");
-                          }}
-                        >
-                          Buka Kasir Santri
-                        </button>
+                        Memuat data tunggakan...
                       </td>
                     </tr>
-                  ))}
+                  ) : rekapRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        style={{
+                          padding: "28px",
+                          textAlign: "center",
+                          color: "#94a3b8",
+                        }}
+                      >
+                        {rekapSearch.trim()
+                          ? `Tidak ditemukan santri menunggak untuk "${rekapSearch}".`
+                          : "Tidak ada tunggakan santri."}
+                      </td>
+                    </tr>
+                  ) : (
+                    rekapRows.map((item, idx) => (
+                      <tr key={item.santri_id || idx}>
+                        <td className="td-center">
+                          {(rekapPagination.page - 1) * rekapPagination.limit +
+                            idx +
+                            1}
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 700 }}>
+                            {item.nama_santri}
+                          </div>
+                          <div style={{ fontSize: "0.68rem", color: "#0284c7" }}>
+                            NIS: {item.nis}
+                          </div>
+                        </td>
+                        <td>{item.nama_asrama || "-"}</td>
+                        <td
+                          style={{
+                            textAlign: "right",
+                            fontWeight: 700,
+                            color: "#d97706",
+                          }}
+                        >
+                          {formatRupiah(item.tunggakan_bulanan)}
+                        </td>
+                        <td
+                          style={{
+                            textAlign: "right",
+                            fontWeight: 700,
+                            color: "#0284c7",
+                          }}
+                        >
+                          {formatRupiah(item.tunggakan_biaya_masuk)}
+                        </td>
+                        <td
+                          style={{
+                            textAlign: "right",
+                            fontWeight: 800,
+                            color: "#dc2626",
+                          }}
+                        >
+                          {formatRupiah(item.total_tunggakan)}
+                        </td>
+                        <td className="td-center">
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => {
+                              setSelectedSantriId(String(item.santri_id));
+                              setSantriSearchText(
+                                `${item.nama_santri} (${item.nis})`,
+                              );
+                              setViewMode("kasir");
+                            }}
+                          >
+                            Buka Kasir Santri
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             )}
@@ -4412,7 +4619,7 @@ export default function KeuanganAdminView({
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: "40px" }}>
+                    <th className="td-center" style={{ width: "54px" }}>
                       NO
                     </th>
                     <th>NOMOR TRANSAKSI</th>
@@ -4427,96 +4634,134 @@ export default function KeuanganAdminView({
                   </tr>
                 </thead>
                 <tbody>
-                  {(dataRekap.transaksiTerakhir || []).map((trx, idx) => (
-                    <tr key={trx.id || idx}>
-                      <td className="td-center">{idx + 1}</td>
-                      <td>
-                        <code>{trx.nomor_transaksi}</code>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 700 }}>{trx.nama_santri}</div>
-                        <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
-                          NIS: {trx.nis}
-                        </div>
-                      </td>
-                      <td className="td-center">
-                        <span className="badge badge-info">
-                          {trx.channel_pembayaran || trx.metode_pembayaran}
-                        </span>
-                      </td>
+                  {loadingRekapList ? (
+                    <tr>
                       <td
+                        colSpan={8}
                         style={{
-                          textAlign: "right",
-                          fontWeight: 800,
-                          color: "#059669",
+                          padding: "28px",
+                          textAlign: "center",
+                          color: "#64748b",
                         }}
                       >
-                        {formatRupiah(trx.total_bayar)}
+                        Memuat log transaksi...
                       </td>
-                      <td>
-                        <code>{trx.kuitansi_nomor || "-"}</code>
+                    </tr>
+                  ) : rekapRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        style={{
+                          padding: "28px",
+                          textAlign: "center",
+                          color: "#94a3b8",
+                        }}
+                      >
+                        {rekapSearch.trim()
+                          ? `Tidak ditemukan transaksi untuk "${rekapSearch}".`
+                          : "Belum ada transaksi pembayaran berhasil."}
                       </td>
-                      <td>
-                        {trx.tanggal_bayar
-                          ? new Date(trx.tanggal_bayar).toLocaleString("id-ID")
-                          : "-"}
-                      </td>
-                      <td className="td-center">
-                        <div
+                    </tr>
+                  ) : (
+                    rekapRows.map((trx, idx) => (
+                      <tr key={trx.id || idx}>
+                        <td className="td-center">
+                          {(rekapPagination.page - 1) * rekapPagination.limit +
+                            idx +
+                            1}
+                        </td>
+                        <td>
+                          <code>{trx.nomor_transaksi}</code>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 700 }}>
+                            {trx.nama_santri}
+                          </div>
+                          <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
+                            NIS: {trx.nis}
+                          </div>
+                        </td>
+                        <td className="td-center">
+                          <span className="badge badge-info">
+                            {trx.channel_pembayaran || trx.metode_pembayaran}
+                          </span>
+                        </td>
+                        <td
                           style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "6px",
+                            textAlign: "right",
+                            fontWeight: 800,
+                            color: "#059669",
                           }}
                         >
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDetailRiwayat(trx)}
+                          {formatRupiah(trx.total_bayar)}
+                        </td>
+                        <td>
+                          <code>{trx.kuitansi_nomor || "-"}</code>
+                        </td>
+                        <td>
+                          {trx.tanggal_bayar
+                            ? new Date(trx.tanggal_bayar).toLocaleString(
+                                "id-ID",
+                              )
+                            : "-"}
+                        </td>
+                        <td className="td-center">
+                          <div
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
-                              gap: "5px",
-                              background: "#eff6ff",
-                              color: "#1d4ed8",
-                              border: "1px solid #bfdbfe",
-                              borderRadius: "8px",
-                              padding: "5px 10px",
-                              fontSize: "0.72rem",
-                              fontWeight: 700,
-                              cursor: "pointer",
+                              justifyContent: "center",
+                              gap: "6px",
                             }}
                           >
-                            <Eye size={13} /> Detail
-                          </button>
-                          {trx.status_pembayaran !== "Batal" && (
                             <button
                               type="button"
-                              onClick={() =>
-                                handleOpenCancelTransaksiModal(trx)
-                              }
-                              title="Batalkan transaksi & kembalikan tagihan"
+                              onClick={() => handleOpenDetailRiwayat(trx)}
                               style={{
                                 display: "inline-flex",
                                 alignItems: "center",
-                                gap: "4px",
-                                background: "#fef2f2",
-                                color: "#dc2626",
-                                border: "1px solid #fecaca",
+                                gap: "5px",
+                                background: "#eff6ff",
+                                color: "#1d4ed8",
+                                border: "1px solid #bfdbfe",
                                 borderRadius: "8px",
-                                padding: "5px 9px",
+                                padding: "5px 10px",
                                 fontSize: "0.72rem",
                                 fontWeight: 700,
                                 cursor: "pointer",
                               }}
                             >
-                              <Trash2 size={13} /> Batalkan
+                              <Eye size={13} /> Detail
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            {trx.status_pembayaran !== "Batal" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenCancelTransaksiModal(trx)
+                                }
+                                title="Batalkan transaksi & kembalikan tagihan"
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "4px",
+                                  background: "#fef2f2",
+                                  color: "#dc2626",
+                                  border: "1px solid #fecaca",
+                                  borderRadius: "8px",
+                                  padding: "5px 9px",
+                                  fontSize: "0.72rem",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                <Trash2 size={13} /> Batalkan
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             )}
@@ -4525,7 +4770,7 @@ export default function KeuanganAdminView({
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th className="td-center" style={{ width: "40px" }}>
+                    <th className="td-center" style={{ width: "54px" }}>
                       NO
                     </th>
                     <th>NOMOR TRANSAKSI</th>
@@ -4537,73 +4782,20 @@ export default function KeuanganAdminView({
                   </tr>
                 </thead>
                 <tbody>
-                  {(dataRekap.transaksiPending || []).map((trx, idx) => (
-                    <tr key={trx.id || idx}>
-                      <td className="td-center">{idx + 1}</td>
-                      <td>
-                        <code>{trx.nomor_transaksi}</code>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 700 }}>{trx.nama_santri}</div>
-                        <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
-                          NIS: {trx.nis}{" "}
-                          {trx.rincian_item ? `• ${trx.rincian_item}` : ""}
-                        </div>
-                      </td>
-                      <td className="td-center">
-                        <span className="badge badge-warning">
-                          {trx.channel_pembayaran ||
-                            trx.metode_pembayaran ||
-                            "Transfer"}
-                        </span>
-                      </td>
+                  {loadingRekapList ? (
+                    <tr>
                       <td
+                        colSpan={7}
                         style={{
-                          textAlign: "right",
-                          fontWeight: 800,
-                          color: "#d97706",
+                          padding: "28px",
+                          textAlign: "center",
+                          color: "#64748b",
                         }}
                       >
-                        {formatRupiah(trx.total_bayar)}
-                      </td>
-                      <td className="td-center">
-                        <span className="badge badge-warning">
-                          Pending (Belum Masuk Kas)
-                        </span>
-                      </td>
-                      <td className="td-center">
-                        <div style={{ display: "inline-flex", gap: "6px" }}>
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            disabled={processingPay}
-                            onClick={() =>
-                              handleKonfirmasiTransferPendingAdmin(trx)
-                            }
-                            style={{ padding: "5px 10px", fontSize: "0.72rem" }}
-                          >
-                            Konfirmasi Masuk
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline"
-                            disabled={processingPay}
-                            onClick={() => handleBatalkanPendingAdmin(trx)}
-                            style={{
-                              padding: "5px 10px",
-                              fontSize: "0.72rem",
-                              color: "#dc2626",
-                              borderColor: "#fecaca",
-                            }}
-                          >
-                            Batal
-                          </button>
-                        </div>
+                        Memuat transaksi pending...
                       </td>
                     </tr>
-                  ))}
-                  {(!dataRekap.transaksiPending ||
-                    dataRekap.transaksiPending.length === 0) && (
+                  ) : rekapRows.length === 0 ? (
                     <tr>
                       <td
                         colSpan={7}
@@ -4616,10 +4808,313 @@ export default function KeuanganAdminView({
                         Tidak ada transaksi transfer yang masih pending.
                       </td>
                     </tr>
+                  ) : (
+                    rekapRows.map((trx, idx) => (
+                      <tr key={trx.id || idx}>
+                        <td className="td-center">
+                          {(rekapPagination.page - 1) * rekapPagination.limit +
+                            idx +
+                            1}
+                        </td>
+                        <td>
+                          <code>{trx.nomor_transaksi}</code>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 700 }}>
+                            {trx.nama_santri}
+                          </div>
+                          <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
+                            NIS: {trx.nis}{" "}
+                            {trx.rincian_item ? `• ${trx.rincian_item}` : ""}
+                          </div>
+                        </td>
+                        <td className="td-center">
+                          <span className="badge badge-warning">
+                            {trx.channel_pembayaran ||
+                              trx.metode_pembayaran ||
+                              "Transfer"}
+                          </span>
+                        </td>
+                        <td
+                          style={{
+                            textAlign: "right",
+                            fontWeight: 800,
+                            color: "#d97706",
+                          }}
+                        >
+                          {formatRupiah(trx.total_bayar)}
+                        </td>
+                        <td className="td-center">
+                          <span className="badge badge-warning">
+                            Pending (Belum Masuk Kas)
+                          </span>
+                        </td>
+                        <td className="td-center">
+                          <div style={{ display: "inline-flex", gap: "6px" }}>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              disabled={processingPay}
+                              onClick={() =>
+                                handleKonfirmasiTransferPendingAdmin(trx)
+                              }
+                              style={{
+                                padding: "5px 10px",
+                                fontSize: "0.72rem",
+                              }}
+                            >
+                              Konfirmasi Masuk
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              disabled={processingPay}
+                              onClick={() => handleBatalkanPendingAdmin(trx)}
+                              style={{
+                                padding: "5px 10px",
+                                fontSize: "0.72rem",
+                                color: "#dc2626",
+                                borderColor: "#fecaca",
+                              }}
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>
             )}
+
+            {/* PAGINATION FOOTER (25 BARIS PER HALAMAN) */}
+            {rekapPagination.totalRecords > 0 && (() => {
+              const cur = rekapPagination.page || 1;
+              const totP = rekapPagination.totalPages || 1;
+              const totR = rekapPagination.totalRecords || 0;
+              const lim = rekapPagination.limit || REKAP_PAGE_SIZE;
+              const startIdx = (cur - 1) * lim + 1;
+              const endIdx = Math.min(cur * lim, totR);
+
+              const pages = [];
+              if (totP <= 7) {
+                for (let i = 1; i <= totP; i++) pages.push(i);
+              } else {
+                pages.push(1);
+                if (cur > 3) pages.push("...");
+                const from = Math.max(2, cur - 1);
+                const to = Math.min(totP - 1, cur + 1);
+                for (let i = from; i <= to; i++) pages.push(i);
+                if (cur < totP - 2) pages.push("...");
+                pages.push(totP);
+              }
+
+              const btnBase = {
+                minWidth: "30px",
+                height: "30px",
+                padding: "0 8px",
+                borderRadius: "6px",
+                border: "1px solid #cbd5e1",
+                background: "#ffffff",
+                color: "#334155",
+                fontSize: "0.74rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+              };
+
+              return (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: "10px",
+                    padding: "10px 14px",
+                    borderTop: "1px solid #e2e8f0",
+                    background: "#f8fafc",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: "0.75rem",
+                      color: "#475569",
+                      fontWeight: 600,
+                    }}
+                  >
+                    Menampilkan{" "}
+                    <strong style={{ color: "#0f172a" }}>
+                      {startIdx.toLocaleString("id-ID")}–
+                      {endIdx.toLocaleString("id-ID")}
+                    </strong>{" "}
+                    dari{" "}
+                    <strong style={{ color: "#0f172a" }}>
+                      {totR.toLocaleString("id-ID")}
+                    </strong>{" "}
+                    data (Hal.{" "}
+                    <strong style={{ color: "#0f172a" }}>
+                      {cur.toLocaleString("id-ID")}
+                    </strong>{" "}
+                    / {totP.toLocaleString("id-ID")})
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "4px",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      disabled={cur <= 1 || loadingRekapList}
+                      onClick={() => setRekapPage(1)}
+                      style={{
+                        ...btnBase,
+                        opacity: cur <= 1 ? 0.45 : 1,
+                        cursor: cur <= 1 ? "not-allowed" : "pointer",
+                      }}
+                      title="Halaman Pertama"
+                    >
+                      «
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cur <= 1 || loadingRekapList}
+                      onClick={() => setRekapPage((p) => Math.max(1, p - 1))}
+                      style={{
+                        ...btnBase,
+                        opacity: cur <= 1 ? 0.45 : 1,
+                        cursor: cur <= 1 ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      ‹ Prev
+                    </button>
+
+                    {pages.map((p, i) =>
+                      p === "..." ? (
+                        <span
+                          key={`el-${i}`}
+                          style={{
+                            padding: "0 4px",
+                            fontSize: "0.75rem",
+                            color: "#94a3b8",
+                            fontWeight: 700,
+                          }}
+                        >
+                          ...
+                        </span>
+                      ) : (
+                        <button
+                          key={p}
+                          type="button"
+                          disabled={loadingRekapList}
+                          onClick={() => setRekapPage(p)}
+                          style={{
+                            ...btnBase,
+                            background: p === cur ? "#0284c7" : "#ffffff",
+                            color: p === cur ? "#ffffff" : "#334155",
+                            borderColor: p === cur ? "#0284c7" : "#cbd5e1",
+                          }}
+                        >
+                          {p.toLocaleString("id-ID")}
+                        </button>
+                      ),
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={cur >= totP || loadingRekapList}
+                      onClick={() =>
+                        setRekapPage((p) => Math.min(totP, p + 1))
+                      }
+                      style={{
+                        ...btnBase,
+                        opacity: cur >= totP ? 0.45 : 1,
+                        cursor: cur >= totP ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      Next ›
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cur >= totP || loadingRekapList}
+                      onClick={() => setRekapPage(totP)}
+                      style={{
+                        ...btnBase,
+                        opacity: cur >= totP ? 0.45 : 1,
+                        cursor: cur >= totP ? "not-allowed" : "pointer",
+                      }}
+                      title="Halaman Terakhir"
+                    >
+                      »
+                    </button>
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const num = parseInt(rekapJumpPage, 10);
+                        if (!isNaN(num) && num >= 1 && num <= totP) {
+                          setRekapPage(num);
+                          setRekapJumpPage("");
+                        }
+                      }}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "4px",
+                        marginLeft: "8px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: "0.72rem",
+                          color: "#64748b",
+                          fontWeight: 600,
+                        }}
+                      >
+                        Ke hal:
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={totP}
+                        value={rekapJumpPage}
+                        onChange={(e) => setRekapJumpPage(e.target.value)}
+                        placeholder={String(cur)}
+                        style={{
+                          width: "56px",
+                          height: "30px",
+                          padding: "0 6px",
+                          borderRadius: "6px",
+                          border: "1px solid #cbd5e1",
+                          fontSize: "0.74rem",
+                          fontWeight: 700,
+                          textAlign: "center",
+                          background: "#ffffff",
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        style={{
+                          ...btnBase,
+                          background: "#0f172a",
+                          color: "#ffffff",
+                          borderColor: "#0f172a",
+                        }}
+                      >
+                        Go
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

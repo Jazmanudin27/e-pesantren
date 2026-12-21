@@ -2142,7 +2142,8 @@ export const getRekapKeuanganAdmin = async (req, res) => {
       [semuaTagihan],
       siklusSpp,
       kantong,
-      [bukuKasRows]
+      [bukuKasRows],
+      [tabCountRows]
     ] = await Promise.all([
       // 1. Ringkasan Global
       pool.query(`
@@ -2310,11 +2311,32 @@ export const getRekapKeuanganAdmin = async (req, res) => {
         SELECT * FROM keuangan_buku_kas
         ORDER BY tanggal DESC, id DESC
         LIMIT 300
-      `).catch(() => [[]])
+      `).catch(() => [[]]),
+
+      // Total real counts untuk seluruh tab rekap
+      pool.query(`
+        SELECT
+          (SELECT COUNT(*) FROM keuangan_tagihan) AS total_semua_tagihan,
+          (SELECT COUNT(*) FROM (
+            SELECT santri_id FROM keuangan_tagihan
+            WHERE status != 'Lunas'
+            GROUP BY santri_id
+            HAVING COALESCE(SUM(sisa_tagihan), 0) > 0
+          ) tg) AS total_santri_tunggakan,
+          (SELECT COUNT(*) FROM keuangan_transaksi_pembayaran WHERE status_pembayaran = 'Berhasil') AS total_transaksi_berhasil,
+          (SELECT COUNT(*) FROM keuangan_transaksi_pembayaran WHERE status_pembayaran = 'Pending') AS total_transaksi_pending
+      `).catch(() => [[{ total_semua_tagihan: 0, total_santri_tunggakan: 0, total_transaksi_berhasil: 0, total_transaksi_pending: 0 }]])
     ]);
 
     const summary = summaryRows[0] || {};
     const kasMasukRiil = kasMasukRows[0]?.total_kas_masuk_sah != null ? Number(kasMasukRows[0].total_kas_masuk_sah) : 0;
+    const countRow = tabCountRows?.[0] || {};
+    const tabCounts = {
+      semua: Number(countRow.total_semua_tagihan || 0),
+      tunggakan: Number(countRow.total_santri_tunggakan || 0),
+      transaksi: Number(countRow.total_transaksi_berhasil || 0),
+      pending: Number(countRow.total_transaksi_pending || 0)
+    };
 
     return sendSuccess(res, 'Rekap keuangan admin berhasil dimuat', {
       summary: {
@@ -2346,10 +2368,242 @@ export const getRekapKeuanganAdmin = async (req, res) => {
       tunggakanSantri: tunggakanSantri || [],
       komponenBiaya: komponenBiaya || [],
       masterKomponenList: masterKomponenRows || [],
-      semuaTagihan: semuaTagihan || []
+      semuaTagihan: semuaTagihan || [],
+      tabCounts
     });
   } catch (err) {
     return sendError(res, `Gagal memuat rekap admin: ${err.message}`, 500);
+  }
+};
+
+/**
+ * Admin: Daftar Rekap Keuangan Berpaginasi (Server-side pagination & search untuk ribuan baris)
+ * GET /api/keuangan/admin/rekap-list?tab=semua|tunggakan|transaksi|pending&page=1&limit=25&search=...
+ */
+export const getRekapKeuanganPaginated = async (req, res) => {
+  try {
+    if (req.user && !canAccessKeuangan(req.user)) {
+      return sendError(res, 'Akses Ditolak: Fitur keuangan khusus untuk Admin Keuangan / Bendahara.', 403);
+    }
+
+    const tab = String(req.query.tab || 'semua').trim().toLowerCase();
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(5, parseInt(req.query.limit, 10) || 25));
+    const offset = (pageNum - 1) * limitNum;
+    const search = String(req.query.search || '').trim();
+    const qLike = `%${search}%`;
+
+    let rows = [];
+    let totalRecords = 0;
+
+    if (tab === 'tunggakan') {
+      const whereParts = [];
+      const params = [];
+      if (search) {
+        whereParts.push('(s.nama_santri LIKE ? OR s.nis LIKE ? OR COALESCE(a.nama_asrama, "") LIKE ?)');
+        params.push(qLike, qLike, qLike);
+      }
+      const whereSql = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : '';
+
+      const [[cntRows], [listRows]] = await Promise.all([
+        pool.query(`
+          SELECT COUNT(*) AS total
+          FROM (
+            SELECT santri_id, COALESCE(SUM(sisa_tagihan), 0) AS total_tunggakan
+            FROM keuangan_tagihan
+            WHERE status != 'Lunas'
+            GROUP BY santri_id
+            HAVING total_tunggakan > 0
+          ) t
+          JOIN santri s ON t.santri_id = s.id
+          LEFT JOIN asrama a ON s.asrama_id = a.id
+          ${whereSql}
+        `, params),
+        pool.query(`
+          SELECT
+            s.id AS santri_id,
+            s.nis,
+            s.nama_santri,
+            s.nama_wali,
+            s.no_wa_wali,
+            s.nama_sekolah,
+            s.tingkat_sekolah,
+            a.nama_asrama,
+            k.nama_kamar,
+            t.tunggakan_bulanan,
+            t.tunggakan_biaya_masuk,
+            t.total_tunggakan
+          FROM (
+            SELECT
+              santri_id,
+              COALESCE(SUM(CASE WHEN kategori = 'Bulanan' THEN sisa_tagihan ELSE 0 END), 0) AS tunggakan_bulanan,
+              COALESCE(SUM(CASE WHEN kategori != 'Bulanan' THEN sisa_tagihan ELSE 0 END), 0) AS tunggakan_biaya_masuk,
+              COALESCE(SUM(sisa_tagihan), 0) AS total_tunggakan
+            FROM keuangan_tagihan
+            WHERE status != 'Lunas'
+            GROUP BY santri_id
+            HAVING total_tunggakan > 0
+          ) t
+          JOIN santri s ON t.santri_id = s.id
+          LEFT JOIN asrama a ON s.asrama_id = a.id
+          LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
+          ${whereSql}
+          ORDER BY t.total_tunggakan DESC, s.nama_santri ASC
+          LIMIT ? OFFSET ?
+        `, [...params, limitNum, offset])
+      ]);
+
+      totalRecords = Number(cntRows?.[0]?.total || 0);
+      rows = listRows || [];
+    } else if (tab === 'transaksi') {
+      const whereParts = ["p.status_pembayaran = 'Berhasil'"];
+      const params = [];
+      if (search) {
+        whereParts.push('(s.nama_santri LIKE ? OR s.nis LIKE ? OR p.nomor_transaksi LIKE ? OR COALESCE(p.kuitansi_nomor, "") LIKE ? OR COALESCE(p.channel_pembayaran, "") LIKE ?)');
+        params.push(qLike, qLike, qLike, qLike, qLike);
+      }
+      const whereSql = whereParts.join(' AND ');
+
+      const [[cntRows], [listRows]] = await Promise.all([
+        pool.query(`
+          SELECT COUNT(*) AS total
+          FROM keuangan_transaksi_pembayaran p
+          LEFT JOIN santri s ON p.santri_id = s.id
+          WHERE ${whereSql}
+        `, params),
+        pool.query(`
+          SELECT
+            p.*,
+            COALESCE(NULLIF(p.nominal_pokok, 0), p.total_bayar) AS nominal_pokok_efektif,
+            COALESCE(s.nama_santri, p.keterangan, 'Santri NWF') AS nama_santri,
+            COALESCE(s.nis, '-') AS nis,
+            COALESCE(s.nama_sekolah, 'SMP') AS nama_sekolah,
+            COALESCE(s.tingkat_sekolah, '-') AS tingkat_sekolah,
+            a.nama_asrama,
+            k.nama_kamar,
+            (
+              SELECT GROUP_CONCAT(CONCAT(t.judul_tagihan, ' (Rp ', FORMAT(d.nominal_alokasi, 0, 'id_ID'), ')') SEPARATOR ', ')
+              FROM keuangan_transaksi_detail d
+              JOIN keuangan_tagihan t ON d.tagihan_id = t.id
+              WHERE d.transaksi_id = p.id
+            ) AS rincian_item
+          FROM keuangan_transaksi_pembayaran p
+          LEFT JOIN santri s ON p.santri_id = s.id
+          LEFT JOIN asrama a ON s.asrama_id = a.id
+          LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
+          WHERE ${whereSql}
+          ORDER BY p.tanggal_bayar DESC, p.id DESC
+          LIMIT ? OFFSET ?
+        `, [...params, limitNum, offset])
+      ]);
+
+      totalRecords = Number(cntRows?.[0]?.total || 0);
+      rows = (listRows || []).map((r) => ({
+        ...r,
+        nominal_pokok: Number(r.nominal_pokok_efektif || r.nominal_pokok || r.total_bayar || 0),
+        nominal_fee_gateway: Number(r.nominal_fee_gateway || 0),
+        status_dana: r.status_dana || resolveStatusDanaForSuccess(r.metode_pembayaran, r.channel_pembayaran, r.snap_token)
+      }));
+    } else if (tab === 'pending') {
+      const whereParts = ["p.status_pembayaran = 'Pending'"];
+      const params = [];
+      if (search) {
+        whereParts.push('(s.nama_santri LIKE ? OR s.nis LIKE ? OR p.nomor_transaksi LIKE ?)');
+        params.push(qLike, qLike, qLike);
+      }
+      const whereSql = whereParts.join(' AND ');
+
+      const [[cntRows], [listRows]] = await Promise.all([
+        pool.query(`
+          SELECT COUNT(*) AS total
+          FROM keuangan_transaksi_pembayaran p
+          JOIN santri s ON p.santri_id = s.id
+          WHERE ${whereSql}
+        `, params),
+        pool.query(`
+          SELECT
+            p.*,
+            s.nama_santri,
+            s.nis,
+            COALESCE(NULLIF(TRIM(s.nama_kelas), ''), '') AS nama_kelas,
+            a.nama_asrama,
+            k.nama_kamar,
+            (
+              SELECT GROUP_CONCAT(CONCAT(t.judul_tagihan, ' (Rp ', FORMAT(d.nominal_alokasi, 0, 'id_ID'), ')') SEPARATOR ', ')
+              FROM keuangan_transaksi_detail d
+              JOIN keuangan_tagihan t ON d.tagihan_id = t.id
+              WHERE d.transaksi_id = p.id
+            ) AS rincian_item
+          FROM keuangan_transaksi_pembayaran p
+          JOIN santri s ON p.santri_id = s.id
+          LEFT JOIN asrama a ON s.asrama_id = a.id
+          LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
+          WHERE ${whereSql}
+          ORDER BY p.created_at DESC, p.id DESC
+          LIMIT ? OFFSET ?
+        `, [...params, limitNum, offset])
+      ]);
+
+      totalRecords = Number(cntRows?.[0]?.total || 0);
+      rows = listRows || [];
+    } else {
+      // Default tab === 'semua' (Daftar Semua Tagihan)
+      const whereParts = [];
+      const params = [];
+      if (search) {
+        whereParts.push('(s.nama_santri LIKE ? OR s.nis LIKE ? OR t.kode_tagihan LIKE ? OR t.judul_tagihan LIKE ? OR COALESCE(t.periode_bulan, "") LIKE ? OR COALESCE(t.status, "") LIKE ?)');
+        params.push(qLike, qLike, qLike, qLike, qLike, qLike);
+      }
+      const whereSql = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : '';
+
+      const [[cntRows], [listRows]] = await Promise.all([
+        pool.query(`
+          SELECT COUNT(*) AS total
+          FROM keuangan_tagihan t
+          JOIN santri s ON t.santri_id = s.id
+          ${whereSql}
+        `, params),
+        pool.query(`
+          SELECT
+            t.*,
+            s.nama_santri,
+            s.nis,
+            s.nama_wali,
+            s.no_wa_wali,
+            s.nama_sekolah,
+            s.tingkat_sekolah,
+            a.nama_asrama,
+            k.nama_kamar,
+            kb.nama_komponen
+          FROM keuangan_tagihan t
+          JOIN santri s ON t.santri_id = s.id
+          LEFT JOIN asrama a ON s.asrama_id = a.id
+          LEFT JOIN kamar_kobong k ON s.kamar_id = k.id
+          LEFT JOIN keuangan_komponen_biaya kb ON t.komponen_id = kb.id
+          ${whereSql}
+          ORDER BY t.id DESC
+          LIMIT ? OFFSET ?
+        `, [...params, limitNum, offset])
+      ]);
+
+      totalRecords = Number(cntRows?.[0]?.total || 0);
+      rows = listRows || [];
+    }
+
+    const totalPages = Math.max(1, Math.ceil(totalRecords / limitNum));
+
+    return sendSuccess(res, 'Daftar rekap berpaginasi berhasil dimuat', {
+      tab,
+      rows,
+      pagination: {
+        page: Math.min(pageNum, totalPages),
+        limit: limitNum,
+        totalRecords,
+        totalPages
+      }
+    });
+  } catch (err) {
+    return sendError(res, `Gagal memuat daftar rekap: ${err.message}`, 500);
   }
 };
 
