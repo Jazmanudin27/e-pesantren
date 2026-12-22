@@ -8,6 +8,7 @@ import RiwayatTrxTerbaru from "./components/RiwayatTrxTerbaru";
 import ModalKuitansi from "./components/ModalKuitansi";
 import ModalSiklusSpp from "./components/ModalSiklusSpp";
 import ModalGenerateTagihan from "./components/ModalGenerateTagihan";
+import ModalAnakYatim from "./components/ModalAnakYatim";
 
 export default function MobileHomeKeuangan({ onChangeTab, onLogout }) {
   const [loading, setLoading] = useState(true);
@@ -23,8 +24,9 @@ export default function MobileHomeKeuangan({ onChangeTab, onLogout }) {
   const [allKasMasukTrx, setAllKasMasukTrx] = useState([]);
   const [saldoTabunganTotal, setSaldoTabunganTotal] = useState(0);
 
-  // State Modal Kuitansi & Generate Tagihan
+  // State Modal Kuitansi, Generate Tagihan & Bebas Tagihan Anak Yatim
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
+  const [isAnakYatimModalOpen, setIsAnakYatimModalOpen] = useState(false);
   const [kuitansiModal, setKuitansiModal] = useState({
     isOpen: false,
     data: null,
@@ -293,6 +295,7 @@ export default function MobileHomeKeuangan({ onChangeTab, onLogout }) {
           onChangeTab={onChangeTab}
           onOpenDetailKas={() => onChangeTab("rincian-kas")}
           onOpenGenerate={() => setIsGenerateModalOpen(true)}
+          onOpenAnakYatim={() => setIsAnakYatimModalOpen(true)}
           onRefresh={fetchKeuanganSummary}
           loading={loading}
         />
@@ -332,6 +335,13 @@ export default function MobileHomeKeuangan({ onChangeTab, onLogout }) {
         isOpen={isGenerateModalOpen}
         onClose={() => setIsGenerateModalOpen(false)}
         onGenerated={fetchKeuanganSummary}
+      />
+
+      {/* 10. MODAL BEBAS TAGIHAN ANAK YATIM */}
+      <ModalAnakYatim
+        isOpen={isAnakYatimModalOpen}
+        onClose={() => setIsAnakYatimModalOpen(false)}
+        onUpdated={fetchKeuanganSummary}
       />
     </div>
   );

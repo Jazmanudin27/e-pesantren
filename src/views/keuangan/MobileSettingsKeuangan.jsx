@@ -12,9 +12,11 @@ import {
   UserCheck,
   KeyRound,
   Sparkles,
+  Heart,
 } from "lucide-react";
 import ModalSiklusSpp from "./components/ModalSiklusSpp";
 import ModalGenerateTagihan from "./components/ModalGenerateTagihan";
+import ModalAnakYatim from "./components/ModalAnakYatim";
 import { toastSuccess, toastError, showConfirm } from "../../utils/alert.util";
 import { useMidtransEnabled, notifyPaymentConfigChanged } from "../../utils/paymentConfig.util";
 
@@ -52,6 +54,7 @@ export default function MobileSettingsKeuangan({ onLogout }) {
 
   // 1. State Siklus & Jatuh Tempo SPP + Auto-Settlement Midtrans
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
+  const [isAnakYatimModalOpen, setIsAnakYatimModalOpen] = useState(false);
   const [isSiklusModalOpen, setIsSiklusModalOpen] = useState(false);
   const [isMidtransModalOpen, setIsMidtransModalOpen] = useState(false);
   const [siklusForm, setSiklusForm] = useState({
@@ -426,6 +429,65 @@ export default function MobileSettingsKeuangan({ onLogout }) {
                 }}
               >
                 Rincian Biaya Masuk &amp; SPP Bulanan Sekolah
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={17} color="#94a3b8" />
+        </button>
+
+        {/* Tombol Bebas Tagihan Anak Yatim */}
+        <button
+          type="button"
+          onClick={() => setIsAnakYatimModalOpen(true)}
+          style={{
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "10px 0 12px",
+            border: "none",
+            borderBottom: "1px solid #f1f5f9",
+            background: "transparent",
+            cursor: "pointer",
+            textAlign: "left",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div
+              style={{
+                width: "40px",
+                height: "40px",
+                borderRadius: "11px",
+                background: "#fff1f2",
+                color: "#be123c",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1px solid #fecdd3",
+                flexShrink: 0,
+              }}
+            >
+              <Heart size={19} />
+            </div>
+            <div>
+              <div
+                style={{
+                  fontSize: "0.86rem",
+                  fontWeight: 800,
+                  color: "#1e293b",
+                }}
+              >
+                Bebas Tagihan Anak Yatim
+              </div>
+              <div
+                style={{
+                  fontSize: "0.72rem",
+                  color: "#64748b",
+                  marginTop: "2px",
+                  fontWeight: 600,
+                }}
+              >
+                Kosongkan tagihan &amp; kecualikan generate massal
               </div>
             </div>
           </div>
@@ -1410,6 +1472,13 @@ export default function MobileSettingsKeuangan({ onLogout }) {
           isOpen={isGenerateModalOpen}
           onClose={() => setIsGenerateModalOpen(false)}
           onSuccess={() => setIsGenerateModalOpen(false)}
+        />
+      )}
+      {/* Modal Bebas Tagihan Anak Yatim */}
+      {isAnakYatimModalOpen && (
+        <ModalAnakYatim
+          isOpen={isAnakYatimModalOpen}
+          onClose={() => setIsAnakYatimModalOpen(false)}
         />
       )}
     </div>

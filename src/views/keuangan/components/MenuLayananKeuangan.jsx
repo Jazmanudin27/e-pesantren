@@ -8,7 +8,8 @@ import {
   RotateCw,
   Sparkles,
   Landmark,
-  Scale
+  Scale,
+  UserCheck
 } from 'lucide-react';
 
 const squircleIconStyle = {
@@ -47,6 +48,7 @@ export default function MenuLayananKeuangan({
   onChangeTab,
   onOpenDetailKas,
   onOpenGenerate,
+  onOpenAnakYatim,
   onRefresh,
   loading
 }) {
@@ -100,6 +102,13 @@ export default function MenuLayananKeuangan({
       gradient: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)',
       shadow: '0 6px 16px -2px rgba(13, 148, 136, 0.38)',
       icon: <Scale size={22} strokeWidth={2.3} color="#ffffff" />
+    },
+    {
+      id: 'anak-yatim',
+      name: 'Anak Yatim',
+      gradient: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)',
+      shadow: '0 6px 16px -2px rgba(244, 63, 94, 0.38)',
+      icon: <UserCheck size={22} strokeWidth={2.3} color="#ffffff" />
     }
   ];
 
@@ -175,6 +184,8 @@ export default function MenuLayananKeuangan({
               } else if (m.id === 'keuangan-generate') {
                 if (onOpenGenerate) onOpenGenerate();
                 else onChangeTab(m.id);
+              } else if (m.id === 'anak-yatim') {
+                if (onOpenAnakYatim) onOpenAnakYatim();
               } else {
                 onChangeTab(m.id);
               }
