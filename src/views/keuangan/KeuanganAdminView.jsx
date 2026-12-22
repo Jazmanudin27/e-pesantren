@@ -27,6 +27,7 @@ import {
   Lock,
   KeyRound,
   ShieldAlert,
+  Heart,
 } from "lucide-react";
 import { toastSuccess, showError, showConfirm } from "../../utils/alert.util";
 import SearchableSelect from "../../components/SearchableSelect";
@@ -208,6 +209,19 @@ export default function KeuanganAdminView({
     saving: false,
   });
 
+  // State Fitur Bebas Tagihan Anak Yatim
+  const [anakYatimList, setAnakYatimList] = useState([]);
+  const [loadingYatim, setLoadingYatim] = useState(false);
+  const [isYatimModalOpen, setIsYatimModalOpen] = useState(false);
+  const [yatimModalTab, setYatimModalTab] = useState("pilih"); // 'pilih' | 'daftar'
+  const [yatimSearch, setYatimSearch] = useState("");
+  const [selectedYatimIds, setSelectedYatimIds] = useState([]);
+  const [yatimDeleteMode, setYatimDeleteMode] = useState("semua"); // 'semua' | 'belum_dibayar'
+  const [yatimPin, setYatimPin] = useState("");
+  const [yatimShowPin, setYatimShowPin] = useState(false);
+  const [yatimError, setYatimError] = useState("");
+  const [yatimSubmitting, setYatimSubmitting] = useState(false);
+
   // Daftar Rekening Bank Tujuan (Master Bank & Rekening Resmi) untuk Kasir Transfer
   const [rekeningTujuanList, setRekeningTujuanList] = useState([]);
   const [selectedRekeningKasirId, setSelectedRekeningKasirId] = useState("");
@@ -312,8 +326,23 @@ export default function KeuanganAdminView({
   }, []);
 
   // Load Daftar Santri, Rekap Awal & Konfigurasi Siklus SPP
+  const fetchAnakYatimList = async () => {
+    try {
+      setLoadingYatim(true);
+      const res = await axios.get("/api/keuangan/admin/anak-yatim");
+      if (res.data?.success && Array.isArray(res.data?.data)) {
+        setAnakYatimList(res.data.data);
+      }
+    } catch (err) {
+      console.warn("Gagal memuat daftar Anak Yatim:", err.message);
+    } finally {
+      setLoadingYatim(false);
+    }
+  };
+
   const fetchInitialData = async () => {
     try {
+      fetchAnakYatimList();
       const [resSantri, resRekap, resSiklus, resPin, resManualCfg] =
         await Promise.all([
           axios
@@ -1405,6 +1434,123 @@ export default function KeuanganAdminView({
   };
 
   // Filter santri untuk autocomplete search bar
+  const openYatimModal = (defaultTab = "pilih") => {
+    setYatimModalTab(defaultTab);
+    setYatimSearch("");
+    setSelectedYatimIds([]);
+    setYatimDeleteMode("semua");
+    setYatimPin("");
+    setYatimShowPin(false);
+    setYatimError("");
+    setIsYatimModalOpen(true);
+    fetchAnakYatimList();
+  };
+
+  const toggleYatimSantri = (santriId) => {
+    const idStr = String(santriId);
+    setSelectedYatimIds((prev) =>
+      prev.includes(idStr)
+        ? prev.filter((id) => id !== idStr)
+        : [...prev, idStr],
+    );
+  };
+
+  const handleSubmitYatimDelete = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (selectedYatimIds.length === 0) {
+      setYatimError("Pilih minimal 1 santri Anak Yatim terlebih dahulu.");
+      return;
+    }
+    const cleanPin = String(yatimPin || "").trim();
+    if (!cleanPin) {
+      setYatimError("Masukkan PIN keamanan hapus tagihan.");
+      return;
+    }
+    try {
+      setYatimSubmitting(true);
+      setYatimError("");
+      const idsNum = selectedYatimIds.map((v) => Number(v));
+      const res = await axios.post(
+        "/api/keuangan/admin/anak-yatim/hapus-tagihan",
+        {
+          santri_ids: idsNum,
+          mode: yatimDeleteMode,
+          pin: cleanPin,
+        },
+      );
+      toastSuccess(
+        res?.data?.message ||
+          "Santri berhasil ditandai Anak Yatim & tagihan dihapus.",
+      );
+      const affectedSelected =
+        selectedSantriId && selectedYatimIds.includes(String(selectedSantriId));
+      setSelectedYatimIds([]);
+      setYatimPin("");
+      setYatimShowPin(false);
+      setYatimModalTab("daftar");
+      await fetchAnakYatimList();
+      await fetchRekap();
+      if (affectedSelected) {
+        await fetchSantriTagihan(selectedSantriId);
+      }
+    } catch (err) {
+      setYatimPin("");
+      setYatimError(
+        err.response?.data?.message ||
+          err.message ||
+          "Gagal memproses bebas tagihan Anak Yatim.",
+      );
+    } finally {
+      setYatimSubmitting(false);
+    }
+  };
+
+  const handleUnsetYatim = async (item) => {
+    if (!item?.id) return;
+    const confirmed = await showConfirm(
+      "Cabut Status Anak Yatim?",
+      `Status Anak Yatim untuk ${item.nama_santri} (${item.nis || "-"}) akan dicabut. Santri akan kembali ikut pada Generate Tagihan massal berikutnya.`,
+    );
+    if (!confirmed) return;
+    try {
+      const res = await axios.delete(
+        `/api/keuangan/admin/anak-yatim/${item.id}`,
+      );
+      toastSuccess(
+        res?.data?.message || "Status Anak Yatim santri berhasil dicabut.",
+      );
+      await fetchAnakYatimList();
+    } catch (err) {
+      showError(
+        "Gagal Mencabut Status",
+        err.response?.data?.message ||
+          err.message ||
+          "Terjadi kesalahan saat mencabut status Anak Yatim.",
+      );
+    }
+  };
+
+  const handleQuickSelectYatimForClear = (santriId) => {
+    setSelectedYatimIds([String(santriId)]);
+    setYatimDeleteMode("semua");
+    setYatimPin("");
+    setYatimError("");
+    setYatimModalTab("pilih");
+  };
+
+  const anakYatimIdSet = new Set(anakYatimList.map((y) => String(y.id)));
+
+  const filteredYatimCandidates = santriList.filter((s) => {
+    if (!yatimSearch.trim()) return true;
+    const q = yatimSearch.toLowerCase();
+    return (
+      (s.nama_santri || "").toLowerCase().includes(q) ||
+      (s.nis || "").toLowerCase().includes(q) ||
+      (s.nama_sekolah || "").toLowerCase().includes(q) ||
+      (s.nama_asrama || "").toLowerCase().includes(q)
+    );
+  });
+
   const filteredSantriDropdown = santriList.filter((s) => {
     if (filterSekolahKasir !== "Semua") {
       if (!isSantriMatchJenjang(s, filterSekolahKasir)) return false;
@@ -1471,6 +1617,40 @@ export default function KeuanganAdminView({
               }
             />{" "}
             Refresh
+          </button>
+          <button
+            type="button"
+            className="btn"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              background: "#fff1f2",
+              color: "#be123c",
+              border: "1px solid #fecdd3",
+              padding: "6px 14px",
+              borderRadius: "6px",
+              fontSize: "0.8rem",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+            onClick={() => openYatimModal("pilih")}
+          >
+            <Heart size={14} /> Bebas Tagihan Anak Yatim
+            {anakYatimList.length > 0 && (
+              <span
+                style={{
+                  background: "#be123c",
+                  color: "#ffffff",
+                  borderRadius: "999px",
+                  padding: "1px 7px",
+                  fontSize: "0.7rem",
+                  fontWeight: 800,
+                }}
+              >
+                {anakYatimList.length}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -8636,6 +8816,791 @@ export default function KeuanganAdminView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL: BEBAS TAGIHAN ANAK YATIM
+      ========================================================================= */}
+      {isYatimModalOpen && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.58)",
+            backdropFilter: "blur(3px)",
+            zIndex: 10050,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "14px",
+              width: "100%",
+              maxWidth: "680px",
+              maxHeight: "88vh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              boxShadow: "0 25px 50px -12px rgba(15, 23, 42, 0.35)",
+              border: "1px solid #fecdd3",
+            }}
+          >
+            {/* Header Modal */}
+            <div
+              style={{
+                padding: "16px 20px",
+                background: "linear-gradient(135deg, #be123c 0%, #e11d48 100%)",
+                color: "#ffffff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "10px",
+                    background: "rgba(255,255,255,0.2)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <Heart size={18} />
+                </div>
+                <div>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: "1rem",
+                      fontWeight: 800,
+                      color: "#ffffff",
+                    }}
+                  >
+                    Bebas Tagihan Anak Yatim
+                  </h3>
+                  <p
+                    style={{
+                      margin: "2px 0 0 0",
+                      fontSize: "0.74rem",
+                      color: "rgba(255,255,255,0.9)",
+                    }}
+                  >
+                    Kosongkan tagihan santri Anak Yatim & kecualikan otomatis saat
+                    Generate Tagihan massal
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsYatimModalOpen(false)}
+                disabled={yatimSubmitting}
+                style={{
+                  background: "rgba(255,255,255,0.18)",
+                  border: "none",
+                  color: "#ffffff",
+                  borderRadius: "8px",
+                  width: "32px",
+                  height: "32px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Tabs */}
+            <div
+              style={{
+                display: "flex",
+                gap: "8px",
+                padding: "12px 20px 0 20px",
+                borderBottom: "1px solid #e2e8f0",
+                background: "#f8fafc",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setYatimModalTab("pilih")}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  padding: "8px 14px",
+                  fontSize: "0.8rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  borderBottom:
+                    yatimModalTab === "pilih"
+                      ? "2px solid #be123c"
+                      : "2px solid transparent",
+                  color: yatimModalTab === "pilih" ? "#be123c" : "#64748b",
+                }}
+              >
+                Pilih & Hapus Tagihan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setYatimModalTab("daftar");
+                  fetchAnakYatimList();
+                }}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  padding: "8px 14px",
+                  fontSize: "0.8rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  borderBottom:
+                    yatimModalTab === "daftar"
+                      ? "2px solid #be123c"
+                      : "2px solid transparent",
+                  color: yatimModalTab === "daftar" ? "#be123c" : "#64748b",
+                }}
+              >
+                Daftar Anak Yatim ({anakYatimList.length})
+              </button>
+            </div>
+
+            {yatimModalTab === "pilih" ? (
+              <form
+                onSubmit={handleSubmitYatimDelete}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  flex: 1,
+                  minHeight: 0,
+                }}
+              >
+                <div
+                  style={{
+                    padding: "16px 20px",
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "12px",
+                  }}
+                >
+                  {/* Pencarian Santri */}
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        marginBottom: "6px",
+                      }}
+                    >
+                      <label
+                        style={{
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#334155",
+                        }}
+                      >
+                        1. Pilih Santri Anak Yatim ({selectedYatimIds.length}{" "}
+                        dipilih)
+                      </label>
+                      {selectedYatimIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedYatimIds([])}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            color: "#be123c",
+                            fontSize: "0.74rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Hapus Pilihan
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ position: "relative" }}>
+                      <Search
+                        size={14}
+                        style={{
+                          position: "absolute",
+                          left: "10px",
+                          top: "50%",
+                          transform: "translateY(-50%)",
+                          color: "#94a3b8",
+                        }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Cari Nama / NIS / Sekolah / Asrama..."
+                        value={yatimSearch}
+                        onChange={(e) => setYatimSearch(e.target.value)}
+                        style={{
+                          width: "100%",
+                          padding: "8px 12px 8px 32px",
+                          borderRadius: "8px",
+                          border: "1px solid #cbd5e1",
+                          fontSize: "0.8rem",
+                          boxSizing: "border-box",
+                        }}
+                      />
+                    </div>
+
+                    {/* Daftar Checklist Santri */}
+                    <div
+                      style={{
+                        marginTop: "8px",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "10px",
+                        maxHeight: "220px",
+                        overflowY: "auto",
+                        background: "#ffffff",
+                      }}
+                    >
+                      {filteredYatimCandidates.length === 0 ? (
+                        <div
+                          style={{
+                            padding: "18px",
+                            textAlign: "center",
+                            fontSize: "0.78rem",
+                            color: "#94a3b8",
+                          }}
+                        >
+                          Tidak ada santri yang sesuai dengan pencarian.
+                        </div>
+                      ) : (
+                        filteredYatimCandidates.slice(0, 150).map((s) => {
+                          const idStr = String(s.id);
+                          const isChecked = selectedYatimIds.includes(idStr);
+                          const isAlreadyYatim = anakYatimIdSet.has(idStr);
+                          return (
+                            <label
+                              key={s.id}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "10px",
+                                padding: "8px 12px",
+                                borderBottom: "1px solid #f1f5f9",
+                                cursor: "pointer",
+                                background: isChecked ? "#fff1f2" : "#ffffff",
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleYatimSantri(s.id)}
+                                style={{
+                                  width: "15px",
+                                  height: "15px",
+                                  accentColor: "#be123c",
+                                  cursor: "pointer",
+                                }}
+                              />
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                    flexWrap: "wrap",
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      fontSize: "0.8rem",
+                                      fontWeight: 700,
+                                      color: "#0f172a",
+                                    }}
+                                  >
+                                    {s.nama_santri}
+                                  </span>
+                                  {isAlreadyYatim && (
+                                    <span
+                                      style={{
+                                        fontSize: "0.66rem",
+                                        fontWeight: 700,
+                                        background: "#dcfce7",
+                                        color: "#166534",
+                                        padding: "1px 6px",
+                                        borderRadius: "999px",
+                                      }}
+                                    >
+                                      Sudah Yatim
+                                    </span>
+                                  )}
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: "0.7rem",
+                                    color: "#64748b",
+                                  }}
+                                >
+                                  NIS: {s.nis || "-"} •{" "}
+                                  {s.nama_sekolah || "-"} •{" "}
+                                  {s.nama_asrama || "-"}
+                                </div>
+                              </div>
+                            </label>
+                          );
+                        })
+                      )}
+                      {filteredYatimCandidates.length > 150 && (
+                        <div
+                          style={{
+                            padding: "8px 12px",
+                            fontSize: "0.7rem",
+                            color: "#64748b",
+                            background: "#f8fafc",
+                            textAlign: "center",
+                          }}
+                        >
+                          Menampilkan 150 dari {filteredYatimCandidates.length}{" "}
+                          santri. Ketik nama/NIS untuk mempersempit hasil.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Pilihan Mode Hapus */}
+                  <div>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        color: "#334155",
+                        marginBottom: "6px",
+                      }}
+                    >
+                      2. Mode Penghapusan Tagihan
+                    </label>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        gap: "8px",
+                      }}
+                    >
+                      <label
+                        style={{
+                          border:
+                            yatimDeleteMode === "semua"
+                              ? "2px solid #be123c"
+                              : "1px solid #cbd5e1",
+                          background:
+                            yatimDeleteMode === "semua" ? "#fff1f2" : "#ffffff",
+                          borderRadius: "10px",
+                          padding: "10px 12px",
+                          cursor: "pointer",
+                          display: "flex",
+                          gap: "8px",
+                          alignItems: "flex-start",
+                        }}
+                      >
+                        <input
+                          type="radio"
+                          name="yatimDeleteMode"
+                          checked={yatimDeleteMode === "semua"}
+                          onChange={() => setYatimDeleteMode("semua")}
+                          style={{ marginTop: "2px", accentColor: "#be123c" }}
+                        />
+                        <div>
+                          <div
+                            style={{
+                              fontSize: "0.76rem",
+                              fontWeight: 800,
+                              color: "#0f172a",
+                            }}
+                          >
+                            Kosongkan Semua Tagihan & Histori
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "0.68rem",
+                              color: "#64748b",
+                              marginTop: "2px",
+                            }}
+                          >
+                            Menghapus seluruh tagihan dan riwayat bayar agar
+                            benar-benar kosong.
+                          </div>
+                        </div>
+                      </label>
+
+                      <label
+                        style={{
+                          border:
+                            yatimDeleteMode === "belum_dibayar"
+                              ? "2px solid #be123c"
+                              : "1px solid #cbd5e1",
+                          background:
+                            yatimDeleteMode === "belum_dibayar"
+                              ? "#fff1f2"
+                              : "#ffffff",
+                          borderRadius: "10px",
+                          padding: "10px 12px",
+                          cursor: "pointer",
+                          display: "flex",
+                          gap: "8px",
+                          alignItems: "flex-start",
+                        }}
+                      >
+                        <input
+                          type="radio"
+                          name="yatimDeleteMode"
+                          checked={yatimDeleteMode === "belum_dibayar"}
+                          onChange={() => setYatimDeleteMode("belum_dibayar")}
+                          style={{ marginTop: "2px", accentColor: "#be123c" }}
+                        />
+                        <div>
+                          <div
+                            style={{
+                              fontSize: "0.76rem",
+                              fontWeight: 800,
+                              color: "#0f172a",
+                            }}
+                          >
+                            Hanya Tagihan Belum Dibayar
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "0.68rem",
+                              color: "#64748b",
+                              marginTop: "2px",
+                            }}
+                          >
+                            Tagihan belum dibayar dihapus; pembayaran yang sudah
+                            lunas tetap disimpan.
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* PIN Keamanan */}
+                  <div>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        color: "#334155",
+                        marginBottom: "6px",
+                      }}
+                    >
+                      3. PIN Keamanan Hapus Tagihan
+                    </label>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                      }}
+                    >
+                      <input
+                        type={yatimShowPin ? "text" : "password"}
+                        placeholder="Masukkan PIN hapus tagihan..."
+                        value={yatimPin}
+                        onChange={(e) => setYatimPin(e.target.value)}
+                        style={{
+                          flex: 1,
+                          padding: "8px 12px",
+                          borderRadius: "8px",
+                          border: "1px solid #cbd5e1",
+                          fontSize: "0.82rem",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setYatimShowPin((v) => !v)}
+                        className="btn btn-outline"
+                        style={{ padding: "8px 10px" }}
+                        title={yatimShowPin ? "Sembunyikan PIN" : "Lihat PIN"}
+                      >
+                        {yatimShowPin ? (
+                          <EyeOff size={15} />
+                        ) : (
+                          <Eye size={15} />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {yatimError && (
+                    <div
+                      style={{
+                        background: "#fef2f2",
+                        border: "1px solid #fecaca",
+                        borderRadius: "8px",
+                        padding: "8px 12px",
+                        fontSize: "0.75rem",
+                        color: "#dc2626",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {yatimError}
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Form */}
+                <div
+                  style={{
+                    padding: "12px 20px",
+                    background: "#f8fafc",
+                    borderTop: "1px solid #e2e8f0",
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    gap: "8px",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={yatimSubmitting}
+                    onClick={() => setIsYatimModalOpen(false)}
+                  >
+                    Tutup
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn"
+                    disabled={yatimSubmitting || selectedYatimIds.length === 0}
+                    style={{
+                      background:
+                        yatimSubmitting || selectedYatimIds.length === 0
+                          ? "#fda4af"
+                          : "#be123c",
+                      color: "#ffffff",
+                      border: "none",
+                      fontWeight: 700,
+                      padding: "8px 16px",
+                      borderRadius: "8px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      cursor:
+                        yatimSubmitting || selectedYatimIds.length === 0
+                          ? "not-allowed"
+                          : "pointer",
+                    }}
+                  >
+                    <Trash2 size={14} />{" "}
+                    {yatimSubmitting
+                      ? "Memproses..."
+                      : `Tandai Yatim & Hapus Tagihan (${selectedYatimIds.length} Santri)`}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  flex: 1,
+                  minHeight: 0,
+                }}
+              >
+                <div
+                  style={{
+                    padding: "16px 20px",
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "12px",
+                  }}
+                >
+                  <div
+                    style={{
+                      background: "#fff1f2",
+                      border: "1px solid #fecdd3",
+                      borderRadius: "8px",
+                      padding: "10px 12px",
+                      fontSize: "0.75rem",
+                      color: "#9f1239",
+                      fontWeight: 600,
+                    }}
+                  >
+                    Santri dalam daftar ini otomatis dilewati saat proses{" "}
+                    <b>Generate Tagihan</b> massal agar tidak tertagih kembali.
+                  </div>
+
+                  {loadingYatim ? (
+                    <div
+                      style={{
+                        padding: "24px",
+                        textAlign: "center",
+                        fontSize: "0.8rem",
+                        color: "#64748b",
+                      }}
+                    >
+                      Memuat daftar Anak Yatim...
+                    </div>
+                  ) : anakYatimList.length === 0 ? (
+                    <div
+                      style={{
+                        padding: "28px",
+                        textAlign: "center",
+                        fontSize: "0.8rem",
+                        color: "#94a3b8",
+                        border: "1px dashed #cbd5e1",
+                        borderRadius: "10px",
+                      }}
+                    >
+                      Belum ada santri yang ditandai sebagai Anak Yatim.
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "10px",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {anakYatimList.map((item) => {
+                        const jmlTagihan = Number(item.jumlah_tagihan || 0);
+                        return (
+                          <div
+                            key={item.id}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "12px",
+                              padding: "10px 14px",
+                              borderBottom: "1px solid #f1f5f9",
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            <div style={{ minWidth: "200px", flex: 1 }}>
+                              <div
+                                style={{
+                                  fontSize: "0.82rem",
+                                  fontWeight: 700,
+                                  color: "#0f172a",
+                                }}
+                              >
+                                {item.nama_santri}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: "0.71rem",
+                                  color: "#64748b",
+                                }}
+                              >
+                                NIS: {item.nis || "-"} • {item.nama_sekolah} •{" "}
+                                {item.nama_asrama}
+                              </div>
+                            </div>
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "8px",
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              {jmlTagihan === 0 ? (
+                                <span
+                                  style={{
+                                    fontSize: "0.7rem",
+                                    fontWeight: 700,
+                                    background: "#dcfce7",
+                                    color: "#166534",
+                                    padding: "3px 8px",
+                                    borderRadius: "999px",
+                                  }}
+                                >
+                                  0 Tagihan (Kosong)
+                                </span>
+                              ) : (
+                                <>
+                                  <span
+                                    style={{
+                                      fontSize: "0.7rem",
+                                      fontWeight: 700,
+                                      background: "#fee2e2",
+                                      color: "#991b1b",
+                                      padding: "3px 8px",
+                                      borderRadius: "999px",
+                                    }}
+                                  >
+                                    {jmlTagihan} Tagihan
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="btn"
+                                    onClick={() =>
+                                      handleQuickSelectYatimForClear(item.id)
+                                    }
+                                    style={{
+                                      fontSize: "0.71rem",
+                                      fontWeight: 700,
+                                      padding: "4px 10px",
+                                      borderRadius: "6px",
+                                      background: "#be123c",
+                                      color: "#ffffff",
+                                      border: "none",
+                                      cursor: "pointer",
+                                    }}
+                                  >
+                                    Kosongkan
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={() => handleUnsetYatim(item)}
+                                style={{
+                                  fontSize: "0.71rem",
+                                  fontWeight: 700,
+                                  padding: "4px 10px",
+                                  borderRadius: "6px",
+                                }}
+                              >
+                                Cabut Status
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    padding: "12px 20px",
+                    background: "#f8fafc",
+                    borderTop: "1px solid #e2e8f0",
+                    display: "flex",
+                    justifyContent: "flex-end",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setIsYatimModalOpen(false)}
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -2905,6 +2905,189 @@ export const deleteAllTagihanAdmin = async (req, res) => {
   }
 };
 
+let isSantriYatimColumnReady = false;
+
+const ensureSantriYatimColumn = async () => {
+  if (isSantriYatimColumnReady) return;
+  try {
+    await pool.query(
+      'ALTER TABLE `santri` ADD COLUMN `is_anak_yatim` TINYINT(1) NOT NULL DEFAULT 0'
+    );
+  } catch (_) {
+    // Kolom sudah ada (ER_DUP_FIELDNAME) -> abaikan
+  }
+  isSantriYatimColumnReady = true;
+};
+
+/**
+ * Admin: Daftar Santri Berstatus Anak Yatim (Bebas Tagihan)
+ */
+export const getAnakYatimListAdmin = async (req, res) => {
+  try {
+    if (req.user && !canAccessKeuangan(req.user)) {
+      return sendError(res, 'Akses ditolak', 403);
+    }
+
+    await ensureSantriYatimColumn();
+
+    const [rows] = await pool.query(`
+      SELECT
+        s.id,
+        s.nis,
+        s.nama_santri,
+        COALESCE(NULLIF(TRIM(sk.nama_sekolah), ''), s.nama_sekolah, '-') AS nama_sekolah,
+        COALESCE(NULLIF(UPPER(TRIM(sk.jenjang)), ''), '') AS jenjang,
+        COALESCE(a.nama_asrama, '-') AS nama_asrama,
+        COUNT(t.id) AS jumlah_tagihan,
+        SUM(CASE WHEN t.id IS NOT NULL AND t.status != 'Lunas' AND COALESCE(t.sisa_tagihan, 0) > 0 THEN 1 ELSE 0 END) AS jumlah_belum_lunas,
+        COALESCE(SUM(CASE WHEN t.status != 'Lunas' THEN COALESCE(t.sisa_tagihan, 0) ELSE 0 END), 0) AS total_sisa_tagihan
+      FROM santri s
+      LEFT JOIN sekolah sk ON s.sekolah_id = sk.id
+      LEFT JOIN asrama a ON s.asrama_id = a.id
+      LEFT JOIN keuangan_tagihan t ON t.santri_id = s.id
+      WHERE COALESCE(s.is_anak_yatim, 0) = 1
+      GROUP BY s.id, s.nis, s.nama_santri, sk.nama_sekolah, s.nama_sekolah, sk.jenjang, a.nama_asrama
+      ORDER BY s.nama_santri ASC
+    `);
+
+    return sendSuccess(res, 'Daftar santri Anak Yatim berhasil dimuat', rows);
+  } catch (err) {
+    return sendError(res, `Gagal memuat daftar Anak Yatim: ${err.message}`, 500);
+  }
+};
+
+/**
+ * Admin: Tandai Santri Anak Yatim & Hapus Tagihannya (Wajib Verifikasi PIN Keamanan)
+ */
+export const setAnakYatimAndDeleteTagihanAdmin = async (req, res) => {
+  if (req.user && !canAccessKeuangan(req.user)) {
+    return sendError(res, 'Akses ditolak', 403);
+  }
+
+  const { santri_ids = [], mode = 'semua', pin } = req.body || {};
+  const cleanIds = Array.isArray(santri_ids)
+    ? [...new Set(santri_ids.map((v) => parseInt(v, 10)).filter((v) => Number.isInteger(v) && v > 0))]
+    : [];
+
+  if (cleanIds.length === 0) {
+    return sendError(res, 'Pilih minimal 1 santri Anak Yatim', 400);
+  }
+
+  if (!pin) {
+    return sendError(res, 'PIN keamanan wajib dimasukkan untuk menghapus tagihan Anak Yatim', 400);
+  }
+
+  if (!(await verifyPinHapus(pin))) {
+    return sendError(res, 'PIN keamanan salah! Penghapusan tagihan Anak Yatim ditolak.', 403);
+  }
+
+  const cleanMode = mode === 'belum_dibayar' ? 'belum_dibayar' : 'semua';
+
+  // Pastikan kolom ada SEBELUM membuka transaksi (ALTER TABLE memicu implicit commit di MySQL)
+  await ensureSantriYatimColumn();
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const ph = cleanIds.map(() => '?').join(',');
+    await connection.query(`UPDATE santri SET is_anak_yatim = 1 WHERE id IN (${ph})`, cleanIds);
+
+    let deletedTagihanCount = 0;
+    let deletedTransaksiCount = 0;
+
+    if (cleanMode === 'belum_dibayar') {
+      await connection.query(
+        `
+        DELETE d FROM keuangan_transaksi_detail d
+        JOIN keuangan_tagihan t ON d.tagihan_id = t.id
+        WHERE t.santri_id IN (${ph}) AND COALESCE(t.sudah_dibayar, 0) <= 0 AND t.status != 'Lunas'
+      `,
+        cleanIds
+      );
+      const [delTagihan] = await connection.query(
+        `
+        DELETE FROM keuangan_tagihan
+        WHERE santri_id IN (${ph}) AND COALESCE(sudah_dibayar, 0) <= 0 AND status != 'Lunas'
+      `,
+        cleanIds
+      );
+      deletedTagihanCount = delTagihan.affectedRows || 0;
+    } else {
+      await connection.query(
+        `
+        DELETE d FROM keuangan_transaksi_detail d
+        JOIN keuangan_tagihan t ON d.tagihan_id = t.id
+        WHERE t.santri_id IN (${ph})
+      `,
+        cleanIds
+      );
+      await connection.query(
+        `
+        DELETE d FROM keuangan_transaksi_detail d
+        JOIN keuangan_transaksi_pembayaran p ON d.transaksi_id = p.id
+        WHERE p.santri_id IN (${ph})
+      `,
+        cleanIds
+      );
+      const [delTrx] = await connection.query(
+        `DELETE FROM keuangan_transaksi_pembayaran WHERE santri_id IN (${ph})`,
+        cleanIds
+      );
+      deletedTransaksiCount = delTrx.affectedRows || 0;
+
+      const [delTagihan] = await connection.query(
+        `DELETE FROM keuangan_tagihan WHERE santri_id IN (${ph})`,
+        cleanIds
+      );
+      deletedTagihanCount = delTagihan.affectedRows || 0;
+    }
+
+    await connection.commit();
+    const labelMode = cleanMode === 'belum_dibayar' ? 'tagihan belum dibayar' : 'seluruh tagihan & histori bayar';
+    return sendSuccess(
+      res,
+      `${cleanIds.length} santri ditandai Anak Yatim. ${deletedTagihanCount} ${labelMode} dihapus.`,
+      {
+        santri_count: cleanIds.length,
+        deleted_tagihan_count: deletedTagihanCount,
+        deleted_transaksi_count: deletedTransaksiCount,
+        mode: cleanMode
+      }
+    );
+  } catch (err) {
+    await connection.rollback();
+    return sendError(res, `Gagal memproses tagihan Anak Yatim: ${err.message}`, 500);
+  } finally {
+    connection.release();
+  }
+};
+
+/**
+ * Admin: Cabut Status Anak Yatim dari Santri
+ */
+export const unsetAnakYatimAdmin = async (req, res) => {
+  try {
+    if (req.user && !canAccessKeuangan(req.user)) {
+      return sendError(res, 'Akses ditolak', 403);
+    }
+
+    const santriId = parseInt(req.params.santriId, 10);
+    if (!Number.isInteger(santriId) || santriId <= 0) {
+      return sendError(res, 'ID santri tidak valid', 400);
+    }
+
+    await ensureSantriYatimColumn();
+    await pool.query('UPDATE santri SET is_anak_yatim = 0 WHERE id = ?', [santriId]);
+
+    return sendSuccess(res, 'Status Anak Yatim santri berhasil dicabut', {
+      santri_id: santriId
+    });
+  } catch (err) {
+    return sendError(res, `Gagal mencabut status Anak Yatim: ${err.message}`, 500);
+  }
+};
+
 let isKomponenSchemaReady = false;
 
 const ensureKomponenColumns = async () => {
@@ -3180,6 +3363,8 @@ export const deleteKomponenAdmin = async (req, res) => {
  * Admin: Auto-Generate Tagihan SPP Bulanan / Custom Periode (Looping Rentang Bulan atau Single Bulan)
  */
 export const generateAutoTagihanAdmin = async (req, res) => {
+  // Pastikan kolom is_anak_yatim tersedia sebelum membuka transaksi
+  await ensureSantriYatimColumn();
   const connection = await pool.getConnection();
   try {
     const {
@@ -3212,7 +3397,7 @@ export const generateAutoTagihanAdmin = async (req, res) => {
     if (!activeKompId) {
       let totalGenerated = 0;
       if (!santri_id) {
-        const [allSantri] = await connection.query("SELECT id FROM santri WHERE (status IS NULL OR TRIM(status) = '' OR LOWER(TRIM(status)) = 'aktif') ORDER BY id ASC");
+        const [allSantri] = await connection.query("SELECT id FROM santri WHERE (status IS NULL OR TRIM(status) = '' OR LOWER(TRIM(status)) = 'aktif') AND COALESCE(is_anak_yatim, 0) = 0 ORDER BY id ASC");
         for (const s of allSantri) {
           totalGenerated += await ensureAutoTagihanForSantri(s.id, connection);
         }
@@ -3323,9 +3508,13 @@ export const generateAutoTagihanAdmin = async (req, res) => {
       const sId = String(filter_kamar).replace('SANTRI:', '');
       santriQuery += ' AND s.id = ?';
       queryParams.push(sId);
-    } else if (filter_kamar && filter_kamar.trim() !== '') {
-      santriQuery += ' AND (a.nama_asrama = ? OR k.nama_kamar = ?)';
-      queryParams.push(filter_kamar.trim(), filter_kamar.trim());
+    } else {
+      // Generate massal otomatis melewati santri berstatus Anak Yatim
+      santriQuery += ' AND COALESCE(s.is_anak_yatim, 0) = 0';
+      if (filter_kamar && filter_kamar.trim() !== '') {
+        santriQuery += ' AND (a.nama_asrama = ? OR k.nama_kamar = ?)';
+        queryParams.push(filter_kamar.trim(), filter_kamar.trim());
+      }
     }
 
     if (filter_sekolah && filter_sekolah !== 'Semua' && String(filter_sekolah).trim() !== '') {

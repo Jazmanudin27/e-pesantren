@@ -1241,20 +1241,20 @@ export default function LaporanKeuanganDesktopView() {
       font-family: Arial, Helvetica, sans-serif;
       color: #0f172a;
       background: #ffffff;
-      margin: ${isMatriksTaMode ? '10px 12px' : '18px 22px'};
-      font-size: ${isMatriksTaMode ? '9.5px' : '11px'};
+      margin: 18px 22px;
+      font-size: 13px;
     }
     .doc-title {
-      font-size: ${isMatriksTaMode ? '13px' : '14px'};
+      font-size: 16px;
       font-weight: 800;
       text-transform: uppercase;
       margin: 0;
       color: #0f172a;
     }
     .doc-sub {
-      font-size: ${isMatriksTaMode ? '10px' : '11px'};
+      font-size: 12.5px;
       font-weight: 700;
-      margin: 3px 0 8px;
+      margin: 4px 0 10px;
       color: #1e293b;
       text-transform: uppercase;
     }
@@ -1262,7 +1262,7 @@ export default function LaporanKeuanganDesktopView() {
       width: ${isMatriksTaMode ? 'max-content' : '100%'};
       min-width: 100%;
       border-collapse: collapse;
-      font-size: ${isMatriksTaMode ? '9.5px' : '11px'};
+      font-size: 13px;
     }
     .rpt-table th {
       background: #0b4c7c;
@@ -1270,15 +1270,15 @@ export default function LaporanKeuanganDesktopView() {
       font-weight: 700;
       text-transform: uppercase;
       text-align: center;
-      padding: ${isMatriksTaMode ? '4px 5px' : '6px 8px'};
+      padding: 8px 9px;
       border: 1px solid #1e3a5f;
-      font-size: ${isMatriksTaMode ? '9px' : '10.5px'};
+      font-size: 12px;
       letter-spacing: 0.2px;
       white-space: nowrap;
     }
     .rpt-table td {
       border: 1px solid ${isMatriksTaMode ? '#cbd5e1' : '#475569'};
-      padding: ${isMatriksTaMode ? '3px 5px' : '4.5px 7px'};
+      padding: 6px 8px;
       color: #0f172a;
       vertical-align: middle;
     }
@@ -1294,16 +1294,18 @@ export default function LaporanKeuanganDesktopView() {
       background: #d9e1f2;
       font-weight: 800;
       border-top: 2px solid #0f172a;
-      padding: ${isMatriksTaMode ? '5px 5px' : '6px 7px'};
+      padding: 8px 8px;
     }
     .tc { text-align: center; }
     .tr { text-align: right; }
     .bold { font-weight: 700; }
-    .mono { font-family: Consolas, monospace; font-size: 10.5px; }
-    .legend { font-size: 10px; margin-bottom: 6px; display: flex; gap: 12px; align-items: center; }
-    .sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #64748b; vertical-align: middle; margin-right: 4px; }
+    .mono { font-family: Consolas, monospace; font-size: 12px; }
+    .legend { font-size: 12px; margin-bottom: 10px; display: flex; gap: 16px; align-items: center; }
+    .sw { display: inline-block; width: 13px; height: 13px; border: 1px solid #64748b; vertical-align: middle; margin-right: 4px; }
     @media print {
-      body { margin: 6px; }
+      body { margin: 6px; font-size: 11px; }
+      .rpt-table { font-size: 10.5px; }
+      .rpt-table th, .rpt-table td { padding: 4px 6px; }
       @page { size: landscape; margin: ${isMatriksTaMode ? '5mm' : '10mm'}; }
     }
   </style>
@@ -1359,9 +1361,9 @@ export default function LaporanKeuanganDesktopView() {
       <head>
         <meta charset="utf-8" />
         <style>
-          table { border-collapse: collapse; font-family: Arial; font-size: ${isMatriksTaMode ? '9.5pt' : '11pt'}; }
-          th { background: #0b4c7c; color: #ffffff; font-weight: bold; border: 1px solid #334155; padding: ${isMatriksTaMode ? '4px 6px' : '6px'}; text-align: center; }
-          td { border: 1px solid #94a3b8; padding: ${isMatriksTaMode ? '3px 5px' : '5px'}; }
+          table { border-collapse: collapse; font-family: Arial; font-size: 11pt; }
+          th { background: #0b4c7c; color: #ffffff; font-weight: bold; border: 1px solid #334155; padding: 6px 8px; text-align: center; }
+          td { border: 1px solid #94a3b8; padding: 5px 7px; }
           td.mz { background: #f8f9f9; }
           td.ml { color: #047857; }
           td.mu { background: #ffc7ce; color: #9c0006; }

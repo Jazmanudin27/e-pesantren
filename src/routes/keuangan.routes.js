@@ -15,6 +15,9 @@ import {
   updateTagihanAdmin,
   deleteTagihanAdmin,
   deleteAllTagihanAdmin,
+  getAnakYatimListAdmin,
+  setAnakYatimAndDeleteTagihanAdmin,
+  unsetAnakYatimAdmin,
   getPinHapusStatus,
   updatePinHapusTagihan,
   getMasterKomponenList,
@@ -120,6 +123,9 @@ router.put('/admin/tagihan/:id', updateTagihanAdmin);
 router.get('/admin/pin-hapus/status', getPinHapusStatus);
 router.post('/admin/pin-hapus', updatePinHapusTagihan);
 router.post('/admin/tagihan/hapus-semua', deleteAllTagihanAdmin);
+router.get('/admin/anak-yatim', getAnakYatimListAdmin);
+router.post('/admin/anak-yatim/hapus-tagihan', setAnakYatimAndDeleteTagihanAdmin);
+router.delete('/admin/anak-yatim/:santriId', unsetAnakYatimAdmin);
 router.delete('/admin/tagihan/:id', deleteTagihanAdmin);
 router.delete('/tagihan/:id', deleteTagihanAdmin);
 router.post('/admin/generate-auto', generateAutoTagihanAdmin);
