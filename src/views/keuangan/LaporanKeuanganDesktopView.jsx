@@ -195,7 +195,7 @@ const BULAN_TA_SHORT = [
  * Generator HTML Tabel Laporan Formal (Header Biru Tua #0b4c7c + Sub-Header Grouped + Border Tipis)
  */
 const buildReportTableHtml = (kategori, data, filterInfo) => {
-  const { dari, sampai, sekolah, metode, format, tahunAjaran } = filterInfo;
+  const { dari, sampai, sekolah, metode, format, tahunAjaran, matriksFormat = 'nominal' } = filterInfo;
   const periodeStr =
     kategori === 'matriks_ta' || format === 'matriks_ta'
       ? tahunAjaran && tahunAjaran !== 'Semua'
@@ -218,7 +218,10 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
   let colCount = 8;
 
   if (kategori === 'matriks_ta') {
-    reportTitle = 'REKAP PEMBAYARAN IURAN MAKAN PER SANTRI (LINTAS TAHUN PELAJARAN)';
+    const isStatusOnly = matriksFormat === 'status_lbl';
+    reportTitle = isStatusOnly
+      ? 'REKAP STATUS PEMBAYARAN IURAN MAKAN PER SANTRI (L / BL)'
+      : 'REKAP PEMBAYARAN IURAN MAKAN PER SANTRI (LINTAS TAHUN PELAJARAN)';
     const matriks = data.matriksTahunAjaran || { tahunAjaranList: [], rows: [] };
     const taList = matriks.tahunAjaranList || [];
     const rows = matriks.rows || [];
@@ -247,77 +250,162 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
         <th rowspan="2" style="background:#17202A;color:#ffffff;min-width:170px;">NAMA SANTRI (SISTEM)</th>
         <th rowspan="2" style="background:#17202A;color:#ffffff;">THN MASUK</th>
         ${topGroupHeaders}
-        <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:95px;">TOTAL LUNAS (Rp)</th>
-        <th rowspan="2" style="background:#991B1B;color:#ffffff;min-width:95px;">BELUM BAYAR (Rp)</th>
-        <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:95px;">TOTAL (Rp)</th>
+        ${isStatusOnly
+          ? `
+            <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:58px;">JML L</th>
+            <th rowspan="2" style="background:#991B1B;color:#ffffff;min-width:58px;">JML BL</th>
+            <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:72px;">TOTAL BLN</th>
+          `
+          : `
+            <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:95px;">TOTAL LUNAS (Rp)</th>
+            <th rowspan="2" style="background:#991B1B;color:#ffffff;min-width:95px;">BELUM BAYAR (Rp)</th>
+            <th rowspan="2" style="background:#0E6251;color:#ffffff;min-width:95px;">TOTAL (Rp)</th>
+          `}
       </tr>
       <tr>
         ${subHeaders}
       </tr>
     `;
 
-    const colSums = {};
-    let grandLunas = 0;
-    let grandBelum = 0;
-    let grandTotal = 0;
+    if (isStatusOnly) {
+      const colL = {};
+      const colBL = {};
+      let grandL = 0;
+      let grandBL = 0;
 
-    tbodyHtml = rows
-      .map((r, rIdx) => {
-        const isZebra = rIdx % 2 === 1;
-        const rowBgCls = isZebra ? 'mz' : '';
-        grandLunas += Number(r.total_lunas || 0);
-        grandBelum += Number(r.total_belum_lunas || 0);
-        grandTotal += Number(r.total_nominal || 0);
+      tbodyHtml = rows
+        .map((r, rIdx) => {
+          const isZebra = rIdx % 2 === 1;
+          const rowBgCls = isZebra ? 'mz' : '';
+          let rowL = 0;
+          let rowBL = 0;
 
-        const cellsHtml = taList
+          const cellsHtml = taList
+            .map((ta) =>
+              Array.from({ length: 12 }, (_, i) => {
+                const ke = i + 1;
+                const ck = `${ta}|${ke}`;
+                const cell = r.cells?.[ck];
+                if (!cell || !cell.n) {
+                  return `<td class="${rowBgCls}"></td>`;
+                }
+                if (cell.u) {
+                  rowBL += 1;
+                  colBL[ck] = (colBL[ck] || 0) + 1;
+                  return `<td class="tc bold mu">BL</td>`;
+                }
+                rowL += 1;
+                colL[ck] = (colL[ck] || 0) + 1;
+                return `<td class="tc bold ml ${rowBgCls}">L</td>`;
+              }).join('')
+            )
+            .join('');
+
+          grandL += rowL;
+          grandBL += rowBL;
+          const rowTotal = rowL + rowBL;
+
+          return `
+            <tr>
+              <td class="tc ${rowBgCls}">${r.santri_id}</td>
+              <td class="bold nw ${rowBgCls}">${escapeHtml(r.nama_santri)}</td>
+              <td class="tc ${rowBgCls}">${escapeHtml(r.tahun_masuk || '')}</td>
+              ${cellsHtml}
+              <td class="tc bold ml ${rowBgCls}">${rowL || ''}</td>
+              <td class="tc bold ${rowBL > 0 ? 'mu' : rowBgCls}">${rowBL || ''}</td>
+              <td class="tc bold ${rowBgCls}">${rowTotal || ''}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      if (rows.length > 0) {
+        const footColSumsHtml = taList
           .map((ta) =>
             Array.from({ length: 12 }, (_, i) => {
-              const ke = i + 1;
-              const ck = `${ta}|${ke}`;
-              const cell = r.cells?.[ck];
-              if (!cell || !cell.n) {
-                return `<td class="${rowBgCls}"></td>`;
-              }
-              colSums[ck] = (colSums[ck] || 0) + Number(cell.n || 0);
-              const cls = cell.u ? 'mu' : rowBgCls;
-              return `<td class="num ${cls}">${formatAngka(cell.n)}</td>`;
+              const ck = `${ta}|${i + 1}`;
+              const cL = colL[ck] || 0;
+              const cBL = colBL[ck] || 0;
+              if (!cL && !cBL) return `<td class="tc"></td>`;
+              return `<td class="tc nw">${cL}L/${cBL}BL</td>`;
             }).join('')
           )
           .join('');
 
-        return `
-          <tr>
-            <td class="tc ${rowBgCls}">${r.santri_id}</td>
-            <td class="bold nw ${rowBgCls}">${escapeHtml(r.nama_santri)}</td>
-            <td class="tc ${rowBgCls}">${escapeHtml(r.tahun_masuk || '')}</td>
-            ${cellsHtml}
-            <td class="num bold ${rowBgCls}">${formatAngka(r.total_lunas, true)}</td>
-            <td class="num bold ${Number(r.total_belum_lunas || 0) > 0 ? 'mu' : rowBgCls}">${formatAngka(r.total_belum_lunas, true)}</td>
-            <td class="num bold ${rowBgCls}">${formatAngka(r.total_nominal, true)}</td>
+        tfootHtml = `
+          <tr class="total-row">
+            <td colspan="3" class="tr">TOTAL KESELURUHAN (${rows.length} SANTRI)</td>
+            ${footColSumsHtml}
+            <td class="tc">${grandL}</td>
+            <td class="tc">${grandBL}</td>
+            <td class="tc">${grandL + grandBL}</td>
           </tr>
         `;
-      })
-      .join('');
+      }
+    } else {
+      const colSums = {};
+      let grandLunas = 0;
+      let grandBelum = 0;
+      let grandTotal = 0;
 
-    if (rows.length > 0) {
-      const footColSumsHtml = taList
-        .map((ta) =>
-          Array.from({ length: 12 }, (_, i) => {
-            const ck = `${ta}|${i + 1}`;
-            return `<td class="num">${formatAngka(colSums[ck] || 0, true)}</td>`;
-          }).join('')
-        )
+      tbodyHtml = rows
+        .map((r, rIdx) => {
+          const isZebra = rIdx % 2 === 1;
+          const rowBgCls = isZebra ? 'mz' : '';
+          grandLunas += Number(r.total_lunas || 0);
+          grandBelum += Number(r.total_belum_lunas || 0);
+          grandTotal += Number(r.total_nominal || 0);
+
+          const cellsHtml = taList
+            .map((ta) =>
+              Array.from({ length: 12 }, (_, i) => {
+                const ke = i + 1;
+                const ck = `${ta}|${ke}`;
+                const cell = r.cells?.[ck];
+                if (!cell || !cell.n) {
+                  return `<td class="${rowBgCls}"></td>`;
+                }
+                colSums[ck] = (colSums[ck] || 0) + Number(cell.n || 0);
+                const cls = cell.u ? 'mu' : rowBgCls;
+                return `<td class="num ${cls}">${formatAngka(cell.n)}</td>`;
+              }).join('')
+            )
+            .join('');
+
+          return `
+            <tr>
+              <td class="tc ${rowBgCls}">${r.santri_id}</td>
+              <td class="bold nw ${rowBgCls}">${escapeHtml(r.nama_santri)}</td>
+              <td class="tc ${rowBgCls}">${escapeHtml(r.tahun_masuk || '')}</td>
+              ${cellsHtml}
+              <td class="num bold ${rowBgCls}">${formatAngka(r.total_lunas, true)}</td>
+              <td class="num bold ${Number(r.total_belum_lunas || 0) > 0 ? 'mu' : rowBgCls}">${formatAngka(r.total_belum_lunas, true)}</td>
+              <td class="num bold ${rowBgCls}">${formatAngka(r.total_nominal, true)}</td>
+            </tr>
+          `;
+        })
         .join('');
 
-      tfootHtml = `
-        <tr class="total-row">
-          <td colspan="3" class="tr">TOTAL KESELURUHAN (${rows.length} SANTRI)</td>
-          ${footColSumsHtml}
-          <td class="num">${formatAngka(grandLunas)}</td>
-          <td class="num">${formatAngka(grandBelum)}</td>
-          <td class="num">${formatAngka(grandTotal)}</td>
-        </tr>
-      `;
+      if (rows.length > 0) {
+        const footColSumsHtml = taList
+          .map((ta) =>
+            Array.from({ length: 12 }, (_, i) => {
+              const ck = `${ta}|${i + 1}`;
+              return `<td class="num">${formatAngka(colSums[ck] || 0, true)}</td>`;
+            }).join('')
+          )
+          .join('');
+
+        tfootHtml = `
+          <tr class="total-row">
+            <td colspan="3" class="tr">TOTAL KESELURUHAN (${rows.length} SANTRI)</td>
+            ${footColSumsHtml}
+            <td class="num">${formatAngka(grandLunas)}</td>
+            <td class="num">${formatAngka(grandBelum)}</td>
+            <td class="num">${formatAngka(grandTotal)}</td>
+          </tr>
+        `;
+      }
     }
   } else if (kategori === 'rekap_santri') {
     reportTitle = 'REKAP PEMBAYARAN PER SANTRI';
@@ -740,7 +828,13 @@ const buildReportTableHtml = (kategori, data, filterInfo) => {
   const filterChips = [];
   if (sekolah && sekolah !== 'Semua') filterChips.push(`SEKOLAH : ${sekolah}`);
   if (kategori !== 'matriks_ta' && metode && metode !== 'Semua') filterChips.push(`METODE : ${metode}`);
-  if (kategori === 'matriks_ta') filterChips.push('MERAH = TAGIHAN BELUM DIBAYAR • PUTIH/ABU = LUNAS');
+  if (kategori === 'matriks_ta') {
+    filterChips.push(
+      matriksFormat === 'status_lbl'
+        ? 'L = LUNAS • BL (MERAH) = BELUM LUNAS'
+        : 'MERAH = TAGIHAN BELUM DIBAYAR • PUTIH/ABU = LUNAS'
+    );
+  }
 
   return {
     reportTitle,
@@ -979,6 +1073,7 @@ export default function LaporanKeuanganDesktopView() {
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [formatLap, setFormatLap] = useState('standar');
   const [tahunAjaran, setTahunAjaran] = useState('Semua');
+  const [matriksFormat, setMatriksFormat] = useState('nominal');
 
   const [santriList, setSantriList] = useState([]);
   const [tahunAjaranList, setTahunAjaranList] = useState([]);
@@ -1076,6 +1171,14 @@ export default function LaporanKeuanganDesktopView() {
     ];
   }, [tahunAjaranList]);
 
+  const matriksFormatOptions = useMemo(
+    () => [
+      { value: 'nominal', label: 'Format 1 — Dengan Nominal (Rp)', keywords: 'format 1 nominal rupiah angka' },
+      { value: 'status_lbl', label: 'Format 2 — Tanpa Nominal (L / BL)', keywords: 'format 2 status l bl lunas belum' }
+    ],
+    []
+  );
+
   const isMatriksTaMode = selectedKategori === 'matriks_ta';
 
   const handleSelectPreset = (key) => {
@@ -1118,7 +1221,7 @@ export default function LaporanKeuanganDesktopView() {
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
       selectedKategori,
       dataObj,
-      { dari, sampai, sekolah, metode, format: formatLap, tahunAjaran }
+      { dari, sampai, sekolah, metode, format: formatLap, tahunAjaran, matriksFormat }
     );
 
     const win = existingWin || window.open('', '_blank');
@@ -1183,6 +1286,7 @@ export default function LaporanKeuanganDesktopView() {
       background: #f8fafc;
     }
     .rpt-table td.mz { background: #f8f9f9; }
+    .rpt-table td.ml { color: #047857; }
     .rpt-table td.mu { background: #ffc7ce; color: #9c0006; }
     .rpt-table td.num { text-align: right; white-space: nowrap; }
     .rpt-table td.nw { white-space: nowrap; }
@@ -1207,7 +1311,11 @@ export default function LaporanKeuanganDesktopView() {
 <body>
   <div class="doc-title">${escapeHtml(reportTitle)} — PONDOK PESANTREN NURUL WAFA</div>
   <div class="doc-sub">PERIODE : ${escapeHtml(periodeStr)}${filterSubline ? ` &nbsp;|&nbsp; ${escapeHtml(filterSubline)}` : ''}</div>
-  ${isMatriksTaMode ? '<div class="legend"><span><i class="sw" style="background:#ffc7ce;border-color:#fca5a5;"></i>Belum Dibayar / Tagihan</span><span><i class="sw" style="background:#ffffff;"></i>Lunas</span></div>' : ''}
+  ${isMatriksTaMode
+    ? matriksFormat === 'status_lbl'
+      ? '<div class="legend"><span><i class="sw" style="background:#ffc7ce;border-color:#fca5a5;"></i>BL = Belum Lunas</span><span><i class="sw" style="background:#ffffff;"></i>L = Lunas</span></div>'
+      : '<div class="legend"><span><i class="sw" style="background:#ffc7ce;border-color:#fca5a5;"></i>Belum Dibayar / Tagihan</span><span><i class="sw" style="background:#ffffff;"></i>Lunas</span></div>'
+    : ''}
 
   ${tableHtml}
 </body>
@@ -1243,7 +1351,7 @@ export default function LaporanKeuanganDesktopView() {
     const { reportTitle, periodeStr, filterSubline, tableHtml } = buildReportTableHtml(
       selectedKategori,
       data,
-      { dari, sampai, sekolah, metode, format: formatLap, tahunAjaran }
+      { dari, sampai, sekolah, metode, format: formatLap, tahunAjaran, matriksFormat }
     );
 
     const xlsHtml = `
@@ -1255,6 +1363,7 @@ export default function LaporanKeuanganDesktopView() {
           th { background: #0b4c7c; color: #ffffff; font-weight: bold; border: 1px solid #334155; padding: ${isMatriksTaMode ? '4px 6px' : '6px'}; text-align: center; }
           td { border: 1px solid #94a3b8; padding: ${isMatriksTaMode ? '3px 5px' : '5px'}; }
           td.mz { background: #f8f9f9; }
+          td.ml { color: #047857; }
           td.mu { background: #ffc7ce; color: #9c0006; }
           td.num { text-align: right; mso-number-format:"\\#\\,\\#\\#0"; }
           td.nw { white-space: nowrap; }
@@ -1277,7 +1386,7 @@ export default function LaporanKeuanganDesktopView() {
     const a = document.createElement('a');
     a.href = url;
     a.download = isMatriksTaMode
-      ? `rekap-matriks-iuran-TA-${tahunAjaran === 'Semua' ? 'semua' : tahunAjaran}.xls`
+      ? `rekap-pembayaran-${matriksFormat === 'status_lbl' ? 'L-BL' : 'nominal'}-TA-${tahunAjaran === 'Semua' ? 'semua' : tahunAjaran}.xls`
       : `laporan-${selectedKategori}-${dari || 'all'}_${sampai || 'all'}.xls`;
     document.body.appendChild(a);
     a.click();
@@ -1577,29 +1686,44 @@ export default function LaporanKeuanganDesktopView() {
             )}
 
             {isMatriksTaMode && (
-              <div>
-                <label style={compactLabelStyle}>
-                  <Calendar size={12} color="#0b4c7c" /> Tahun Ajaran
-                </label>
-                <SearchableSelect
-                  value={tahunAjaran}
-                  onChange={setTahunAjaran}
-                  options={tahunAjaranOptions}
-                  placeholder="Semua Tahun Ajaran"
-                  searchPlaceholder="Cari tahun ajaran..."
-                />
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '5px', fontSize: '0.66rem', color: '#475569' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#ffc7ce', border: '1px solid #fca5a5', display: 'inline-block' }} />
-                    Merah = Belum Dibayar
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#ffffff', border: '1px solid #cbd5e1', display: 'inline-block' }} />
-                    Putih/Abu = Lunas
-                  </span>
-                  <span>Ke-1..12 = Juli..Juni</span>
+              <>
+                <div>
+                  <label style={compactLabelStyle}>
+                    <CheckCircle2 size={12} color="#0b4c7c" /> Format Laporan
+                  </label>
+                  <SearchableSelect
+                    value={matriksFormat}
+                    onChange={setMatriksFormat}
+                    options={matriksFormatOptions}
+                    placeholder="Pilih format..."
+                    searchPlaceholder="Cari format..."
+                  />
                 </div>
-              </div>
+
+                <div>
+                  <label style={compactLabelStyle}>
+                    <Calendar size={12} color="#0b4c7c" /> Tahun Ajaran
+                  </label>
+                  <SearchableSelect
+                    value={tahunAjaran}
+                    onChange={setTahunAjaran}
+                    options={tahunAjaranOptions}
+                    placeholder="Semua Tahun Ajaran"
+                    searchPlaceholder="Cari tahun ajaran..."
+                  />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '5px', fontSize: '0.66rem', color: '#475569' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#ffc7ce', border: '1px solid #fca5a5', display: 'inline-block' }} />
+                      {matriksFormat === 'status_lbl' ? 'BL (Merah) = Belum Lunas' : 'Merah = Belum Dibayar'}
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#ffffff', border: '1px solid #cbd5e1', display: 'inline-block' }} />
+                      {matriksFormat === 'status_lbl' ? 'L = Lunas' : 'Putih/Abu = Lunas'}
+                    </span>
+                    <span>Ke-1..12 = Juli..Juni</span>
+                  </div>
+                </div>
+              </>
             )}
 
             {selectedKategori !== 'piutang' && !isMatriksTaMode && (
